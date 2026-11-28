@@ -1,0 +1,12 @@
+{
+  "bindings": {
+    "B2": [
+      {
+        "type": "Component",
+        "key": "Stat",
+        "script": "Components.SceneZOIFirstAddon"
+      }
+    ],
+    "B1": []
+  }
+}

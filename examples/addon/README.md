@@ -1,10 +1,12 @@
 # Add-on examples
 
-Use the [add-on authoring guide](../../docs/addon-authoring.md) for a first
-request, example scene search and goal-driven start. Copy the
-[SDK](../../sdk/README.md) into your own ModKit project when you are ready to
-test it.
+Start with [Hello SceneZOI](../../docs/first-gameplay-addon.md). The
+[example folder](first-gameplay-addon/) supplies the complete B2 module and
+its native binding. Create a new ModKit project and copy those files and
+the [Lua SDK](../../sdk/lua/SceneZOIAddon/) into its Script workspace.
 
-For messages and events, see the [API reference](../../docs/addons.md). For
-outfits, tasks, attachments and other changes to a running session, see
-[live controls](../../docs/addon-controls.md).
+When you can start and finish the bundled idle, the
+[add-on authoring guide](../../docs/addon-authoring.md) shows scene search,
+goal-driven playback and ways to react to outcomes. Use the
+[API reference](../../docs/addons.md) to look up requests and events, and
+[live controls](../../docs/addon-controls.md) for running-session changes.

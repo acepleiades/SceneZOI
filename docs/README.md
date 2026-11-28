@@ -47,7 +47,12 @@ want to make.
 
 ## Make a gameplay mod
 
-Follow [Add-on authoring](addon-authoring.md) to set up the [Lua SDK](../sdk/README.md) and start a scene. Use the [API reference](addons.md) for scene searches, autonomous plans and events, and [live controls](addon-controls.md) for changes during a session.
+1. [Make your first gameplay add-on](first-gameplay-addon.md). Create and
+   install Hello SceneZOI, then verify a timed idle and its cleanup.
+2. [Build your own encounter](addon-authoring.md) or
+   [react to scenes already playing](gameplay-mod-ideas.md#listen-to-sessions-from-any-add-on).
+   Keep the [Lua SDK](../sdk/README.md), [API reference](addons.md) and
+   [live controls](addon-controls.md) nearby for the features you use.
 
 - [How would you make a pregnancy, STI, prostitution, succubus or vampire mod?](gameplay-mod-ideas.md) Find the events, native systems and design choices for each.
 - [Read HZoi Gameplay's implementation](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/gameplay-authoring.md). Follow a native invitation through venue selection, [goal-driven playback](addon-authoring.md#plan-an-encounter-from-foreplay-to-coitus) and consequences.

@@ -34,7 +34,7 @@ SceneZOI runs on its own. Animation packs can add new scenes to its built-in idl
 - **Expression sets.** Give Zois different facial reactions in the same scene. You can use the game's facial animation clips. [Make an expression set](docs/expressions.md#authoring-your-own-sets)
 - **Sound effects.** Import contact, prop or ambient effects and make them play where the action happens. [Add sound effects](docs/sfx.md#import-and-register-sounds)
 - **Bodies and skeletal attachments.** Offer alternative bodies, male genitals, tongues or props. Choose a mesh for each Zoi and keep it through clothing changes without making it their permanent saved body. [Body and attachment choices](docs/appearance-variants.md)
-- **Gameplay mods.** Find compatible scenes, start one for the player or NPCs, and react to what happens in it. [Make a gameplay add-on](docs/addon-authoring.md) · [API reference](docs/addons.md) · [HZoi Gameplay example](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/gameplay-authoring.md)
+- **Gameplay mods.** Find compatible scenes, start one for the player or NPCs, and react to what happens in it. [Make your first gameplay add-on](docs/first-gameplay-addon.md) · [Authoring guide](docs/addon-authoring.md) · [API reference](docs/addons.md) · [HZoi Gameplay example](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/gameplay-authoring.md)
 
 Each Zoi can have their own voice and expression choices, which carry over across scenes and save files. [Personality Management](docs/playing.md#voice-and-expression-choices)
 

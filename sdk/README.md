@@ -1,8 +1,11 @@
 # SceneZOI Lua SDK
 
 Copy [lua/SceneZOIAddon/](lua/SceneZOIAddon/) into your mod's `workspace/lua/B2/`.
-Follow [Add-on authoring](../docs/addon-authoring.md) to wire your B2 callbacks
-and make a first request. The client uses the versioned native-message API and
+Follow [Hello SceneZOI](../docs/first-gameplay-addon.md) for the complete
+B2 binding, first request and installed test. The
+[add-on authoring guide](../docs/addon-authoring.md) explains how to wire
+the same callbacks into your own project.
+The client uses the versioned native-message API and
 includes its own JSON codec.
 
 Use `client:request` for calls such as `get_version`, `find_scenes` and

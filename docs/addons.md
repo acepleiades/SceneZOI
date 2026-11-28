@@ -282,6 +282,9 @@ Check `features.autonomous_auto_speed_minimum` before passing `minimum`.
 
 ### Timed start with bundled content
 
+[Hello SceneZOI](first-gameplay-addon.md) uses this request in a complete
+ModKit add-on. Follow it for the binding, installation and in-game checks.
+
 This example plays the bundled female solo idle for 20 seconds of real playback.
 Replace `20522` with the ID of a compatible loaded Zoi. Pass the object as
 `arguments` to `start_autonomous_scene`.

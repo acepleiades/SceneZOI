@@ -15,9 +15,14 @@ or supply your own scenes alongside your gameplay. SceneZOI handles synchronized
 playback, scene navigation, task meters and restoration on Exit. Your mod handles
 proposals, relationship rules, witnesses, rewards and other gameplay consequences.
 
-This guide takes you from connecting your mod to SceneZOI to designing those
-encounters. Keep the [API reference](addons.md) nearby for individual request
-fields. For authoring help and collaboration, join the
+If you're new to ModKit, start with [Hello SceneZOI](first-gameplay-addon.md).
+Create and install a complete small add-on, check your first SDK reply, then
+watch a Zoi play the bundled standing idle and return to normal gameplay.
+Come back here when you're ready to add your own interaction or watch the
+scenes another mod starts.
+
+Keep the [API reference](addons.md) nearby for individual request fields.
+For authoring help and collaboration, join the
 [OStim/SceneZOI Community Discord server](https://discord.gg/RECvhVaRcU).
 
 [HZoi Gameplay](https://github.com/acepleiades/HZoi-Gameplay) is a working
@@ -54,8 +59,10 @@ for a toast and recovery flow.
 
 ## Create and package a native project
 
-Create your mod through **Create Project** in ModKit. Keep its generated project
-identity and add `SceneZOI_93C44199` as a dependency.
+Create your mod through **Create Empty Project** in ModKit. Keep its generated
+project identity and add `SceneZOI_93C44199` as a dependency. The
+[beginner setup](first-gameplay-addon.md#1-create-your-project) shows where
+to set it and which files to copy.
 
 Copy [the SDK folder](../sdk/lua/SceneZOIAddon/) into your project's
 `workspace/lua/B2/`. The SDK is a small Lua client that sends requests to
