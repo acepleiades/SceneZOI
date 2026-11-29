@@ -9,7 +9,9 @@
       "SceneZOI/Animations/SceneZOI_Sofa_idle_F.uasset",
       "SceneZOI/Animations/SceneZOI_Sofa_idle_M.uasset",
       "Compatibility/StockCoveragePatch.uasset",
-      "Compatibility/ZoiBitsMaleCoveragePatch.uasset"
+      "Compatibility/ZoiBitsMaleCoveragePatch.uasset",
+      "Compatibility/ZoiBitsMaleSectionBlend.uasset",
+      "Compatibility/ZoiBitsMaleSectionBlendSkin.uasset"
     ]
   }
 }

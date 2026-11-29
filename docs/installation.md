@@ -60,13 +60,14 @@ canonical project identity is `SceneZOI_93C44199`; keep its native metadata inta
 when working with an existing SceneZOI project.
 
 The checkout's `modkit/SceneZOI_93C44199/` directory is a source overlay. Generated
-ModKit metadata, imported `Content/` assets, prepared `lua/`, cook output and
-intermediate files are separate working-project inputs or build products.
+ModKit metadata, imported animations, prepared `lua/`, cook output and
+intermediate files stay in the working project.
 
 1. Open the registered working project in ModKit. Back up an existing project
    before changing its source overlay, and preserve unrelated ModKit work.
-2. Synchronize the checkout's `workspace/lua/` and `ui/` into that project. Edit
-   authoritative source in the checkout; prepared `lua/` is generated output.
+2. Synchronize the checkout's `workspace/lua/`, `ui/` and checked-in
+   `Content/Compatibility/` assets into the matching folders in that project.
+   Edit authoritative source in the checkout. ModKit generates prepared `lua/`.
    Remove obsolete framework-owned scripts when synchronizing a changed source
    tree, without deleting unrelated project files.
 3. Stage declarations and their ownership inventory directly into the working
@@ -82,16 +83,16 @@ intermediate files are separate working-project inputs or build products.
 
 ### Animation assets
 
-Full native packaging requires the **four framework animation packages** listed
+Full native packaging requires the **six framework animation packages** listed
 in [asset-inventory.json](../asset-inventory.json): female/male standing idle and
-female/male bed idle. Their object paths and FBX inputs are recorded in
+female/male bed and sofa idles. Their object paths and FBX inputs are recorded in
 [imports.json](../imports.json), with source fingerprints in
 [animation-inventory.json](../animation-inventory.json).
 
-The source checkout does not include the FBX inputs or imported binary `Content/`
-assets. An existing native project can supply the imported packages. Reconstructing
-them requires the matching source inputs and the import workflow; cloning alone
-does not produce a complete native asset project.
+An existing native project can supply the imported animation packages.
+Reconstructing them requires the matching FBX inputs and the import workflow.
+The checkout supplies the neutral coverage meshes and skin atlas under
+[`Content/Compatibility/`](../modkit/SceneZOI_93C44199/Content/Compatibility/).
 
 `tools/import_animations.py` runs inside the ModKit's Unreal Python environment.
 It validates source hashes, target skeletons and duration, and preserves the

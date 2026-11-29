@@ -63,9 +63,11 @@ class FrameworkCatalogTests(unittest.TestCase):
   self.assertFalse(result['nodes']['scenezoi.standing_idle']['navigation'])
   self.assertNotIn('HZoi',json.dumps(result))
   inventory=json.loads((ROOT/'asset-inventory.json').read_text(encoding='utf-8'))['plugins']['SceneZOI_93C44199']
-  self.assertEqual(len(inventory),8)
+  self.assertEqual(len(inventory),10)
   self.assertIn('Compatibility/StockCoveragePatch.uasset',inventory)
   self.assertIn('Compatibility/ZoiBitsMaleCoveragePatch.uasset',inventory)
+  self.assertIn('Compatibility/ZoiBitsMaleSectionBlend.uasset',inventory)
+  self.assertIn('Compatibility/ZoiBitsMaleSectionBlendSkin.uasset',inventory)
   for rel in inventory:
    if rel.startswith('Compatibility/'):
     self.assertTrue((ROOT/'modkit/SceneZOI_93C44199/Content'/rel).is_file(),rel)

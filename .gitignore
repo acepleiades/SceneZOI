@@ -20,5 +20,7 @@ modkit/SceneZOI_93C44199/Content/*
 modkit/SceneZOI_93C44199/Content/Compatibility/*
 !modkit/SceneZOI_93C44199/Content/Compatibility/StockCoveragePatch.uasset
 !modkit/SceneZOI_93C44199/Content/Compatibility/ZoiBitsMaleCoveragePatch.uasset
+!modkit/SceneZOI_93C44199/Content/Compatibility/ZoiBitsMaleSectionBlend.uasset
+!modkit/SceneZOI_93C44199/Content/Compatibility/ZoiBitsMaleSectionBlendSkin.uasset
 
 # Authoritative workspace/lua, UI, SDK and project descriptors are source.

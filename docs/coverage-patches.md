@@ -10,27 +10,28 @@ For a compatible male body layout, set this field in your attachment declaration
 "body_profile": "scenezoi.male_crotch"
 ```
 
-The [shared profile](../packs/scenezoi/profiles/male_crotch.json) hides body
-region 17 and supplies the appropriate neutral patch. It uses the stock patch
-for the stock body, Supponpon and unlisted meshes, and the fitted patch for the
-ZoiBits male body asset. Clothing and body rebuilds cause selection to run again.
+The [shared profile](../packs/scenezoi/profiles/male_crotch.json) supplies the
+appropriate neutral patch. SceneZOI uses the stock fit for the stock body,
+Supponpon and unlisted meshes, and the wider fit for the ZoiBits male body.
+Clothing and body rebuilds cause selection to run again.
 You do not need to register a second copy of this profile or package these meshes.
 
 | Framework asset | Fits |
 | --- | --- |
 | `/SceneZOI_93C44199/Compatibility/StockCoveragePatch.StockCoveragePatch` | The stock male body and stock-compatible cutouts, including Supponpon. |
-| `/SceneZOI_93C44199/Compatibility/ZoiBitsMaleCoveragePatch.ZoiBitsMaleCoveragePatch` | The tested ZoiBits Male v4 cutout. |
+| `/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlend.ZoiBitsMaleSectionBlend` | The wider fit tested with ZoiBits Male v4. |
+| `/SceneZOI_93C44199/Compatibility/ZoiBitsMaleCoveragePatch.ZoiBitsMaleCoveragePatch` | The single-region ZoiBits fallback. |
 
 ZoiBits Male v3 and v4 share
 `/NaturalSkin_B5AE5C0D/Mesh/SKM_Male_Base_NS.SKM_Male_Base_NS`. Updates retaining
 that path select the fitted patch too. The current fit was checked against v4;
 a future change to its geometry or skinning can still require refitting.
 
-SceneZOI can also load a locally cooked wider fit for that exact ZoiBits body.
+SceneZOI ships the wider fit and its skin atlas for that exact ZoiBits body.
 The wider fit replaces sections 16, 17, 18 and 24 at the first three detail
 levels. At the farthest level, only section 17 is replaced. Each section keeps
 its own clothing coverage, and the three surrounding sections use the Zoi's
-existing skin materials. An optional baked skin atlas blends the center into
+existing skin materials. The baked skin atlas blends the center into
 the surrounding skin. If the wider mesh is unavailable, the shared profile
 uses the fitted patch above. Content packs use the same profile in either case.
 
