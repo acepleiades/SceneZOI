@@ -34,13 +34,13 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 #minimize-btn { display:none; }
 #content { flex: 1; min-height: 0; padding: 8px; overflow: auto; overscroll-behavior: contain; }
 /* floating: drag via title-bar */
-#app-root { position: absolute; top: 605px; left: 100px; }
+#app-root { position: absolute; top: 430px; left: 15px; }
 #title-bar { cursor: move; }
 /* resizable: bottom-right handle */
 #resize-handle { position: absolute; bottom: 0; right: 0; width: 18px; height: 18px; cursor: nwse-resize; opacity: 0.7;
  background: linear-gradient(135deg, transparent 40%, rgba(71,71,71,0.5) 41%, rgba(71,71,71,0.5) 55%, transparent 56%, transparent 68%, rgba(71,71,71,0.4) 69%, rgba(71,71,71,0.4) 80%, transparent 81%); }
 #resize-handle:hover { opacity: 1; }
-#app-root { width: 320px; height: 410px; left: 100px; top: 605px; color: #222222;
+#app-root { width: 320px; height: 410px; color: #222222;
     background: #d9d9d9; border: 1px solid #bfbfbf; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
 #title-bar { min-height: 42px; padding: 10px 14px; background: #d9d9d9; }
 #title-text { flex: 1; min-width: 0; font-size: 17px; line-height: 1.25; text-align: center; text-transform: uppercase;
@@ -78,6 +78,9 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 #scene-speed { display: flex; align-items: center; gap: 10px; }
 #speed-down, #speed-up { width: 27px; height: 27px; padding: 0; cursor: pointer;
     border: 0; border-radius: 50%; background: #a1d4fd; color: #474747; line-height: 24px; font-size: 26px; }
+#speed-down[aria-disabled="true"], #speed-up[aria-disabled="true"] {
+    background: #c5cbd0; color: #858c92; cursor: default; opacity: 1;
+}
 #speed-display { min-width: 52px; text-align: center; }
 #speed-label { display: block; font-size: 16px; font-weight: 600; }
 #speed-dots { display: flex; gap: 4px; align-items: center; justify-content: center; margin-top: 3px; }
@@ -89,11 +92,12 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 #hide-btn .hide-tip { background: #f5f5f5 !important; color: #222222 !important; }
 /* DOM-only hiding leaves the native receiver and its session heartbeat alive. */
 #scene-restore { display: none; width: 100%; height: 100%; border: 0; border-radius: 7px;
-    background: #d9d9d9; color: #474747; font-size: 14px; font-weight: 600; cursor: grab;
+    background-color: #d9d9d9; background-image: url("icons/scenezoi-black.png");
+    background-repeat: no-repeat; background-position: center; background-size: 36px auto; cursor: grab;
     user-select: none; -webkit-user-select: none; }
 #scene-restore.scene-dragging { cursor: grabbing; }
-#scene-restore:hover { background: #a1d4fd; }
-#app-root.scene-compact { width: 134px !important; height: 36px !important; }
+#scene-restore:hover { background-color: #a1d4fd; }
+#app-root.scene-compact { width: 48px !important; height: 48px !important; }
 #app-root.scene-compact > #scene-restore { display: block; }
 #app-root.scene-compact > #title-bar, #app-root.scene-compact > #content,
 #app-root.scene-compact > #resize-handle, #app-root.scene-compact > #scene-tools,

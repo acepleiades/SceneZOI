@@ -30,6 +30,10 @@ Resume the game with its clock controls to use them again. This keeps pose and
 clothing changes from jumping ahead while physics are frozen. SceneZOI's own
 animation speed is separate. Choosing 0.5x does not pause or lock the panel.
 
+In Photo Mode, drag the panel by its title bar or minimize it to the logo
+button. You can drag the button out of the shot or click it to restore the
+panel. Scene controls still follow the game clock.
+
 When a gameplay add-on ends the session shown in the panel, SceneZOI can show
 its reason, such as the Zois choosing to stop after someone walked in. After
 successful cleanup, **Dismiss** counts down from 10 seconds and closes the panel.

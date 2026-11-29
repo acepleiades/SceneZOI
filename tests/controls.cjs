@@ -217,6 +217,8 @@ async function run(){
   planned.setPlayback('SZ2|host|6|0|3|1.0000|1.5000');planned.timers[350]();await flush();
   assert.equal(planned.elements['speed-label'].textContent,'x1.50');
   assert.equal(planned.elements['speed-up'].disabled,true);
+  assert.equal(planned.elements['speed-up']['aria-disabled'],'true');
+  assert.equal(planned.elements['speed-down']['aria-disabled'],'true');
   planned.elements['speed-up'].listeners.click();await flush();
   assert.equal(writes(planned,'playback').length,0);
   toggle.listeners.click();await flush();
@@ -227,6 +229,8 @@ async function run(){
   assert.equal(toggle['aria-label'],'Auto-mode');
   assert.equal(toggle['aria-pressed'],'false');
   assert.equal(planned.elements['speed-up'].disabled,false);
+  assert.equal(planned.elements['speed-up']['aria-disabled'],'false');
+  assert.equal(planned.elements['speed-down']['aria-disabled'],'false');
   planned.elements['speed-up'].listeners.click();await flush();
   assert.equal(planned.elements['speed-label'].textContent,'x2.00');
   toggle.listeners.click();await flush();

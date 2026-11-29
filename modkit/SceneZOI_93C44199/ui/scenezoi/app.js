@@ -631,6 +631,8 @@
         speedLabel.textContent = 'x' + speeds[speedIndex - 1].toFixed(2);
         speedDown.disabled = !active || !playing || exiting || clockPaused() || autoSpeed || speedIndex === 1;
         speedUp.disabled = !active || !playing || exiting || clockPaused() || autoSpeed || speedIndex === speeds.length;
+        speedDown.setAttribute('aria-disabled', String(speedDown.disabled));
+        speedUp.setAttribute('aria-disabled', String(speedUp.disabled));
         speedDots.innerHTML = speeds.map(function (_, index) {
             return '<span class="speed-dot' + (index + 1 === speedIndex ? ' selected' : '') + '"></span>';
         }).join('');
