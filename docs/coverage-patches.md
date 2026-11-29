@@ -35,6 +35,12 @@ existing skin materials. The baked skin atlas blends the center into
 the surrounding skin. If the wider mesh is unavailable, the shared profile
 uses the fitted patch above. Content packs use the same profile in either case.
 
+Covering underwear hides the conditional male attachment, including when it is
+revealed by removing trousers. SceneZOI checks the resolved underwear mesh's
+lower-body garment coverage. A transparent layer used by a body replacer stays
+compatible with attachment playback when its garment data leaves that area
+uncovered.
+
 ## What belongs in my pack?
 
 Supply your attachment mesh, skeleton, materials, textures and any attachment

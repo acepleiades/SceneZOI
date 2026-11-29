@@ -3,7 +3,12 @@ local M = {}
 local Profiles=require("SceneZOI.Profiles")
 local ClothingCoverage=require("SceneZOI.ClothingCoverage")
 local Diagnostics=require("SceneZOI.Diagnostics")
+local Json=require("SceneZOI.Json")
 local unavailable_sources={}
+local underwear_meshes={}
+local MALE_CROTCH_PROFILE="scenezoi.male_crotch"
+local BOTTOM_SHORT=0x2800
+local LOWER_COVERING={BottomShort=BOTTOM_SHORT,BottomMid=BOTTOM_SHORT,BottomLong=BOTTOM_SHORT,BellyLower=0x0800,Buttocks=0x2000}
 local ZOIBITS_BODY="/NaturalSkin_B5AE5C0D/Mesh/SKM_Male_Base_NS.SKM_Male_Base_NS"
 local ZOIBITS_BLEND="/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlend.ZoiBitsMaleSectionBlend"
 local BLEND_SECTIONS={16,17,18,24}
@@ -41,15 +46,54 @@ local function coverage(flags, profile)
     return (flags & (1 << SECTION)) ~= 0, flags
 end
 
--- Resolved coverage bits and render sections are configured independently.
--- Read every resolved garment, including normalized underwear and custom slots;
--- a category name alone does not establish which body sections it hides.
-function M.covered(actor, profile)
-    profile=Profiles.body(profile)
+local function resolved_garments(actor)
+    return actor.AppearanceComponent.AppearanceSetting.FinalStyle.Outfit.Garments:ToTable()
+end
+
+local function resolved_coverage(garments, profile)
     local flags = 0
-    local garments = actor.AppearanceComponent.AppearanceSetting.FinalStyle.Outfit.Garments
-    for _, garment in pairs(garments:ToTable()) do flags = flags | (garment.BodyFlags or 0) end
+    for _, garment in pairs(garments) do flags = flags | (garment.BodyFlags or 0) end
     return coverage(flags,profile)
+end
+
+-- BodyFlags govern render sections. Underwear can cover an attachment without
+-- asking the renderer to remove the skin underneath it.
+function M.covered(actor, profile)
+    return resolved_coverage(resolved_garments(actor), Profiles.body(profile))
+end
+
+local function underwear_mesh(garment)
+    if not garment then return nil end
+    local mesh = tostring(garment.MeshId or "None")
+    if mesh == "" or mesh == "None" then return tostring(garment.GarmentId or "None") end
+    return mesh
+end
+
+local function underwear_covers(mesh)
+    if not mesh or mesh == "" or mesh == "None" then return false end
+    local cached = underwear_meshes[mesh]
+    if cached == "unavailable" then return nil end
+    if cached ~= nil then return cached end
+    local ok, _, raw = inzoi.cli.execute("data.table_get alias=GarmentInnerUnderMesh row=" .. Json.encode(mesh))
+    local decoded, row = pcall(Json.decode, ok and raw or "")
+    if not decoded or type(row) ~= "table" or type(row.coveringRegions) ~= "table" then
+        underwear_meshes[mesh] = "unavailable"
+        return nil
+    end
+    -- The mesh row lists the regions the garment covers. Resolved CoveredFlags
+    -- describe garment overlap at runtime and can be just PantsWaist here.
+    local flags = 0
+    for _, region in ipairs(row.coveringRegions) do flags = flags | (LOWER_COVERING[region] or 0) end
+    local covered = flags == BOTTOM_SHORT
+    underwear_meshes[mesh] = covered
+    return covered
+end
+
+function M.attachment_covered(actor, profile_id)
+    local garments = resolved_garments(actor)
+    local covered, flags = resolved_coverage(garments, Profiles.body(profile_id))
+    if covered or profile_id ~= MALE_CROTCH_PROFILE then return covered, flags end
+    return underwear_covers(underwear_mesh(garments.InnerUnder)) == true, flags
 end
 
 -- Predict only from the captured starting piece and current resolved garments.
@@ -59,19 +103,26 @@ function M.after_outfit(owner, change, profile)
     profile=Profiles.body(profile)
     local piece = change.piece
     if not piece then return nil end
-    if piece.kind ~= "garment" then return M.covered(owner.actor, profile_id) end
+    if piece.kind ~= "garment" then return M.attachment_covered(owner.actor, profile_id) end
+    local garments = resolved_garments(owner.actor)
     local replacement = 0
+    local underwear = piece.key ~= "InnerUnder" and underwear_mesh(garments.InnerUnder) or nil
     if change.enabled == "1" then
         local original = owner.original_outfit_metadata and owner.original_outfit_metadata[piece.key]
         if not original or original.asset ~= piece.asset or type(original.flags) ~= "number" then return nil end
         replacement = original.flags
+        if piece.key == "InnerUnder" then
+            underwear = original.mesh_id
+            if not underwear or underwear == "" or underwear == "None" then underwear = original.asset end
+        end
     end
     local flags = replacement
-    local garments = owner.actor.AppearanceComponent.AppearanceSetting.FinalStyle.Outfit.Garments
-    for slot, garment in pairs(garments:ToTable()) do
+    for slot, garment in pairs(garments) do
         if tostring(slot) ~= piece.key then flags = flags | (garment.BodyFlags or 0) end
     end
-    return coverage(flags,profile)
+    local covered, mask = coverage(flags,profile)
+    if covered or profile_id ~= MALE_CROTCH_PROFILE then return covered, mask end
+    return underwear_covers(underwear), mask
 end
 
 local function source_name(asset)
@@ -119,7 +170,7 @@ function M.load(profile,source)
     -- Select it only for the verified source and built-in profile; an older or
     -- missing asset retains the existing fitted single-region behavior.
     local asset
-    if profile_id=="scenezoi.male_crotch" and selected.matched_source==ZOIBITS_BODY then
+    if profile_id==MALE_CROTCH_PROFILE and selected.matched_source==ZOIBITS_BODY then
         local ok,candidate=pcall(UE.UObject.Load,ZOIBITS_BLEND)
         if ok and candidate then
             asset=candidate

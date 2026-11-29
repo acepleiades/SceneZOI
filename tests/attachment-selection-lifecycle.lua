@@ -11,7 +11,7 @@ end
 package.loaded['SceneZOI.Diagnostics']={record=no_operation}
 package.loaded['SceneZOI.Traits']={capture=function(actor)return {body=actor.body}end,
  matches=function(requirement,traits)return requirement.body==traits.body end}
-package.loaded['SceneZOI.BodyRegion']={covered=function()return false end,guard_clothing=function()return 0 end}
+package.loaded['SceneZOI.BodyRegion']={attachment_covered=function()return false end,guard_clothing=function()return 0 end}
 package.loaded['SceneZOI.Attachment']={
  load=function(node,duration)
   local mesh=node.attachment.mesh

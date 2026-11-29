@@ -205,7 +205,7 @@ function M.begin_outfit(session, owner, change)
     local attachment, spec = session.attachment, session.node.attachment
     if not attachment then return end
     local keep = not attachment.component.bHiddenInGame and spec.when_undressed and spec.body_profile and
-        not Body.covered(owner.actor, spec.body_profile) and Body.after_outfit(owner, change, spec.body_profile) == false
+        not Body.attachment_covered(owner.actor, spec.body_profile) and Body.after_outfit(owner, change, spec.body_profile) == false
     session.outfit_visibility_hold = keep and "visible" or "hidden"
     if keep then attachment.kept_visible_edits = (attachment.kept_visible_edits or 0) + 1
     else attachment.component:SetHiddenInGame(true, true) end
@@ -216,7 +216,7 @@ function M.guard(session)
     if spec.body_profile then Body.guard(session) end
     local attachment = session.attachment
     if not attachment or not session.outfit_visibility_hold then return end
-    local hidden = session.outfit_visibility_hold == "hidden" or Body.covered(attachment.actor, spec.body_profile)
+    local hidden = session.outfit_visibility_hold == "hidden" or Body.attachment_covered(attachment.actor, spec.body_profile)
     -- Also respect the actual resolved result if game normalization changes another
     -- slot, and repair child visibility resets without restarting the held track.
     if attachment.component.bHiddenInGame ~= hidden then

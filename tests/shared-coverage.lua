@@ -23,3 +23,73 @@ local a,selection=Body.load(profile.id,native);assert(a==assets[stock]and select
 local b,matched=Body.load(profile.id,zoibits);assert(b==assets[fitted]and matched.reason=='body_mesh_override')
 assert(not compiled.body['hzoi.body_layout'],'No old profile alias is retained')
 print('Shared coverage passed: framework-only registration, neutral assets, stock/ZoiBits selection and no automatic anatomy.')
+
+-- The native garment mesh row describes coverage independently of BodyFlags.
+local rows={
+ M_InnUnder04_001_CT001={'BottomShort'},
+ Example_ModUnderwear={'BellyLower','Buttocks'},
+ NS_TransUnder_M={},
+ NS_TransUnderHair_M={},
+}
+local queried={}
+inzoi={cli={execute=function(command)
+ local payload=assert(command:match('^data%.table_get alias=GarmentInnerUnderMesh row=(.+)$'))
+ local mesh_id=J.decode(payload)
+ queried[mesh_id]=true
+ local regions=rows[mesh_id]
+ if not regions then return false,'Unknown row' end
+ return true,'',J.encode({coveringRegions=J.array(regions)})
+end}}
+local adjacent=(1<<16)|(1<<18)
+local garments={Top={GarmentId='shirt',BodyFlags=adjacent}}
+function garments:ToTable()
+ local resolved={}
+ for slot,garment in pairs(self)do if type(garment)=='table'then resolved[slot]=garment end end
+ return resolved
+end
+local actor={AppearanceComponent={AppearanceSetting={FinalStyle={Outfit={Garments=garments}}}}}
+compiled.body['designer.region']={section=17,coverage_bit=17}
+local real={GarmentId='M_InnUnder04_001',MeshId='M_InnUnder04_001_CT001',BodyFlags=0,CoveredFlags=1<<26}
+local hair={GarmentId='NS_TransUnderHair_M',MeshId='NS_TransUnderHair_M',BodyFlags=0}
+local owner={actor=actor,original_outfit_metadata={
+ InnerUnder={asset=real.GarmentId,flags=0,mesh_id=real.MeshId},
+ Bottom={asset='trousers',flags=1<<17,mesh_id='trousers_mesh'}}}
+local function after(slot,asset,enabled)
+ local piece={kind='garment',key=slot,asset=asset}
+ return Body.after_outfit(owner,{piece=piece,enabled=enabled and '1' or '0'},profile.id)
+end
+
+garments.Bottom={GarmentId='trousers',BodyFlags=1<<17}
+garments.InnerUnder=real
+local hidden,flags=after('Bottom','trousers',false)
+assert(hidden and flags==adjacent,'Removing trousers must preserve coverage from underwear left on')
+garments.Bottom=nil
+local native_hidden,native_flags=Body.covered(actor,profile.id)
+assert(not native_hidden and native_flags==adjacent,'The native body mask must retain its original flags')
+assert(Body.attachment_covered(actor,profile.id),'Visible underwear must conceal the male attachment')
+assert(queried[real.MeshId] and not queried[real.GarmentId],'Coverage must use the rendered mesh row ID')
+assert(not Body.attachment_covered(actor,'designer.region'),'Custom profiles must retain their declared mask policy')
+garments.InnerUnder={MeshId='Example_ModUnderwear',BodyFlags=0}
+assert(Body.attachment_covered(actor,profile.id),'Mod-added underwear should work through native coverage metadata')
+garments.InnerUnder={GarmentId='NS_TransUnder_M',MeshId='NS_TransUnder_M',BodyFlags=0}
+assert(not Body.attachment_covered(actor,profile.id),'Transparent normalization must leave the attachment eligible')
+garments.InnerUnder=hair
+assert(not Body.attachment_covered(actor,profile.id),'The replacement body hair entry is non-covering')
+garments.Bottom={GarmentId='trousers',BodyFlags=1<<17}
+assert(Body.attachment_covered(actor,profile.id),'Native coverage from overlying trousers must still conceal the attachment')
+garments.Bottom=nil
+hidden,flags=after('InnerUnder',real.GarmentId,true)
+assert(hidden and flags==adjacent,'Restoring underwear must predict concealment before the resolved appearance changes')
+assert(after('InnerUnder','unknown_underwear',true)==nil,'An unknown garment must retain the conservative handoff')
+garments.InnerUnder=real
+hidden,flags=after('InnerUnder',real.GarmentId,false)
+assert(not hidden and flags==adjacent,'Removing underwear must predict exposure without modifying the original body flags')
+assert(Body.attachment_covered(actor,profile.id),'The resolved underwear remains covering until the actual outfit changes')
+garments.InnerUnder=nil
+assert(not Body.attachment_covered(actor,profile.id),'The resolved nude outfit must expose eligible attachments again')
+garments.InnerUnder={MeshId='Example_UnknownMesh',BodyFlags=0}
+assert(not Body.attachment_covered(actor,profile.id) and queried.Example_UnknownMesh,
+ 'An unknown resolved mesh must preserve native mask behavior')
+owner.original_outfit_metadata.InnerUnder={asset='unknown_underwear',mesh_id='Example_UnknownMesh',flags=0}
+assert(after('InnerUnder','unknown_underwear',true)==nil,'Unknown underwear must conceal during a proposed outfit change')
+print('Underwear coverage passed: resolved and predicted garments, mod-added underwear, transparent placeholders and unchanged body masks.')

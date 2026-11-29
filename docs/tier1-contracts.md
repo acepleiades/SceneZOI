@@ -70,7 +70,7 @@ removes only the costume ID it applied, preserving other Script layers. Manual c
 
 Requests, resolved appearance and session-entry originals are distinct. B2 acknowledges the game's resolved garment results, including native underwear normalization. B1 waits for those results, a stable game instance and optional material/body readiness. Outfit edits hold the current pose/time, then resume without restarting the node. Counters/revisions prevent stale acknowledgements; Exit discards pending UI retries and releases the original state through independent cleanup.
 
-Coverage attachments are declared by content through coverage_attachment, body_profile and material_profile. Resolved garment coverage, not slot names or “all clothes removed”, controls activation/visibility; already exposed bodies and manual edits at neutral hubs use the same generic rule. The retired attachment_extensions authoring field is rejected. Specific coverage bits, mesh layouts and replacement geometry belong to the content owner.
+Coverage attachments are declared by content through coverage_attachment, body_profile and material_profile. Resolved garment coverage controls conditional attachments at entry and after manual outfit edits. The shared male profile also reads the resolved underwear mesh's native covering regions. This handles underwear that covers the attachment while leaving its body-region mask clear. Custom profiles use their declared coverage bits. The retired attachment_extensions authoring field is rejected.
 
 Unmerged native bodies retain all 32 region sections. `ClothingCoverage` mirrors
 the game's resolved `BodyFlags` mask before attachment guards run, including the

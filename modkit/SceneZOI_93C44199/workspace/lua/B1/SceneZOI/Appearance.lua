@@ -24,7 +24,8 @@ function M.capture(participant)
     for slot, garment in pairs(map:ToTable()) do
         slot = tostring(slot)
         -- Plain values only; never retain native appearance structs across refreshes.
-        participant.original_outfit_metadata[slot] = {asset = id(map, slot), flags = garment.BodyFlags}
+        participant.original_outfit_metadata[slot] = {asset = id(map, slot), flags = garment.BodyFlags,
+            mesh_id = tostring(garment.MeshId or "None")}
     end
 end
 

@@ -1,7 +1,7 @@
 package.path="modkit/SceneZOI_93C44199/workspace/lua/B1/?.lua;"..package.path
 local instance={}
 local Container=assert(loadfile("tests/support/containers.lua"))()
-local map=Container.map({Top={GarmentId="original_shirt",BodyFlags=0},InnerUnder={GarmentId="base_body"}})
+local map=Container.map({Top={GarmentId="original_shirt",BodyFlags=0,MeshId="original_shirt_mesh"},InnerUnder={GarmentId="base_body"}})
 function map:Find(key) return self[key] end
 local actor={Mesh={GetAnimInstance=function() return instance end},
     AppearanceComponent={AppearanceSetting={FinalStyle={Outfit={Garments=map}}}}}
@@ -9,23 +9,25 @@ local Appearance=require("SceneZOI.Appearance")
 local participant={actor=actor,role="male"}
 Appearance.capture(participant)
 map.Top.BodyFlags=1 << 17
-assert(participant.original_outfit_metadata.Top.flags==0 and participant.original_outfit_metadata.Top.asset=="original_shirt",
-    "Outfit coverage metadata must be a plain-value snapshot")
-map.Top.BodyFlags=0
+map.Top.MeshId="resolved_replacement_mesh"
+assert(participant.original_outfit_metadata.Top.flags==0 and participant.original_outfit_metadata.Top.mesh_id=="original_shirt_mesh"
+    and participant.original_outfit_metadata.Top.asset=="original_shirt",
+    "Outfit metadata must capture the original garment mesh ID and body flags")
+map.Top.BodyFlags,map.Top.MeshId=0,"original_shirt_mesh"
 local session={participants={participant},node={}}
 assert(not Appearance.ready(session));assert(not Appearance.ready(session));assert(not Appearance.ready(session))
 assert(Appearance.ready(session))
 session.node={outfits={male={remove_slots={"Top","InnerUnder"}}}}
 session.appearance_frames=0
 assert(not Appearance.ready(session),"Old clothes cannot satisfy an undressing request")
-map.Top.GarmentId="None"
+map.Top.GarmentId,map.Top.MeshId="None","None"
 assert(not Appearance.ready(session));assert(not Appearance.ready(session));assert(Appearance.ready(session))
 session.node={};session.appearance_frames=0
 assert(not Appearance.ready(session));assert(not Appearance.ready(session));assert(Appearance.ready(session))
 assert(participant.removed_slots.Top,"Returning to a hub must preserve session undressing")
-map.Top.GarmentId="original_shirt"
+map.Top.GarmentId,map.Top.MeshId="original_shirt","original_shirt_mesh"
 assert(not Appearance.ready(session),"Unexpected redressing must not open the scene readiness barrier")
-map.Top.GarmentId="None"
+map.Top.GarmentId,map.Top.MeshId="None","None"
 instance={}
 assert(not Appearance.ready(session));assert(not Appearance.ready(session));assert(not Appearance.ready(session))
 assert(Appearance.ready(session))

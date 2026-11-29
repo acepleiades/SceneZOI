@@ -29,7 +29,7 @@ local function compatible(spec,owner)
 end
 
 local function covered(spec, owner)
-    if spec.body_profile then return Body.covered(owner.actor, spec.body_profile) end
+    if spec.body_profile then return Body.attachment_covered(owner.actor, spec.body_profile) end
     return OutfitState.lower_body_covered(owner.original_garments, owner.removed_slots)
 end
 
