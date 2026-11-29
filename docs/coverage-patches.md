@@ -26,6 +26,14 @@ ZoiBits Male v3 and v4 share
 that path select the fitted patch too. The current fit was checked against v4;
 a future change to its geometry or skinning can still require refitting.
 
+SceneZOI can also load a locally cooked wider fit for that exact ZoiBits body.
+The wider fit replaces sections 16, 17, 18 and 24 at the first three detail
+levels. At the farthest level, only section 17 is replaced. Each section keeps
+its own clothing coverage, and the three surrounding sections use the Zoi's
+existing skin materials. An optional baked skin atlas blends the center into
+the surrounding skin. If the wider mesh is unavailable, the shared profile
+uses the fitted patch above. Content packs use the same profile in either case.
+
 ## What belongs in my pack?
 
 Supply your attachment mesh, skeleton, materials, textures and any attachment
@@ -57,10 +65,36 @@ with its own ID. You may reference SceneZOI's stock mesh as your default and use
 `patch_mesh_overrides` for your other fits. A different region layout needs its
 own compatible profile. [Profile and fitting instructions](package-split.md#fit-a-coverage-patch-to-another-body)
 
-Match the boundary's positions, skin weights and morphs, and preserve UV seams,
-normals and tangents. Check raised knees, spread legs, crouching, hip twists,
-every LOD, clothing changes and Exit. A patch that closes the gap while standing
-can still separate or show a lighting seam in motion.
+### When the body rim still shows
+
+Start with the mesh the Zoi actually renders. Record its full object path,
+material slots and clothing coverage bits. Check the cutout at each LOD.
+If you are reproducing a visible bump, capture the problem pose and the LOD
+the game was rendering. Use that pose to check the fit in the modeling tool.
+
+Start by fitting the fill to the cutout. If the body's rim still pinches when
+the hips or thighs bend, include the rim and a strip of surrounding skin in the
+replacement. Rebuild that area as one continuous surface and move the join out
+to smooth skin. At the outer join, match the original body's positions, skin
+weights and morph deltas exactly. Preserve its UV seams, normals and tangents.
+Blend the weights and morphs across the new surface so it deforms with the
+body. Rebuild the affected LOD directly. A smooth LOD 0 mesh can still show a
+fold in LOD 1.
+
+Keep the Zoi's live body material on each surrounding section. Where the fill
+needs its own base color, sample clean skin near the join and blend inward.
+Copy the other material settings from the live body so tint, normals and
+roughness follow the Zoi. Give each replaced section its own clothing mask,
+and replace only the sections that the patch supplies at that LOD.
+
+Compare the old and new shapes under flat gray material and shallow lighting.
+After ModKit import, check that the seams still meet in stretched poses.
+In-game, confirm which mesh and LOD actually loaded. Pause on the problem frame
+and compare the same view with the attachment visible and hidden. This lets
+you see whether a remaining crease is visible on the coverage mesh itself.
+Also check raised and spread legs, crouching, twists, LOD changes, clothing
+changes and Exit so you can catch seams or visibility problems outside the
+original pose.
 
 The source meshes are included under the framework's
 [Compatibility folder](../modkit/SceneZOI_93C44199/Content/Compatibility/).

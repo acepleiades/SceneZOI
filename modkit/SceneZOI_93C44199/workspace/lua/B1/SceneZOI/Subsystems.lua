@@ -323,9 +323,10 @@ function M:body_visibility(participant, mesh, asset)
                 -- Report only our original masks. A false garment/native mask
                 -- remains false; another body asset's section layout is unrelated.
                 result = result or {}
-                local section = body.profile.section
-                result[section] = result[section] or {}
-                for _, state in ipairs(record.visibility) do result[section][state.lod] = state.shown end
+                for section,states in pairs(record.sections)do
+                    result[section]=result[section]or{}
+                    for _,state in ipairs(states)do result[section][state.lod]=state.shown end
+                end
             end
         end
     end

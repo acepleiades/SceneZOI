@@ -5,7 +5,7 @@ package.loaded["SceneZOI.Diagnostics"] = {detail=tostring, record=function(name,
     assert(name == "attachment_animation_failed")
     diagnostics[#diagnostics + 1] = fields
 end}
-package.loaded["SceneZOI.BodyRegion"] = {restore=function() end}
+package.loaded["SceneZOI.BodyRegion"] = {restore=function() end,enter=function() end,begin_outfit=function() end}
 package.loaded["SceneZOI.MaterialMatch"] = {}
 local animation_class = {}
 UE = {UObject={Load=function(path)

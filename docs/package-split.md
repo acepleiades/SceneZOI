@@ -171,7 +171,8 @@ This supports unlisted replacement bodies that preserve the declared section,
 coverage mapping and skin/skeleton conventions. It does not infer the anatomical
 meaning of arbitrary geometry or remap a body that moves the region elsewhere.
 The shared `scenezoi.male_crotch` profile declares section/coverage bit 17 in
-framework data; the runtime has no hardcoded section 17.
+framework data. The built-in wider ZoiBits fit adds a section map for that
+specific body. Other profiles supply their own section and coverage bit.
 Attachments awaiting a rebuilding native body, layout or source material remain
 hidden and retry under the ordinary preparation timeout. A declared coverage
 patch that cannot load fails preparation. Test stock and actual replacements for fit,
@@ -229,6 +230,9 @@ Check a neutral grey material with light at a shallow angle to reveal dents or
 a hard join, then test the actual skin material in motion. Move the camera and
 light, play the animation and check every LOD. A closed seam from one camera
 angle does not establish a smooth fit.
+
+If the native rim still makes a visible ridge, follow the
+[wider blend workflow](coverage-patches.md#when-the-body-rim-still-shows).
 
 SceneZOI supplies the neutral stock and ZoiBits-male coverage meshes, along with
 the shared [male-crotch profile](../packs/scenezoi/profiles/male_crotch.json).

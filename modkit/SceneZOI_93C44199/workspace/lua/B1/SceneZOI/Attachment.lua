@@ -201,6 +201,7 @@ function M.prepare(session, actor)
 end
 
 function M.begin_outfit(session, owner, change)
+    Body.begin_outfit(session,owner,change)
     local attachment, spec = session.attachment, session.node.attachment
     if not attachment then return end
     local keep = not attachment.component.bHiddenInGame and spec.when_undressed and spec.body_profile and
@@ -379,6 +380,7 @@ function M.enter(session)
     local attachment = session.attachment
     if attachment.poseable then enter_pose(session, attachment) end
     session.outfit_visibility_hold = nil
+    Body.enter(session)
     attachment.component:SetHiddenInGame(session.hide_attachment == true, true)
     destroy_component(session, "pending_attachment")
 end

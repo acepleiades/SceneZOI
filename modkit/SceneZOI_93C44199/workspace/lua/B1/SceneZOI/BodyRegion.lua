@@ -4,6 +4,17 @@ local Profiles=require("SceneZOI.Profiles")
 local ClothingCoverage=require("SceneZOI.ClothingCoverage")
 local Diagnostics=require("SceneZOI.Diagnostics")
 local unavailable_sources={}
+local ZOIBITS_BODY="/NaturalSkin_B5AE5C0D/Mesh/SKM_Male_Base_NS.SKM_Male_Base_NS"
+local ZOIBITS_BLEND="/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlend.ZoiBitsMaleSectionBlend"
+local BLEND_SECTIONS={16,17,18,24}
+local BLEND_SKIN="/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlendSkin.ZoiBitsMaleSectionBlendSkin"
+local BASE_COLOR="BaseColor MAIN"
+
+local function regions(body)
+    if body.regions then return body.regions end
+    body.single_region=body.single_region or {{section=body.profile.section,patch_section=body.profile.section,coverage_bit=body.profile.coverage_bit}}
+    return body.single_region
+end
 
 -- The shared section convention is not an eligibility list. A pack can supply
 -- fitted patches for exact body assets while retaining its default for others.
@@ -104,7 +115,18 @@ function M.load(profile,source)
     local profile_id=profile
     profile=Profiles.body(profile)
     local selected=select_patch(profile,source)
-    local asset=UE.UObject.Load(selected.path)
+    -- The wider fit is an optional framework asset, not a new authoring contract.
+    -- Select it only for the verified source and built-in profile; an older or
+    -- missing asset retains the existing fitted single-region behavior.
+    local asset
+    if profile_id=="scenezoi.male_crotch" and selected.matched_source==ZOIBITS_BODY then
+        local ok,candidate=pcall(UE.UObject.Load,ZOIBITS_BLEND)
+        if ok and candidate then
+            asset=candidate
+            selected.path,selected.reason,selected.sections=ZOIBITS_BLEND,"body_mesh_section_blend",BLEND_SECTIONS
+        end
+    end
+    asset=asset or UE.UObject.Load(selected.path)
     if not asset then
         Diagnostics.record("body_patch_unavailable",{body_profile=profile_id,
             body_mesh=selected.matched_source,body_mesh_name=selected.source_name,
@@ -117,33 +139,81 @@ function M.load(profile,source)
 end
 
 local function visibility_record(body, mesh)
-    local SECTION=body.profile.section
     local asset = mesh:GetSkeletalMeshAsset()
     body.masked = body.masked or {}
-    for _, record in ipairs(body.masked) do
-        if record.mesh == mesh and record.asset == asset then return record end
+    local record
+    for _, value in ipairs(body.masked) do
+        if value.mesh == mesh and value.asset == asset then record=value;break end
     end
-    local record = {mesh = mesh, asset = asset, visibility = {}}
+    if not record then
+        record={mesh=mesh,asset=asset,sections={}}
+        body.masked[#body.masked+1]=record
+    end
     local clothing = body.scene_session and body.coverage_owner and
         ClothingCoverage.original_visibility(body.scene_session,body.coverage_owner,mesh,asset)
-    clothing = clothing and clothing[SECTION]
-    for lod = 0, mesh:GetNumLODs() - 1 do
-        local shown = mesh:IsMaterialSectionShown(SECTION,lod)
-        -- Clothes and an attachment can hide the same region. Capturing the
-        -- clothes' current false would leave a hole after both owners release.
-        if clothing and clothing[lod] ~= nil then shown = clothing[lod] end
-        record.visibility[#record.visibility + 1] = {lod=lod,shown=shown}
+    for _,region in ipairs(regions(body))do
+        local section=region.section
+        if not record.sections[section]then
+            local states={};record.sections[section]=states
+            local last_lod=math.min(mesh:GetNumLODs()-1,region.max_lod or math.huge)
+            for lod=0,last_lod do
+                local shown=mesh:IsMaterialSectionShown(section,lod)
+                -- A garment and the replacement may own the same hidden region.
+                -- Preserve the baseline before either owner hid it.
+                local original=clothing and clothing[section]
+                if original and original[lod]~=nil then shown=original[lod]end
+                states[#states+1]={lod=lod,shown=shown}
+            end
+        end
     end
-    body.masked[#body.masked + 1] = record
+    record.visibility=record.sections[body.profile.section]
     return record
 end
 
 local function hide_section(body, mesh)
-    local SECTION=body.profile.section
     local record = visibility_record(body, mesh)
-    for _, state in ipairs(record.visibility) do
-        if mesh:IsMaterialSectionShown(SECTION, state.lod) then mesh:ShowMaterialSection(SECTION, SECTION, false, state.lod) end
+    for section,states in pairs(record.sections)do
+        for _,state in ipairs(states)do
+            if mesh:IsMaterialSectionShown(section,state.lod)then mesh:ShowMaterialSection(section,section,false,state.lod)end
+        end
     end
+end
+
+local function patch_visibility(body)
+    if not body.patch then return end
+    local _,flags=M.covered(body.actor,body.profile_id)
+    -- Before a clothing rebuild, conceal newly covered geometry immediately.
+    -- Uncover only from the resolved native outfit; a prediction cannot expose it.
+    flags=flags | (body.outfit_flags or 0)
+    local record=visibility_record(body,body.mesh)
+    for _,region in ipairs(regions(body))do
+        for lod=0,body.patch:GetNumLODs()-1 do
+            local state=record.sections[region.section][lod+1]
+            local shown=state~=nil and (flags & (1<<region.coverage_bit))==0
+            if region.section~=body.profile.section then shown=shown and state.shown end
+            if body.patch:IsMaterialSectionShown(region.patch_section,lod)~=shown then
+                body.patch:ShowMaterialSection(region.patch_section,region.patch_section,shown,lod)
+            end
+        end
+    end
+end
+
+function M.begin_outfit(session,owner,change)
+    local body=session.body_region
+    if not body or not body.regions then return end
+    local _,flags=M.after_outfit(owner,change,body.profile_id)
+    -- Unknown metadata stays conservative until the actual outfit is resolved.
+    body.outfit_flags=flags or 0xffffffff
+    body.cap_dirty=true
+    body.patch_frames=0
+    patch_visibility(body)
+end
+
+function M.enter(session)
+    local body=session.body_region
+    if not body or not body.regions then return end
+    body.outfit_flags=nil
+    patch_visibility(body)
 end
 
 -- Runs every B1 update after coverage is first committed, independently of outfit
@@ -153,7 +223,14 @@ function M.guard(session)
     if not body or not body.coverage_committed then return end
     local mesh = body.actor.Mesh
     if not section_available(mesh,body.profile)then return end
+    if body.regions and (mesh~=body.mesh or mesh:GetSkeletalMeshAsset()~=body.asset)then
+        -- A new body has not established this layout yet. Do not apply the old
+        -- source's surrounding-region map to a replacement asset.
+        body.patch:SetHiddenInGame(true,true)
+        return
+    end
     hide_section(body, mesh)
+    if body.regions then patch_visibility(body)end
     body.guard_ticks = (body.guard_ticks or 0) + 1
 end
 
@@ -174,6 +251,42 @@ function M.guard_clothing(actor,profile_id)
     return repairs
 end
 
+local function cap_material(body,source)
+    if body.cap_source~=source then
+        body.cap_source,body.cap,body.cap_attempted,body.cap_texture,body.cap_failure=source,nil,false,nil,nil
+    end
+    if not body.cap_attempted then
+        body.cap_attempted=true
+        local ok,material=pcall(function()
+            local texture=UE.UObject.Load(BLEND_SKIN)
+            if not texture or not source:K2_GetTextureParameterValue(BASE_COLOR)then return nil end
+            local parent=source
+            -- Unreal rejects another dynamic instance as a material parent.
+            -- Use its real parent and copy the complete current uniform values.
+            if source:IsA(UE.UMaterialInstanceDynamic:StaticClass())then parent=source.Parent end
+            if not parent then return nil end
+            local cap=assert(body.patch:CreateDynamicMaterialInstance(body.profile.section,parent,"SceneZOI_SectionBlendSkin"))
+            cap:K2_CopyMaterialInstanceParameters(source,true)
+            cap:SetTextureParameterValue(BASE_COLOR,texture)
+            assert(cap:K2_GetTextureParameterValue(BASE_COLOR)==texture,"Coverage skin texture did not bind")
+            body.cap_texture=texture
+            return cap
+        end)
+        if ok then body.cap=material else body.cap_failure=tostring(material)end
+        if not body.cap then body.patch:SetMaterial(body.profile.section,source)end
+    elseif body.cap and body.cap_dirty then
+        local ok=pcall(function()
+            body.cap:K2_CopyMaterialInstanceParameters(source,true)
+            body.cap:SetTextureParameterValue(BASE_COLOR,body.cap_texture)
+        end)
+        if not ok then body.cap=nil;body.cap_failure="parameter_refresh_failed";body.patch:SetMaterial(body.profile.section,source)end
+    end
+    body.cap_dirty=false
+    -- Missing optional texture/bindings preserve the actual body material. Never
+    -- set a texture or parameter on a shared native skin instance.
+    return body.cap or source
+end
+
 local function configure_patch(session, body)
     local profile=body.profile;local SECTION=profile.section
     local actor, parent = body.actor, body.mesh
@@ -187,13 +300,27 @@ local function configure_patch(session, body)
     patch:SetSimulatePhysics(false)
     patch:SetSkeletalMeshAsset(body.patch_asset)
     assert(patch:GetMaterialIndex(profile.patch_material_slot) == SECTION, "Unexpected body coverage patch section layout")
+    if body.regions then
+        assert(patch:GetNumLODs()>=parent:GetNumLODs(),"Surrounding body coverage patch lacks required LODs")
+        for _,region in ipairs(body.regions)do
+            assert(parent:GetMaterialIndex(region.slot)==region.section and patch:GetMaterialIndex(region.slot)==region.patch_section,
+                "Unexpected surrounding body coverage section layout")
+        end
+    end
     assert(patch:K2_AttachToComponent(parent, "None", 0, 0, 0, false), "Could not attach body coverage patch")
     -- Patch assets retain the full body origin. They follow the mesh root, not the pelvis;
     -- a pelvis attachment would apply the body's authored root-to-pelvis offset twice.
     patch:K2_SetRelativeTransform(UE.FTransform(), false, nil, true)
     patch:SetLeaderPoseComponent(parent, true, false)
     patch:AddTickPrerequisiteComponent(parent)
-    for slot = 0, patch:GetNumMaterials() - 1 do patch:SetMaterial(slot, body.material) end
+    if body.regions then
+        for _,region in ipairs(body.regions)do
+            local material=parent:GetMaterial(region.section)
+            if material then patch:SetMaterial(region.patch_section,material)end
+        end
+    else
+        for slot = 0, patch:GetNumMaterials() - 1 do patch:SetMaterial(slot, body.material) end
+    end
     for lod = 0, patch:GetNumLODs() - 1 do
         for slot = 0, patch:GetNumMaterials() - 1 do
             patch:ShowMaterialSection(slot, slot, slot == SECTION, lod)
@@ -211,7 +338,8 @@ function M.prepare(session, actor)
         local setting = actor.AppearanceComponent.AppearanceSetting
         session.body_region = {actor = actor, profile=profile, base_merge = setting.Body.bUseMeshMerge,
             final_merge = setting.FinalBody.bUseMeshMerge, frames = 0,
-            scene_session=session.scene_session,coverage_owner=session.coverage_owner}
+            scene_session=session.scene_session,coverage_owner=session.coverage_owner,
+            profile_id=session.node.attachment.body_profile}
         -- Runtime merging collapses all skin sections into one material slot. Ask the game's
         -- appearance builder for its unmerged body before Runtime captures the settled instance.
         setting.Body.bUseMeshMerge = false
@@ -220,6 +348,7 @@ function M.prepare(session, actor)
         return false
     end
     local body = session.body_region
+    body.cap_dirty=true
     body.scene_session = session.scene_session or body.scene_session
     body.coverage_owner = session.coverage_owner or body.coverage_owner
     if body.mesh and (actor.Mesh ~= body.mesh or actor.Mesh:GetSkeletalMeshAsset() ~= body.asset) then
@@ -227,7 +356,8 @@ function M.prepare(session, actor)
         -- Keep retired geometry masked until final release. Re-enabling it here
         -- can expose the replacement geometry while the old component still draws.
         body.mesh, body.asset, body.frames = nil, nil, 0
-        body.patch_asset,body.patch_selection,body.coverage_committed=nil,nil,false
+        body.patch_asset,body.patch_selection,body.coverage_committed,body.regions=nil,nil,false,nil
+        body.cap_source,body.cap,body.cap_attempted,body.cap_texture,body.cap_failure=nil,nil,false,nil,nil
     end
     local setting = actor.AppearanceComponent.AppearanceSetting
     if setting.Body.bUseMeshMerge or setting.FinalBody.bUseMeshMerge then
@@ -255,6 +385,16 @@ function M.prepare(session, actor)
         body.mesh, body.asset, body.material = mesh, mesh:GetSkeletalMeshAsset(), material
         body.patch_asset,body.patch_selection=M.load(session.node.attachment.body_profile,body.asset)
         local selected=body.patch_selection
+        if selected.sections then
+            body.regions={}
+            for _,section in ipairs(selected.sections)do
+                -- Native import welds differently weighted source duplicates at
+                -- LOD3. Keep the surrounding native regions there; only the
+                -- independently validated cap replaces section17 at every LOD.
+                body.regions[#body.regions+1]={section=section,patch_section=section,coverage_bit=section,
+                    max_lod=section~=SECTION and 2 or nil,slot="shader_body_shader"..tostring(section+1)}
+            end
+        end
         Diagnostics.record("body_patch_selected",{scene_id=session.node.id,
             participant_role=session.node.attachment.participant,
             participant_id=body.coverage_owner and body.coverage_owner.id,
@@ -277,9 +417,21 @@ function M.ready(session)
     if not material then body.patch_frames = 0; return false end
     if material ~= body.material then
         body.material, body.patch_frames = material, 0
-        for slot = 0, body.patch:GetNumMaterials() - 1 do body.patch:SetMaterial(slot, material) end
+        if not body.regions then
+            for slot = 0, body.patch:GetNumMaterials() - 1 do body.patch:SetMaterial(slot, material) end
+        end
     end
-    if body.patch:GetNumBones() == 0 or body.patch:GetMaterial(SECTION) ~= body.material then
+    if body.regions then
+        for _,region in ipairs(body.regions)do
+            local source=body.mesh:GetMaterial(region.section)
+            if not source then body.patch_frames=0;return false end
+            local target=region.section==SECTION and cap_material(body,source)or source
+            if body.patch:GetMaterial(region.patch_section)~=target then
+                body.patch:SetMaterial(region.patch_section,target);body.patch_frames=0
+            end
+        end
+    end
+    if body.patch:GetNumBones() == 0 or body.patch:GetMaterial(SECTION) ~= (body.cap or body.material) then
         body.patch_frames = 0
         return false
     end
@@ -291,6 +443,7 @@ function M.ready(session)
     for _, state in ipairs(body.visibility) do
         assert(not body.mesh:IsMaterialSectionShown(SECTION, state.lod), "Configured region did not hide")
     end
+    if body.regions then patch_visibility(body)end
     body.patch:SetHiddenInGame(false, true)
     body.coverage_committed = true
     if body.reported_patch ~= body.patch then
@@ -302,7 +455,9 @@ function M.ready(session)
             participant_id=body.coverage_owner and body.coverage_owner.id,
             body_profile=session.node.attachment.body_profile, body_mesh_name=body.asset:GetName(),
             patch_mesh=body.patch_selection.path, section=SECTION,
-            hidden_lod_count=#body.visibility, coverage_committed=true})
+            hidden_lod_count=#body.visibility, coverage_committed=true,
+            replaced_sections=body.patch_selection.sections,
+            cap_skin=body.cap and "atlas" or "native",cap_detail=body.cap_failure})
     end
     return true
 end
@@ -331,7 +486,6 @@ function M.status(session)
 end
 
 function M.restore(session)
-    local SECTION=session.body_region and session.body_region.profile.section
     local body = session.body_region
     if not body then return end
     if body.patch then
@@ -342,13 +496,14 @@ function M.restore(session)
         if record.mesh:GetSkeletalMeshAsset() == record.asset then
             local clothing = body.scene_session and body.coverage_owner and
                 ClothingCoverage.original_visibility(body.scene_session,body.coverage_owner,record.mesh,record.asset)
-            clothing = clothing and clothing[SECTION]
-            for _, state in ipairs(record.visibility) do
-                local shown = state.shown
-                -- Releasing the replacement must not expose skin still covered
-                -- by clothing. Full Exit restores the clothing owner separately.
-                if clothing and clothing[state.lod] ~= nil then shown = false end
-                record.mesh:ShowMaterialSection(SECTION,SECTION,shown,state.lod)
+            for section,states in pairs(record.sections)do
+                local owned=clothing and clothing[section]
+                for _,state in ipairs(states)do
+                    local shown=state.shown
+                    -- Releasing this replacement cannot release the clothing mask.
+                    if owned and owned[state.lod]~=nil then shown=false end
+                    record.mesh:ShowMaterialSection(section,section,shown,state.lod)
+                end
             end
         end
     end

@@ -84,6 +84,7 @@ local color_ready=false
 local current_covered,predicted_covered=false,false
 package.loaded["SceneZOI.MaterialMatch"]={ready=function() return color_ready end,status=function() return "color_mock" end}
 package.loaded["SceneZOI.BodyRegion"]={load=function() return {} end,prepare=function() return true end,guard=function() end,
+    enter=function() end,begin_outfit=function() end,
     covered=function() return current_covered end,after_outfit=function() return predicted_covered end,
     ready=function() return patch_ready end,restore=function() end,status=function() return "patch_mock" end}
 local anatomy=require("SceneZOI.Attachment")
