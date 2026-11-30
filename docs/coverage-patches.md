@@ -41,6 +41,10 @@ lower-body garment coverage. A transparent layer used by a body replacer stays
 compatible with attachment playback when its garment data leaves that area
 uncovered.
 
+Supponpon replaces default underwear with its own `SKM_M_Titit` mesh and keeps
+the original underwear coverage metadata. The shared profile recognizes that
+exact replacement mesh as uncovered.
+
 ## What belongs in my pack?
 
 Supply your attachment mesh, skeleton, materials, textures and any attachment

@@ -26,10 +26,14 @@ print('Shared coverage passed: framework-only registration, neutral assets, stoc
 
 -- The native garment mesh row describes coverage independently of BodyFlags.
 local rows={
+ M_InnUnder02_001={'BottomShort'},
  M_InnUnder04_001_CT001={'BottomShort'},
  Example_ModUnderwear={'BellyLower','Buttocks'},
  NS_TransUnder_M={},
  NS_TransUnderHair_M={},
+}
+local mesh_paths={
+ M_InnUnder02_001='/Game/Characters/Costumes/Male/Under/Undie/Undie002/Mesh/SKM_M_Costume_Under_Undie002.SKM_M_Costume_Under_Undie002',
 }
 local queried={}
 inzoi={cli={execute=function(command)
@@ -38,7 +42,7 @@ inzoi={cli={execute=function(command)
  queried[mesh_id]=true
  local regions=rows[mesh_id]
  if not regions then return false,'Unknown row' end
- return true,'',J.encode({coveringRegions=J.array(regions)})
+ return true,'',J.encode({coveringRegions=J.array(regions),mesh=mesh_paths[mesh_id]})
 end}}
 local adjacent=(1<<16)|(1<<18)
 local garments={Top={GarmentId='shirt',BodyFlags=adjacent}}
@@ -93,3 +97,19 @@ assert(not Body.attachment_covered(actor,profile.id) and queried.Example_Unknown
 owner.original_outfit_metadata.InnerUnder={asset='unknown_underwear',mesh_id='Example_UnknownMesh',flags=0}
 assert(after('InnerUnder','unknown_underwear',true)==nil,'Unknown underwear must conceal during a proposed outfit change')
 print('Underwear coverage passed: resolved and predicted garments, mod-added underwear, transparent placeholders and unchanged body masks.')
+
+local default_underwear_id='M_InnUnder02_001'
+garments.InnerUnder={GarmentId=default_underwear_id,MeshId=default_underwear_id,BodyFlags=0}
+assert(Body.attachment_covered(actor,profile.id),'The actual default underwear must conceal the attachment')
+
+-- A separate runtime can load Supponpon's override for the same garment row.
+mesh_paths[default_underwear_id]='/FNC_Supponpon_E16C9E6D/Mesh/SKM_M_Titit.SKM_M_Titit'
+package.loaded['SceneZOI.BodyRegion']=nil
+Body=require('SceneZOI.BodyRegion')
+hidden,flags=Body.attachment_covered(actor,profile.id)
+assert(not hidden and flags==adjacent,'The exact Supponpon replacement must expose the attachment and preserve the skin mask')
+owner.original_outfit_metadata.InnerUnder={asset=default_underwear_id,mesh_id=default_underwear_id,flags=0}
+assert(after('InnerUnder',default_underwear_id,true)==false,'The predicted outfit must also recognize the Supponpon replacement')
+garments.Bottom={GarmentId='trousers',BodyFlags=1<<17}
+assert(Body.attachment_covered(actor,profile.id),'Native trousers coverage must take precedence over the mesh exception')
+print('Supponpon coverage passed: stock and replacement meshes under one garment ID, predicted outfits and native clothing masks.')

@@ -7,6 +7,7 @@ local Json=require("SceneZOI.Json")
 local unavailable_sources={}
 local underwear_meshes={}
 local MALE_CROTCH_PROFILE="scenezoi.male_crotch"
+local SUPPONPON_MALE_REPLACEMENT="/FNC_Supponpon_E16C9E6D/Mesh/SKM_M_Titit.SKM_M_Titit"
 local BOTTOM_SHORT=0x2800
 local LOWER_COVERING={BottomShort=BOTTOM_SHORT,BottomMid=BOTTOM_SHORT,BottomLong=BOTTOM_SHORT,BellyLower=0x0800,Buttocks=0x2000}
 local ZOIBITS_BODY="/NaturalSkin_B5AE5C0D/Mesh/SKM_Male_Base_NS.SKM_Male_Base_NS"
@@ -84,7 +85,8 @@ local function underwear_covers(mesh)
     -- describe garment overlap at runtime and can be just PantsWaist here.
     local flags = 0
     for _, region in ipairs(row.coveringRegions) do flags = flags | (LOWER_COVERING[region] or 0) end
-    local covered = flags == BOTTOM_SHORT
+    -- Supponpon keeps the stock underwear coverage metadata on its replacement mesh.
+    local covered = row.mesh ~= SUPPONPON_MALE_REPLACEMENT and flags == BOTTOM_SHORT
     underwear_meshes[mesh] = covered
     return covered
 end
