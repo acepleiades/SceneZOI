@@ -133,10 +133,8 @@ function M.find(args,actors,data)
  local radius=args.radius_m or 25;V.number(radius,0,1000)
  if args.include_unavailable~=nil then V.boolean(args.include_unavailable)end
  local node=args.scene_id and assert(data.nodes[args.scene_id],'Unknown scene')
- local manager=inzoi.UB1System.Get().ManagerMap:Find(inzoi.EB1ManagerType.Entity)
  local rows=require('SceneZOI.Json').array({})
- for key,obj in pairs(manager and manager.GameObjectMap:ToTable()or {})do
-  local id=tostring(key.Value)
+ local function add_object(id,obj)
   local point=obj:K2_GetActorLocation();local distance=math.sqrt((point.X-origin.X)^2+(point.Y-origin.Y)^2+(point.Z-origin.Z)^2)/100
   if distance<=radius then
    local profile=M.profile(id)
@@ -151,6 +149,17 @@ function M.find(args,actors,data)
       status=fresh and(available and 'available'or 'occupied')or 'unknown',reservation=false}end
     end
    end
+  end
+ end
+ if args.furniture_id~=nil then
+  local id=args.furniture_id
+  assert(type(id)=='string'and id:match('^%d+$'),'Invalid furniture ID')
+  local obj=M.actor(id)
+  if obj then add_object(id,obj)end
+ else
+  local manager=inzoi.UB1System.Get().ManagerMap:Find(inzoi.EB1ManagerType.Entity)
+  for key,obj in pairs(manager and manager.GameObjectMap:ToTable()or {})do
+   add_object(tostring(key.Value),obj)
   end
  end
  table.sort(rows,function(a,b)if a.distance_m~=b.distance_m then return a.distance_m<b.distance_m end;if a.furniture_id~=b.furniture_id then return a.furniture_id<b.furniture_id end;return(a.furniture_pair_id or '')<(b.furniture_pair_id or '')end)

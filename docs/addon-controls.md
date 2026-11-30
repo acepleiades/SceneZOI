@@ -1,7 +1,7 @@
 # Add-on controls and outcomes
 
 These controls extend the version-1 native-message contract. Negotiate `get_version.features`: `explicit_bindings`, `preflight`,
-`furniture_discovery`, `furniture_pairs`, `session_results`, `integration_leases`, `live_controls`,
+`furniture_discovery`, `exact_furniture_search`, `furniture_pairs`, `session_results`, `integration_leases`, `live_controls`,
 `presentation_overrides`, `facial_poses`, `head_attachments`, `appearance_variants`, `addon_data`, and `events: 2`. For background starts and automatic navigation, see the
 [session and plan API](addons.md#concurrent-and-background-sessions).
 
@@ -33,7 +33,14 @@ Roster, role, route, and furniture checks still apply. Run the default validatio
 after arrival. Actual starts always check distance.
 
 `find_furniture` takes `origin_id`, optional `radius_m` (default 25, maximum 1000),
-`scene_id`, `include_unavailable` and `participants`. Results contain `furniture_id`, `distance_m`,
+`scene_id`, `include_unavailable`, `participants` and `furniture_id`. If
+`get_version` reports `exact_furniture_search: 1` and the player already chose
+an object, pass its entity ID as a string in `furniture_id`. SceneZOI applies
+the same radius, scene and availability checks. An unloaded or out-of-range
+object produces an empty result. Omit the ID to search nearby furniture or
+when using a host that lacks the feature.
+
+Results contain `furniture_id`, `distance_m`,
 profile, `available` and `status` (`available`, `occupied`, `unknown`). Sofas return
 one row per adjacent sitting pair, including `furniture_pair_id` and `sitting_spots`.
 Pass both furniture IDs to the start call to retain that pair. Pass the intended

@@ -104,10 +104,15 @@ print('Public API passed: versioning, replay/conflict handling, shared matching,
 local sofa=V.copy(neutral);sofa.id='test.sofa';sofa.furniture={kind='sofa.pair',surface_height_cm=44};data.nodes[sofa.id]=sofa
 local available_pair={id='right_pair',spots={'c','d'}}
 local furniture_profile={kind='sofa.pair'};local prepared_pair
-package.loaded['SceneZOI.Furniture']={available=function(id,pair)
+package.loaded['SceneZOI.Furniture']={find=function(args)
+ assert(args.furniture_id=='50'and args.origin_id=='1')
+ return {furniture=J.array({{furniture_id=args.furniture_id,profile=furniture_profile}}),count=1}
+end,available=function(id,pair)
  if id=='50'and(not pair or pair==available_pair.id)then return furniture_profile,available_pair end
 end,prepare=function(id,node,pair)assert(id=='50'and node==sofa);prepared_pair=pair;return {}end}
-r=request('sofa_version','get_version');assert(r.result.features.furniture_pairs==1)
+r=request('sofa_version','get_version');assert(r.result.features.furniture_pairs==1 and r.result.features.exact_furniture_search==1)
+r=request('exact_furniture','find_furniture',{origin_id='1',furniture_id='50',participants={'1','2'}})
+assert(r.ok and r.result.count==1 and r.result.furniture[1].furniture_id=='50')
 r=request('sofa_preflight','validate_start',{initiator='1',participants={'1','2'},furniture_id='50',furniture_pair_id='right_pair',scene_id=sofa.id,start_mode='start_scene'})
 assert(r.ok and r.result.valid and r.result.furniture_pair_id=='right_pair'and prepared_pair=='right_pair'and not API.has_pending())
 r=request('sofa_start','start_scene',{initiator='1',participants={'1','2'},furniture_id='50',furniture_pair_id='right_pair',scene_id=sofa.id})
