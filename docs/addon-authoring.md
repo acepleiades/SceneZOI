@@ -432,6 +432,14 @@ Romance menu options. Its walkthrough shows the native picker handoff and
 where to recheck the chosen partner and seat pair.
 [Menus and venue checks in HZoi Gameplay](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/gameplay-authoring.md#add-the-interaction-and-get-an-answer)
 
+SceneZOI clears waiting native actions while it controls a participant.
+When it clears a player-queued action, the Zoi's B1 components receive
+`SceneZOI.InteractionBlocked` with the interaction bag ID as the message
+content. Match your own bag IDs in `on_lua_message` and check that the Zoi is
+still controlled before showing a notice. This message is sent after the
+queue clear succeeds. UI Mod triggers run on the client and should check
+session membership before starting their own gameplay flow.
+
 If your encounter should use a particular body or male genitals attachment,
 declare compatible variants and pass each Zoi's choices through the appearance
 API. These choices survive clothing updates and are restored on Exit without

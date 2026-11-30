@@ -182,13 +182,34 @@ local function release(self, owner, silent, cause, diagnostic)
     end
 end
 
+local function blocked_player_actions(owner, interaction)
+    local current = owner:IsPlayingInteraction() and interaction:GetCurrentInteractionQueueId()
+    local user = inzoi.EB1InteractionPlayReason.User
+    local blocked = {}
+    for _, action in ipairs(interaction.InteractionQueue or {}) do
+        if action.PlayReason == user and action.InteractionQueueId ~= current then
+            local bag = tostring(action.InteractionBagId)
+            if bag ~= "" and bag ~= "None" and bag ~= "nil" then blocked[bag] = true end
+        end
+    end
+    return blocked
+end
+
 local function clear_task_queue(owner, interaction)
     -- Cancelling the running interaction can advance the waiting queue. Clear
     -- it first and keep it clear even after the participant is ready.
     if not interaction:IsQueueEmpty() then
+        local captured, blocked = pcall(blocked_player_actions, owner, interaction)
         local ok, message = inzoi.cli.execute("interaction.clear_queue entity_id=" ..
             Protocol.id(owner:GetEntityId()) .. " cancel_current=false")
         assert(ok, message or "Could not clear queued tasks")
+        -- Native queue clearing does not emit a cancellation event for these
+        -- waiting clicks. Give their add-ons a chance to explain the rejection.
+        if captured then
+            for bag in pairs(blocked) do
+                pcall(inzoi.message.send_to_client, owner:GetEntityId(), "SceneZOI.InteractionBlocked", bag)
+            end
+        end
     end
 end
 

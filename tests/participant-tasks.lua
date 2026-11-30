@@ -9,10 +9,12 @@ package.loaded['SceneZOI.Wardrobe']={capture=function()end,inventory=function()r
 package.loaded['SceneZOI.SceneData']={simulation=function(n)return n end}
 UE={FVector=function(x,y,z)return {X=x,Y=y,Z=z}end,FRotator=function(p,y,r)return {Pitch=p,Yaw=y,Roll=r}end}
 local replies,owners,waits,overlay_requests={},{},{},{}
+local blocked={}
 local global_autonomy = true
 local native_bubble_calls = 0
 local clear_failure,cancel_failure=false,false
 inzoi={EB2ComponentType={Appearance=1,Autonomy=2,Interaction=3,Posture=4},EB1HandType={LeftHand=0,RightHand=1},EB1GenderType={Female=1,Male=2},EB1ActionType={PlayLoopAnim=20},
+ EB1InteractionPlayReason={User=3,Autonomy=8},
  -- Native thought/speech presentation stays under the game's control through
  -- preparation, playback, failed starts and restoration.
  FB2Script_SpeechBubble=setmetatable({},{__index=function(_,name)
@@ -39,7 +41,7 @@ inzoi={EB2ComponentType={Appearance=1,Autonomy=2,Interaction=3,Posture=4},EB1Han
   if c:match('^interaction.clear_queue')then
    assert(not c:find('cancel_current=true',1,true),'Let the current task finish its normal cancellation')
    if clear_failure then clear_failure=false;return false,'Injected queue clear failure'end
-   o.queued=0;o.clears=o.clears+1;return true
+   o.queued,o.queue_rows=0,nil;o.clears=o.clears+1;return true
   end
   if c:match('^interaction.cancel')then
    assert(o.queued==0,'Clear the waiting backlog before cancelling the current task')
@@ -62,6 +64,10 @@ inzoi={EB2ComponentType={Appearance=1,Autonomy=2,Interaction=3,Posture=4},EB1Han
   end
   error('Unexpected command '..c)
  end},message={send_to_client=function(id,kind,packet)
+    if kind=='SceneZOI.InteractionBlocked' then
+        blocked[#blocked+1]={actor=id.Value,bag=packet,queued=owners[tostring(id.Value)].queued}
+        return
+    end
     if kind~='SceneZOI.Reply' then return end
     local fields=P.unpack(packet)
     if fields and fields[2]=='prepare_wait' then
@@ -77,7 +83,7 @@ local function owner(id)
  function o:GetEntityId()return {Value=self.id}end
  function o:GetComponent(t)
   if t==1 then return {GetAppearanceSetting=function()return {Gender=1,Body={bUseMeshMerge=true},FinalBody={bUseMeshMerge=false}}end}end
-  if t==3 then return {IsQueueEmpty=function()return self.queued==0 end,GetCurrentInteractionQueueId=function()return self.current end,
+  if t==3 then return {InteractionQueue=self.queue_rows,IsQueueEmpty=function()return self.queued==0 end,GetCurrentInteractionQueueId=function()return self.current end,
     GetCurrentActionType=function()
         self.current_reads=(self.current_reads or 0)+1
         assert(not self.cancel_delay, 'Capture the action before native cancellation')
@@ -231,6 +237,9 @@ end
 local function overlay_detail(motion)
  return motion.anim_id..':'..motion.montage_id..':'..motion.group
 end
+local function queued_interaction(id,bag,reason)
+ return {InteractionQueueId=id,InteractionBagId=bag,PlayReason=inzoi.EB1InteractionPlayReason[reason]}
+end
 local s,o={},owner(1);M.on_begin(s,o)
 M.on_lua_message(s,o,'SceneZOI.Prepare',P.pack('abort-snapshot','1',node.id,1,'0','lead',P.encode(Json.encode(node))))
 release(s,o,'abort-snapshot')
@@ -258,13 +267,34 @@ assert(s.lease.ready and not o.playing and not o.collision)
 M.on_lua_message(s,o,'SceneZOI.Anchor',P.pack('backlog',1,2,3,0,0,0))
 o.AutonomyOption.AutonomyEnable.Value=true
 o.AutonomyOption.AutonomyEnable.bFollowParent=true
+o.queue_rows={
+ queued_interaction(51,'Test_User_Read','User'),
+ queued_interaction(52,'Test_User_Read','User'),
+ queued_interaction(53,'Test_User_Move','User'),
+ queued_interaction(54,'Test_Autonomous_Rest','Autonomy'),
+ queued_interaction(55,'Test_Autonomous_Talk','Autonomy'),
+}
 o.queued=5;tick(s,o)
 assert(o.queued==0 and o.cancels==1 and not o:IsAutonomyEnable() and not o.AutonomyOption.AutonomyEnable.bFollowParent)
+local reported={}
+for _,notice in ipairs(blocked)do
+ assert(not reported[notice.bag] and notice.actor==o.id and notice.queued==0,
+  'Report each blocked user action once to its leased Zoi after clearing the queue')
+ reported[notice.bag]=true
+end
+assert(#blocked==2 and reported.Test_User_Read and reported.Test_User_Move,
+ 'Only blocked queued user actions should send feedback with the exact bag ID')
 local refreshes=o.autonomy_refreshes
 tick(s,o)
-assert(o.autonomy_refreshes==refreshes,'Do not send redundant autonomy packets while the lease is held')
+assert(o.autonomy_refreshes==refreshes and #blocked==2,'An empty queue must not repeat its previous feedback')
+o.queue_rows={
+ queued_interaction(2,'Test_Current_User_Activity','User'),
+ queued_interaction(56,'Test_Autonomous_Rest','Autonomy'),
+ queued_interaction(57,'Test_Autonomous_Talk','Autonomy'),
+}
 o.playing=true;o.current=2;o.queued=3;tick(s,o)
 assert(o.queued==0 and o.cancels==2,'Cancel a different current task even if the lease was already ready')
+assert(#blocked==2,'A current user action and autonomous rows must send no blocked-queue feedback')
 tick(s,o);assert(o.cancels==2);tick(s,o);tick(s,o)
 release(s,o,'backlog')
 -- A single talk interaction still follows normal cancellation and becomes ready.
@@ -748,9 +778,13 @@ print("Participant watchdog uses real time: accumulated/accelerated ticks, pause
 
 tag = "release.update"
 state, zoi = ready_participant(tag)
+zoi.queue_rows = {queued_interaction(91, "Test_Uncleared_User_Activity", "User"),
+    queued_interaction(92, "Test_Autonomous_Talk", "Autonomy")}
+local blocked_before_failure = #blocked
 zoi.queued, clear_failure = 2, true
 tick(state, zoi)
 assert_release(state, zoi, tag, "participant_update_error", "Injected_queue_clear_failure")
+assert(#blocked == blocked_before_failure, "A failed queue clear must send no blocked-action feedback")
 
 tag = "release.message"
 state, zoi = ready_participant(tag)
