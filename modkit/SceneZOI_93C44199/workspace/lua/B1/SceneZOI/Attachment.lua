@@ -213,17 +213,27 @@ end
 
 function M.guard(session)
     local spec = session.node.attachment
-    if spec.body_profile then Body.guard(session) end
+    local hold = session.outfit_visibility_hold
+    local scene = session.scene_session
+    local playing = spec.when_undressed and scene and scene.started and not scene.preparing and not scene.stopping
+    local covered
+    if spec.body_profile then covered = Body.guard(session, playing and not hold) end
     local attachment = session.attachment
-    if not attachment or not session.outfit_visibility_hold then return end
-    local hidden = session.outfit_visibility_hold == "hidden" or Body.attachment_covered(attachment.actor, spec.body_profile)
-    -- Also respect the actual resolved result if game normalization changes another
-    -- slot, and repair child visibility resets without restarting the held track.
+    if not attachment then return end
+    -- Keep the outgoing visibility during handoffs. A manual outfit edit can
+    -- still conceal the attachment immediately while its new outfit resolves.
+    if hold then
+        covered = hold == "hidden" or Body.attachment_covered(attachment.actor, spec.body_profile)
+    elseif not playing or covered == nil then
+        return
+    end
+    local hidden = covered
     if attachment.component.bHiddenInGame ~= hidden then
+        if not hidden and not hold and attachment.parent ~= attachment_parent(attachment.actor, spec) then return end
         attachment.component:SetHiddenInGame(hidden, true)
         if not hidden then attachment.visibility_repairs = (attachment.visibility_repairs or 0) + 1 end
     end
-    if not hidden then attachment.visible_outfit_ticks = (attachment.visible_outfit_ticks or 0) + 1 end
+    if hold and not hidden then attachment.visible_outfit_ticks = (attachment.visible_outfit_ticks or 0) + 1 end
 end
 
 -- Switch only the animation on the retained component; preserve bind offset, body patch and colors.

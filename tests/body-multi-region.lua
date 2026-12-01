@@ -255,11 +255,11 @@ for _,source in ipairs({native,zoibits})do
  Body.begin_outfit(session,owner,{piece=piece,enabled='1'})
  assert_cap_hidden(true)
  garments.InnerUnder=covering
- Body.enter(session);Body.guard(session);assert_cap_hidden(true)
+ Body.enter(session);assert(Body.guard(session,true)==true);assert_cap_hidden(true)
  Body.begin_outfit(session,owner,{piece=piece,enabled='0'})
  assert_cap_hidden(true)
  garments.InnerUnder=nil
- Body.enter(session);Body.guard(session);assert_cap_hidden(false)
+ Body.enter(session);assert(Body.guard(session,true)==false);assert_cap_hidden(false)
  Body.restore(session);original(actor.Mesh)
 end
 

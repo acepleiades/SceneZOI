@@ -212,7 +212,7 @@ local function patch_visibility(body)
     if not body.regions then
         local hidden=(flags & crotch)~=0
         if body.patch.bHiddenInGame~=hidden then body.patch:SetHiddenInGame(hidden,true)end
-        return
+        return covered
     end
     local record=visibility_record(body,body.mesh)
     for _,region in ipairs(regions(body))do
@@ -225,6 +225,7 @@ local function patch_visibility(body)
             end
         end
     end
+    return covered
 end
 
 function M.begin_outfit(session,owner,change)
@@ -248,20 +249,26 @@ end
 
 -- Runs every B1 update after coverage is first committed, independently of outfit
 -- acknowledgement, material readiness, game pause and the appearance barrier.
-function M.guard(session)
+function M.guard(session, resolve_attachment_coverage)
     local body = session.body_region
     if not body or not body.coverage_committed then return end
     local mesh = body.actor.Mesh
     if not section_available(mesh,body.profile)then return end
-    if body.regions and (mesh~=body.mesh or mesh:GetSkeletalMeshAsset()~=body.asset)then
+    local same_layout = (body.regions or resolve_attachment_coverage) and
+        mesh == body.mesh and mesh:GetSkeletalMeshAsset() == body.asset
+    if body.regions and not same_layout then
         -- A new body has not established this layout yet. Do not apply the old
         -- source's surrounding-region map to a replacement asset.
         body.patch:SetHiddenInGame(true,true)
         return
     end
     hide_section(body, mesh)
-    patch_visibility(body)
+    local covered = patch_visibility(body)
     body.guard_ticks = (body.guard_ticks or 0) + 1
+    if resolve_attachment_coverage and same_layout then
+        if covered ~= nil then return covered end
+        return M.attachment_covered(body.actor, body.profile_id)
+    end
 end
 
 -- Clothing owns these hidden regions even when a coverage attachment is skipped.

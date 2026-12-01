@@ -1,2 +1,2 @@
 -- Generated from the plugin descriptor by tools/build_catalog.py.
-return "1.7.9"
+return "1.7.11"

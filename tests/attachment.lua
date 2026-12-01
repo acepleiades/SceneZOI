@@ -83,7 +83,8 @@ local patch_ready=false
 local color_ready=false
 local current_covered,predicted_covered=false,false
 package.loaded["SceneZOI.MaterialMatch"]={ready=function() return color_ready end,status=function() return "color_mock" end}
-package.loaded["SceneZOI.BodyRegion"]={load=function() return {} end,prepare=function() return true end,guard=function() end,
+package.loaded["SceneZOI.BodyRegion"]={load=function() return {} end,prepare=function() return true end,
+    guard=function(_,resolve) if resolve then return current_covered end end,
     enter=function() end,begin_outfit=function() end,
     covered=function() return false end,attachment_covered=function() return current_covered end,
     after_outfit=function() return predicted_covered end,
@@ -217,6 +218,30 @@ anatomy.begin_outfit(session,{actor=actor},{})
 assert(hidden,"Unknown coverage must keep the conservative handoff")
 anatomy.restore(session)
 print("Selective outfit visibility passed: preserved exposure, native visibility repair, actual-coverage fallback, covering/unknown concealment and unchanged held playback.")
+
+-- Clothing normalization can clear coverage after entry without a wardrobe
+-- request. Reveal the already-playing attachment and keep its animation time.
+session={node=node,attachment_asset=loaded,attachment_animation=track,defer_visibility=true,
+    scene_session={started=true},hide_attachment=true}
+current_covered=true
+anatomy.prepare(session,actor);anatomy.ready(session);anatomy.ready(session);anatomy.ready(session);anatomy.enter(session)
+anatomy.sample(session,.75)
+before_starts,before_seeks=animation_starts,seeks
+anatomy.guard(session);assert(hidden)
+current_covered=false
+session.scene_session.preparing=true
+anatomy.guard(session);assert(hidden,"An incoming scene must wait for the visibility handoff")
+session.scene_session.preparing=false
+anatomy.guard(session);assert(not hidden,"Lost coverage must reveal the existing attachment during playback")
+anatomy.guard(session);assert(not hidden and session.attachment.visibility_repairs==1)
+current_covered=true
+anatomy.guard(session);assert(hidden,"Newly resolved coverage must conceal the attachment")
+current_covered=false
+session.outfit_visibility_hold="hidden"
+anatomy.guard(session);assert(hidden,"An outfit hold must take precedence over the live sample")
+assert(component.position==.75 and animation_starts==before_starts and seeks==before_seeks)
+anatomy.restore(session)
+print("Live attachment visibility passed: coverage changes preserve playback and respect handoff and outfit holds.")
 
 -- The same adapter can bind a separate skeleton to a current head component.
 local head1={GetBoneIndex=function()return 1 end}
