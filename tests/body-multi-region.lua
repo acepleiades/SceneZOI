@@ -74,7 +74,7 @@ local function fixture(a,scene_id,profile_id,initial)
  function actor:AddComponentByClass()
   created=created+1
   local p={materials={},visibility={},writes={},lods=actor.patch_lods or 4}
-  function p:SetHiddenInGame(value)self.hidden=value end
+  function p:SetHiddenInGame(value)self.hidden,self.bHiddenInGame=value,value end
   function p:SetCollisionEnabled(value)assert(value==0)end
   function p:SetGenerateOverlapEvents(value)assert(not value)end
   function p:SetSimulatePhysics(value)assert(not value)end
@@ -225,6 +225,42 @@ for _,case in ipairs({{native,profile.id,stock},{asset('SKM_Male_Base_NS'),profi
  a,s=fixture(case[1],nil,case[2]);prepare(a,s);ready(s)
  assert(s.body_region.patch.asset==assets[case[3]])
  replaced(a,s,anchor);Body.restore(s);original(a.Mesh)
+end
+
+-- An already-active patch follows the same actual underwear as the native
+-- clothing guard, even when the garment has no BodyFlags for the crotch.
+inzoi={cli={execute=function(cmd)
+ local id=J.decode(assert(cmd:match(' row=(.+)$')))
+ assert(id=='CoveringUnderwear')
+ return true,'',J.encode({coveringRegions=J.array({'BottomShort'}),mesh='/Native/Underwear.Underwear'})
+end}}
+for _,source in ipairs({native,zoibits})do
+ local actor,session,_,owner,garments=fixture(source)
+ prepare(actor,session);ready(session)
+ local body=session.body_region
+ local covering={GarmentId='Underwear',MeshId='CoveringUnderwear',BodyFlags=0}
+ owner.original_outfit_metadata={InnerUnder={asset=covering.GarmentId,mesh_id=covering.MeshId,flags=0}}
+ local piece={kind='garment',key='InnerUnder',asset=covering.GarmentId}
+ local function assert_cap_hidden(hidden)
+  if not body.regions then
+   assert(body.patch.bHiddenInGame==hidden)
+   return
+  end
+  for lod=0,3 do assert(body.patch:IsMaterialSectionShown(17,lod)==not hidden)end
+  for _,section in ipairs({16,18,24})do
+   for lod=0,2 do assert(body.patch:IsMaterialSectionShown(section,lod))end
+  end
+ end
+ assert_cap_hidden(false)
+ Body.begin_outfit(session,owner,{piece=piece,enabled='1'})
+ assert_cap_hidden(true)
+ garments.InnerUnder=covering
+ Body.enter(session);Body.guard(session);assert_cap_hidden(true)
+ Body.begin_outfit(session,owner,{piece=piece,enabled='0'})
+ assert_cap_hidden(true)
+ garments.InnerUnder=nil
+ Body.enter(session);Body.guard(session);assert_cap_hidden(false)
+ Body.restore(session);original(actor.Mesh)
 end
 
 -- Clothing and attachment ownership must exchange every section's baseline,

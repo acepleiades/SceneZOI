@@ -3,13 +3,10 @@ local M = {}
 local Profiles=require("SceneZOI.Profiles")
 local ClothingCoverage=require("SceneZOI.ClothingCoverage")
 local Diagnostics=require("SceneZOI.Diagnostics")
-local Json=require("SceneZOI.Json")
 local unavailable_sources={}
-local underwear_meshes={}
 local MALE_CROTCH_PROFILE="scenezoi.male_crotch"
-local SUPPONPON_MALE_REPLACEMENT="/FNC_Supponpon_E16C9E6D/Mesh/SKM_M_Titit.SKM_M_Titit"
-local BOTTOM_SHORT=0x2800
-local LOWER_COVERING={BottomShort=BOTTOM_SHORT,BottomMid=BOTTOM_SHORT,BottomLong=BOTTOM_SHORT,BellyLower=0x0800,Buttocks=0x2000}
+local underwear_mesh=ClothingCoverage.underwear_mesh
+local underwear_covers=ClothingCoverage.underwear_covers
 local ZOIBITS_BODY="/NaturalSkin_B5AE5C0D/Mesh/SKM_Male_Base_NS.SKM_Male_Base_NS"
 local ZOIBITS_BLEND="/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlend.ZoiBitsMaleSectionBlend"
 local BLEND_SECTIONS={16,17,18,24}
@@ -61,34 +58,6 @@ end
 -- asking the renderer to remove the skin underneath it.
 function M.covered(actor, profile)
     return resolved_coverage(resolved_garments(actor), Profiles.body(profile))
-end
-
-local function underwear_mesh(garment)
-    if not garment then return nil end
-    local mesh = tostring(garment.MeshId or "None")
-    if mesh == "" or mesh == "None" then return tostring(garment.GarmentId or "None") end
-    return mesh
-end
-
-local function underwear_covers(mesh)
-    if not mesh or mesh == "" or mesh == "None" then return false end
-    local cached = underwear_meshes[mesh]
-    if cached == "unavailable" then return nil end
-    if cached ~= nil then return cached end
-    local ok, _, raw = inzoi.cli.execute("data.table_get alias=GarmentInnerUnderMesh row=" .. Json.encode(mesh))
-    local decoded, row = pcall(Json.decode, ok and raw or "")
-    if not decoded or type(row) ~= "table" or type(row.coveringRegions) ~= "table" then
-        underwear_meshes[mesh] = "unavailable"
-        return nil
-    end
-    -- The mesh row lists the regions the garment covers. Resolved CoveredFlags
-    -- describe garment overlap at runtime and can be just PantsWaist here.
-    local flags = 0
-    for _, region in ipairs(row.coveringRegions) do flags = flags | (LOWER_COVERING[region] or 0) end
-    -- Supponpon keeps the stock underwear coverage metadata on its replacement mesh.
-    local covered = row.mesh ~= SUPPONPON_MALE_REPLACEMENT and flags == BOTTOM_SHORT
-    underwear_meshes[mesh] = covered
-    return covered
 end
 
 function M.attachment_covered(actor, profile_id)
@@ -233,11 +202,18 @@ local function hide_section(body, mesh)
 end
 
 local function patch_visibility(body)
-    if not body.patch then return end
-    local _,flags=M.covered(body.actor,body.profile_id)
+    if not body.patch or not body.regions and body.profile_id~=MALE_CROTCH_PROFILE then return end
+    local covered,flags=M.attachment_covered(body.actor,body.profile_id)
+    local crotch=1<<body.profile.coverage_bit
+    if covered then flags=flags|crotch end
     -- Before a clothing rebuild, conceal newly covered geometry immediately.
     -- Uncover only from the resolved native outfit; a prediction cannot expose it.
     flags=flags | (body.outfit_flags or 0)
+    if not body.regions then
+        local hidden=(flags & crotch)~=0
+        if body.patch.bHiddenInGame~=hidden then body.patch:SetHiddenInGame(hidden,true)end
+        return
+    end
     local record=visibility_record(body,body.mesh)
     for _,region in ipairs(regions(body))do
         for lod=0,body.patch:GetNumLODs()-1 do
@@ -253,10 +229,11 @@ end
 
 function M.begin_outfit(session,owner,change)
     local body=session.body_region
-    if not body or not body.regions then return end
-    local _,flags=M.after_outfit(owner,change,body.profile_id)
+    if not body or not body.regions and body.profile_id~=MALE_CROTCH_PROFILE then return end
+    local covered,flags=M.after_outfit(owner,change,body.profile_id)
     -- Unknown metadata stays conservative until the actual outfit is resolved.
     body.outfit_flags=flags or 0xffffffff
+    if covered then body.outfit_flags=body.outfit_flags | (1<<body.profile.coverage_bit) end
     body.cap_dirty=true
     body.patch_frames=0
     patch_visibility(body)
@@ -264,7 +241,7 @@ end
 
 function M.enter(session)
     local body=session.body_region
-    if not body or not body.regions then return end
+    if not body then return end
     body.outfit_flags=nil
     patch_visibility(body)
 end
@@ -283,7 +260,7 @@ function M.guard(session)
         return
     end
     hide_section(body, mesh)
-    if body.regions then patch_visibility(body)end
+    patch_visibility(body)
     body.guard_ticks = (body.guard_ticks or 0) + 1
 end
 
@@ -496,8 +473,8 @@ function M.ready(session)
     for _, state in ipairs(body.visibility) do
         assert(not body.mesh:IsMaterialSectionShown(SECTION, state.lod), "Configured region did not hide")
     end
-    if body.regions then patch_visibility(body)end
-    body.patch:SetHiddenInGame(false, true)
+    if body.regions or body.profile_id~=MALE_CROTCH_PROFILE then body.patch:SetHiddenInGame(false, true)end
+    patch_visibility(body)
     body.coverage_committed = true
     if body.reported_patch ~= body.patch then
         body.reported_patch = body.patch

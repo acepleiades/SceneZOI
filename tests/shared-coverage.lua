@@ -104,6 +104,7 @@ assert(Body.attachment_covered(actor,profile.id),'The actual default underwear m
 
 -- A separate runtime can load Supponpon's override for the same garment row.
 mesh_paths[default_underwear_id]='/FNC_Supponpon_E16C9E6D/Mesh/SKM_M_Titit.SKM_M_Titit'
+package.loaded['SceneZOI.ClothingCoverage']=nil
 package.loaded['SceneZOI.BodyRegion']=nil
 Body=require('SceneZOI.BodyRegion')
 hidden,flags=Body.attachment_covered(actor,profile.id)

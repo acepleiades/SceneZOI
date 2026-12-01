@@ -66,7 +66,13 @@ Loops and [one-shot transitions](transitions.md) are supported. Transition nodes
 
 Each participant lease captures original garment/accessory descriptions and ownership once. Automatic remove_slots directives accumulate in SceneZOI's sparse Script layer; omitted directives retain current state. A game work outfit (Job costume tag, newest Script layer) can be borrowed
 and restored on Exit. Several outfits can share the Script reason. SceneZOI
-removes only the costume ID it applied, preserving other Script layers. Manual controls toggle only session-entry pieces and preserve original materials/transforms/accessory data. A later node's explicit removal can override a manual restore. Base styles and original snapshots are not rewritten.
+removes only the costume ID it applied, preserving other Script layers. Manual
+controls toggle the starting outfit and preserve original materials, transforms
+and accessory data. Configured underwear gets its own control at entry, even
+under trousers. When outerwear hides the resolved slot, SceneZOI captures the
+garment from the starting outfit using the native order of its active layers.
+A later node's explicit removal can override a manual restore. Exit removes
+SceneZOI's layer and restores the outfit.
 
 Requests, resolved appearance and session-entry originals are distinct. B2 acknowledges the game's resolved garment results, including native underwear normalization. B1 waits for those results, a stable game instance and optional material/body readiness. Outfit edits hold the current pose/time, then resume without restarting the node. Counters/revisions prevent stale acknowledgements; Exit discards pending UI retries and releases the original state through independent cleanup.
 
@@ -74,8 +80,10 @@ Coverage attachments are declared by content through coverage_attachment, body_p
 
 Unmerged native bodies retain all 32 region sections. `ClothingCoverage` mirrors
 the game's resolved `BodyFlags` mask before attachment guards run, including the
-native whole-body exception. It maps native source slots to the rendered body by
-slot name, across every LOD. Clothing removal releases only owned masks; native
+native whole-body exception. For covering male underwear, the guard also masks
+the crotch when the resolved garment leaves that bit clear. The shared coverage
+patch follows the same resolved underwear. The guard maps native source slots
+to the rendered body by slot name across every LOD. Clothing removal releases only owned masks; native
 and other owners' hidden sections stay hidden. Body swaps recover the underlying
 visibility before reapplying clothing and attachment masks in the same tick.
 An unsupported or still-merged layout must never be treated as one editable body

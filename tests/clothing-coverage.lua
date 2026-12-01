@@ -3,6 +3,7 @@ local diagnostics={}
 package.loaded['SceneZOI.Diagnostics']={record=function(kind,fields)diagnostics[#diagnostics+1]={kind=kind,fields=fields}end}
 local assets={}
 UE={UObject={Load=function(path)return assets[path]end}}
+inzoi={EB1GenderType={Male=1,Female=2}}
 local function array(values)return {ToTable=function()return values end}end
 local function soft(path)
  local package,name=path:match('^(.*)%.([^%.]+)$')
@@ -42,7 +43,7 @@ local function fixture(id)
  end
  local garments={}
  local map={ToTable=function()mesh.reads=mesh.reads+1;return garments end}
- local setting={Body={bUseMeshMerge=false},FinalBody={bUseMeshMerge=false,OverrideMesh=soft(''),
+ local setting={Gender=inzoi.EB1GenderType.Male,Body={bUseMeshMerge=false},FinalBody={bUseMeshMerge=false,OverrideMesh=soft(''),
   BodyData={BodyMesh=soft('/Native/Body.Body'),bMergeBodyMesh=true}},FinalStyle={Outfit={Garments=map}}}
  local person={id=id or'one',role='lead',actor={Mesh=mesh,AppearanceComponent={AppearanceSetting=setting}}}
  local current={token='session',participants={person},node={id='hub'},preparing=true}
@@ -73,6 +74,52 @@ for _,section in ipairs({17,20,26})do for lod=0,1 do assert(mesh:IsMaterialSecti
 assert(not mesh:IsMaterialSectionShown(15,0)and not mesh:IsMaterialSectionShown(4,0))
 garments.Top=nil;assert(C.guard(scene)and mesh:IsMaterialSectionShown(15,0))
 assert(not C.original_visibility(scene,p,mesh,native),'Released mask snapshots are not authoritative')
+
+-- Real underwear can omit the native body flag even though it covers the
+-- crotch. The clothing owner must keep its mask without an active attachment.
+local Json=require('SceneZOI.Json')
+local stock_underwear={GarmentId='M_InnUnder04_001',MeshId='M_InnUnder04_001_CT001',BodyFlags=0,CoveredFlags=1<<26}
+local replacement={GarmentId='M_InnUnder02_001',MeshId='M_InnUnder02_001',BodyFlags=0,CoveredFlags=1<<26}
+local underwear_paths={
+ [stock_underwear.MeshId]='/Game/Characters/Costumes/Male/Under/Undie/Undie004/Mesh/SKM_M_Costume_Under_Undie004.SKM_M_Costume_Under_Undie004',
+ [replacement.MeshId]='/FNC_Supponpon_E16C9E6D/Mesh/SKM_M_Titit.SKM_M_Titit',
+}
+inzoi.cli={execute=function(command)
+ local payload=assert(command:match('^data%.table_get alias=GarmentInnerUnderMesh row=(.+)$'))
+ local path=underwear_paths[Json.decode(payload)]
+ assert(path,'Coverage must read the resolved InnerUnder mesh row')
+ return true,'',Json.encode({mesh=path,coveringRegions=Json.array({'BottomShort'})})
+end}
+local dressed,_,dressed_mesh,clothes,dressed_style=fixture('underwear')
+local function crotch_shown(shown)
+ for lod=0,dressed_mesh:GetNumLODs()-1 do
+  assert(dressed_mesh:IsMaterialSectionShown(17,lod)==shown,'Every crotch LOD must follow the resolved outfit')
+ end
+end
+clothes.Top={BodyFlags=1<<15}
+clothes.Bottom={BodyFlags=(1<<17)|(1<<20)}
+assert(C.guard(dressed));crotch_shown(false)
+clothes.Bottom=nil
+clothes.InnerUnder=stock_underwear
+assert(C.guard(dressed));crotch_shown(false)
+assert(dressed_mesh:IsMaterialSectionShown(20,0) and not dressed_mesh:IsMaterialSectionShown(15,0)
+ and dressed_mesh:IsMaterialSectionShown(26,0),'Only the crotch fallback may supplement the native mask')
+clothes.InnerUnder=replacement
+assert(C.guard(dressed));crotch_shown(true)
+clothes.InnerUnder=stock_underwear
+assert(C.guard(dressed));crotch_shown(false)
+clothes.Bottom={BodyFlags=(1<<17)|(1<<20)}
+clothes.InnerUnder=nil
+assert(C.guard(dressed));crotch_shown(false)
+clothes.Bottom=nil
+assert(C.guard(dressed));crotch_shown(true)
+clothes.InnerUnder=stock_underwear
+dressed_style.Gender=inzoi.EB1GenderType.Female
+assert(C.guard(dressed));crotch_shown(true)
+dressed_style.Gender=inzoi.EB1GenderType.Male
+assert(C.guard(dressed));crotch_shown(false)
+C.restore(dressed);crotch_shown(true)
+print('Underwear region coverage passed: both removal orders, body-replacement normalization, all LODs and cleanup.')
 
 -- Signed native bitmasks and normalized underwear/custom garment slots count.
 garments.NormalizedUnderwear={BodyFlags=-1}

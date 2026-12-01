@@ -11,16 +11,36 @@ local function identity(value, kind)
     return valid(id) and tostring(id) or nil
 end
 
+local function add(wardrobe, kind, key, label, asset, extra)
+    local item = {id = "piece" .. (#wardrobe.items + 1), kind = kind, key = key, label = label, asset = asset, extra = extra}
+    wardrobe.items[#wardrobe.items + 1], wardrobe.by_id[item.id] = item, item
+end
+
+local function capture_piece(wardrobe, kind, key, value, asset)
+    local outfit = wardrobe.snapshot.Outfit
+    local target = kind == "garment" and outfit.Garments or outfit.Accessories
+    target:Add(key, value)
+    local custom = kind == "garment" and tostring(value.CustomGarmentName or "") or ""
+    add(wardrobe, kind, key, key .. ": " .. (valid(custom) and custom or asset), asset)
+end
+
+local function configured_underwear(outfit)
+    local base = outfit.BaseStyle
+    local garment = base and base.Outfit.Garments:Find("InnerUnder")
+    for _, style in ipairs(outfit.ActiveStyleList) do
+        -- Later native layers override this slot, including explicit removals.
+        garment = style.Outfit.Garments:Find("InnerUnder") or garment
+    end
+    return garment
+end
+
 function M.capture(owner, lease)
     if lease.wardrobe then return end
     local appearance = owner:GetComponent(inzoi.EB2ComponentType.Appearance)
-    local source = appearance:GetAppearanceSetting().FinalStyle.Outfit
+    local setting = appearance:GetAppearanceSetting()
+    local source = setting.FinalStyle.Outfit
     local snapshot = inzoi.FB1StyleSetting()
     local wardrobe = {snapshot = snapshot, items = {}, by_id = {}, touched = {}, disabled = {}, version = 0}
-    local function add(kind, key, label, asset, extra)
-        local item = {id = "piece" .. (#wardrobe.items + 1), kind = kind, key = key, label = label, asset = asset, extra = extra}
-        wardrobe.items[#wardrobe.items + 1], wardrobe.by_id[item.id] = item, item
-    end
     for _, kind in ipairs({"garment", "accessory"}) do
         local map = kind == "garment" and source.Garments or source.Accessories
         local entries, keys = values(map), {}
@@ -30,13 +50,16 @@ function M.capture(owner, lease)
             local value = entries[key]
             local asset = identity(value, kind)
             if asset then
-                local target = kind == "garment" and snapshot.Outfit.Garments or snapshot.Outfit.Accessories
-                target:Add(key, value)
-                local custom = kind == "garment" and tostring(value.CustomGarmentName or "") or ""
-                local label = key .. ": " .. (valid(custom) and custom or asset)
-                add(kind, key, label, asset)
+                capture_piece(wardrobe, kind, key, value, asset)
             end
         end
+    end
+    if not snapshot.Outfit.Garments:Find("InnerUnder") then
+        -- FinalStyle can omit underwear covered by outerwear. Capture the
+        -- configured garment so the player can remove it in either order.
+        local garment = configured_underwear(setting.Outfit)
+        local asset = garment and identity(garment, "garment")
+        if asset then capture_piece(wardrobe, "garment", "InnerUnder", garment, asset) end
     end
     for index, description in ipairs(source.PrintedAccessories) do
         snapshot.Outfit.PrintedAccessories:Add(description)
@@ -46,7 +69,7 @@ function M.capture(owner, lease)
         for _, key in ipairs(keys) do
             local value = entries[key]
             if valid(value.PrintedAccessoryId) then
-                add("printed", tostring(index) .. "/" .. key, "Accessory: " .. tostring(value.PrintedAccessoryId),
+                add(wardrobe, "printed", tostring(index) .. "/" .. key, "Accessory: " .. tostring(value.PrintedAccessoryId),
                     tostring(value.PrintedAccessoryId), {index = index, bone = key})
             end
         end
@@ -112,8 +135,10 @@ function M.apply(lease, style)
 end
 
 function M.inventory(owner, lease)
+    local source = owner:GetComponent(inzoi.EB2ComponentType.Appearance):GetAppearanceSetting().FinalStyle.Outfit
+    local wardrobe = lease.wardrobe
     local rows = {}
-    for _, item in ipairs(lease.wardrobe.items) do
+    for _, item in ipairs(wardrobe.items) do
         rows[#rows + 1] = table.concat({item.id, item.kind, Protocol.encode(item.key), Protocol.encode(item.label),
             M.enabled(lease, item) and "1" or "0", Protocol.encode(item.asset)}, ":")
     end
@@ -123,13 +148,12 @@ function M.inventory(owner, lease)
     -- The game resolves underwear, full outfits and accessory conflicts after
     -- applying a layer. B1 must wait for this result, not an unchanged entry
     -- outfit that can no longer be produced by the game's resolver.
-    local source = owner:GetComponent(inzoi.EB2ComponentType.Appearance):GetAppearanceSetting().FinalStyle.Outfit
     local expected = {}
     for _, slot in ipairs({"Top", "Bottom", "Full", "Jacket", "Shoes", "Socks", "InnerTop", "InnerUnder", "Stockings", "Gloves", "Scarf"}) do
         local value = source.Garments:Find(slot)
         expected[#expected + 1] = "g." .. Protocol.encode(slot) .. ":" .. Protocol.encode(value and identity(value, "garment") or "None")
     end
-    for _, item in ipairs(lease.wardrobe.items) do
+    for _, item in ipairs(wardrobe.items) do
         local value
         if item.kind == "garment" then
             local description = source.Garments:Find(item.key)

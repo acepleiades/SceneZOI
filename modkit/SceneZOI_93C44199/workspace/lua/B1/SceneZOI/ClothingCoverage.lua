@@ -1,9 +1,17 @@
 -- Native mesh merging removes garment-covered body regions. Unmerged bodies
 -- need the same resolved mask, independently of any optional region attachment.
 local Diagnostics = require("SceneZOI.Diagnostics")
+local Json = require("SceneZOI.Json")
 local M = {}
 local REGION_COUNT, FULL, CROTCH = 32, 0xffffffff, 17
 local layouts = {}
+local underwear_meshes = {}
+local SUPPONPON_MALE_REPLACEMENT = "/FNC_Supponpon_E16C9E6D/Mesh/SKM_M_Titit.SKM_M_Titit"
+local BOTTOM_SHORT = 0x2800
+local LOWER_COVERING = {
+    BottomShort=BOTTOM_SHORT, BottomMid=BOTTOM_SHORT, BottomLong=BOTTOM_SHORT,
+    BellyLower=0x0800, Buttocks=0x2000,
+}
 
 local function copy(value)
     local result = {}
@@ -19,16 +27,54 @@ local function path(value)
     return package == "None" and "" or package .. "." .. tostring(asset.AssetName)
 end
 
+function M.underwear_mesh(garment)
+    if not garment then return nil end
+    local mesh = tostring(garment.MeshId or "None")
+    if mesh == "" or mesh == "None" then return tostring(garment.GarmentId or "None") end
+    return mesh
+end
+
+function M.underwear_covers(mesh)
+    if not mesh or mesh == "" or mesh == "None" then return false end
+    local cached = underwear_meshes[mesh]
+    if cached == "unavailable" then return nil end
+    if cached ~= nil then return cached end
+    local ok, _, raw = inzoi.cli.execute("data.table_get alias=GarmentInnerUnderMesh row=" .. Json.encode(mesh))
+    local decoded, row = pcall(Json.decode, ok and raw or "")
+    if not decoded or type(row) ~= "table" or type(row.coveringRegions) ~= "table" then
+        underwear_meshes[mesh] = "unavailable"
+        return nil
+    end
+    -- Mesh coverage is distinct from the resolved garment overlap and skin masks.
+    local mask = 0
+    for _, region in ipairs(row.coveringRegions) do mask = mask | (LOWER_COVERING[region] or 0) end
+    -- Supponpon keeps stock coverage metadata on its default replacement mesh.
+    local covered = row.mesh ~= SUPPONPON_MALE_REPLACEMENT and mask == BOTTOM_SHORT
+    underwear_meshes[mesh] = covered
+    return covered
+end
+
 local function flags(setting)
+    local garments = setting.FinalStyle.Outfit.Garments:ToTable()
     local result = 0
-    for _, garment in pairs(setting.FinalStyle.Outfit.Garments:ToTable()) do
+    for _, garment in pairs(garments) do
         result = result | (garment.BodyFlags or 0)
     end
     result = result & FULL
     -- FB1AppearanceSetting::CombineBodyFlags preserves Crotch when every bit
     -- is hidden; native merging otherwise cannot produce a valid skeleton.
-    if result == FULL then result = result & ~(1 << CROTCH) end
-    return result
+    if result == FULL then
+        local preserved = result & ~(1 << CROTCH)
+        return preserved, preserved
+    end
+    local effective = result
+    -- Covering underwear may leave the native crotch bit clear. Keep ownership
+    -- in this guard so both removing and redressing release the right sections.
+    if (result & (1 << CROTCH)) == 0 and garments.InnerUnder and setting.Gender and
+        setting.Gender == inzoi.EB1GenderType.Male and M.underwear_covers(M.underwear_mesh(garments.InnerUnder)) then
+        effective = result | (1 << CROTCH)
+    end
+    return effective, result
 end
 
 local function source_path(setting)
@@ -155,7 +201,7 @@ release_slot = function(mesh, section, lod, value)
     value.owned = false
 end
 
-local function apply(current, record, value, mask)
+local function apply(current, record, value, mask, native_mask)
     local mesh, participant = value.mesh, record.participant
     local attachment_originals = original_from_attachments(current,participant,mesh,value.asset)
     local hidden = {}
@@ -181,13 +227,13 @@ local function apply(current, record, value, mask)
         end
     end
     record.mask, record.wait = mask, "ready"
-    local signature = tostring(value.asset) .. ":" .. value.source .. ":" .. tostring(mask)
+    local signature = tostring(value.asset) .. ":" .. value.source .. ":" .. tostring(mask) .. ":" .. tostring(native_mask)
     if record.reported ~= signature then
         record.reported = signature
         local name; pcall(function() name = value.asset:GetName() end)
         Diagnostics.record("clothing_coverage_changed", {session_id=current.token,scene_id=current.node and current.node.id,
             participant_id=participant.id,participant_role=participant.role,body_mesh=name,native_body=value.source,
-            body_flags=mask,hidden_regions=hidden,mapped_regions=REGION_COUNT})
+            body_flags=mask,native_body_flags=native_mask,hidden_regions=hidden,mapped_regions=REGION_COUNT})
     end
 end
 
