@@ -36,8 +36,8 @@ end
 local attachment_engine = {
     id = "attachment",
     load = function(node, duration)
-        local mesh, patch, animation, expected_duration = Attachment.load(node, duration)
-        return {attachment_asset = mesh, patch_asset = patch, attachment_animation = animation,
+        local mesh, animation, expected_duration = Attachment.load(node, duration)
+        return {attachment_asset = mesh, attachment_animation = animation,
             attachment_duration = expected_duration}
     end,
     prepare = function(context, session)
@@ -193,6 +193,7 @@ local function add(host, session, loaded_item)
     -- An absent optional animation also clears the previous node's track.
     context.attachment_animation = loaded_item.resources.attachment_animation
     context.node, context.participants = loaded_item.node, session.participants
+    context.coverage_unavailable = nil
     context.defer_visibility = true
     item.owner_id = loaded_item.owner_id or item.owner_id
     if item.engine.id == "attachment" and not item.owner_id then
@@ -396,7 +397,7 @@ end
 function M:tracks(session)
     local tracks = {}
     for _, item in ipairs(self.items) do
-        if item.engine.id == "attachment" and item.context.attachment_animation then
+        if item.engine.id == "attachment" and item.context.attachment_animation and not item.context.coverage_unavailable then
             local role = item.context.node.attachment.participant
             tracks[#tracks + 1] = {id = "attachment." .. item.id, kind = "attachment",
                 participant_id = session.bindings[role].id}

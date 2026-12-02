@@ -111,6 +111,11 @@ verifies a registry-only companion pak. Use its filtered output for local testin
 and distribution. Each independent content pack supplies its own inventory and
 required attribution. Raw packaging output is not an acceptable candidate.
 
+The filter also checks the framework's native material compatibility records.
+If they name an external material, collection or material function, remove
+the dependency in the source asset and recook. Excluding base-game files
+from the ZIP does not remove references inside the meshes.
+
 Lua/data-only add-ons can have an empty owned-asset inventory, no IoStore container
 and an empty `mod_assethash.json`. Their filter path validates an exact non-asset
 file allowlist and rejects cooked/native payloads. Keep native-generated protection

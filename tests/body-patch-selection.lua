@@ -12,8 +12,12 @@ local missing_body='/OptionalBody/Mesh/Body.Body'
 local source={GetName=function()return 'Body'end}
 local native={GetName=function()return 'Body'end}
 local assets={[stock]={},[fitted]={},[body_path]=source}
-local loads={}
-UE={UObject={Load=function(path)loads[path]=(loads[path]or 0)+1;return assets[path]end},
+local loads,load_errors={},{}
+UE={UObject={Load=function(path)
+ loads[path]=(loads[path]or 0)+1
+ if load_errors[path]then error('injected load failure')end
+ return assets[path]
+end},
  FTransform=function()return {}end,USkeletalMeshComponent={StaticClass=function()return {}end},
  FVector=function(x,y,z)return {X=x,Y=y,Z=z}end,
  UKismetMathLibrary={TransformLocation=function(t)return t end}}
@@ -69,7 +73,9 @@ local function fixture(asset)
   end
   return p
  end
- local s={node={id='example.scene',attachment={body_profile='example.region',participant='lead'}},patch_asset=assets[stock]}
+ local s={node={id='example.scene',attachment_id='example.attachment',
+  attachment={body_profile='example.region',participant='lead',mesh='/Example/Attachment.Attachment'}},
+  scene_session={token='test.scene'},coverage_owner={id='test.owner'},patch_asset=assets[stock]}
  return actor,s
 end
 local function prepare(actor,s)
@@ -79,6 +85,17 @@ end
 local function ready(s)
  for _=1,8 do if Body.ready(s)then return end end
  error('Body did not become ready')
+end
+local function unavailable(actor,s)
+ for _=1,8 do
+  local prepared,reason=Body.prepare(s,actor)
+  assert(not prepared,'An unavailable fit cannot prepare')
+  if reason then
+   assert(reason=='coverage_unavailable')
+   return
+  end
+ end
+ error('Unavailable fit did not resolve')
 end
 local function original(m)
  assert(m.visibility[0]and not m.visibility[1]and m.visibility[2]and m.visibility[3],
@@ -136,16 +153,33 @@ assert(previous_patch.destroyed and s.body_region.patch.asset==assets[stock])
 Body.restore(s);original(a.Mesh)
 
 -- A required fitted mesh cannot silently become the stock fallback. Even after
--- an incoming guard has hidden the body, failure/Exit releases all owned masks.
-a,s=fixture(native);prepare(a,s);ready(s)
+-- an incoming guard has hidden the body, the skip releases all owned masks.
+a,s=fixture(native)
+local setting=a.AppearanceComponent.AppearanceSetting
+setting.Body.bUseMeshMerge=true
+prepare(a,s);ready(s)
 previous_mesh,previous_patch=a.Mesh,s.body_region.patch
 a.Mesh=mesh(source);Body.guard(s);assets[fitted]=nil
-local ok,err=pcall(prepare,a,s)
-assert(not ok and tostring(err):find(fitted,1,true))
-assert(previous_patch.destroyed and not s.body_region.patch)
+local stock_loads=loads[stock]
+unavailable(a,s)
+assert(previous_patch.destroyed and not s.body_region and loads[stock]==stock_loads)
+assert(setting.Body.bUseMeshMerge and not setting.FinalBody.bUseMeshMerge)
 Body.restore(s);original(a.Mesh);original(previous_mesh)
-assert(events[#events].name=='body_patch_unavailable'and events[#events].fields.patch_mesh==fitted)
+local missing=events[#events]
+assert(missing.name=='body_patch_unavailable'and missing.fields.code=='coverage_unavailable')
+assert(missing.fields.patch_mesh==fitted and missing.fields.selection=='body_mesh_override')
+assert(missing.fields.body_profile==profile.id and missing.fields.body_mesh==body_path)
+assert(missing.fields.session_id=='test.scene'and missing.fields.participant_id=='test.owner')
+assert(missing.fields.scene_id=='example.scene'and missing.fields.attachment_id=='example.attachment')
 assets[fitted]={}
+
+-- Treat a native load error like an unavailable asset, even at session start.
+a,s=fixture(native);load_errors[stock]=true
+local created_before=created
+unavailable(a,s)
+assert(created==created_before and not s.body_region)
+assert(events[#events].fields.patch_mesh==stock)
+original(a.Mesh);load_errors[stock]=nil
 
 -- A failed old-component destruction keeps ownership for the existing retry.
 a,s=fixture(source);prepare(a,s);ready(s)

@@ -183,6 +183,32 @@ class PackageMetadataTests(unittest.TestCase):
   for value in ['Other',[None],[''],[' Other'],['Self'],['Other','OTHER'],['Other\n']]:
    with self.subTest(value=value),self.assertRaises(ValueError):apply_dependencies({}, {'dependencies':value},'Self')
 
+ def test_scenezoi_rejects_external_material_dependency_hashes(self):
+  from package_metadata import validate_material_dependencies
+  external={
+   'materialStructureHashes':'/Game/Characters/AvatarParts/Body/Male/Materials/MI_Male_Body_001.MI_Male_Body_001',
+   'materialCollectionParamGuids':'/Engine/Materials/ExampleCollection.ExampleCollection',
+   'materialFunctionInstanceHashes':'/OtherMod/Materials/ExampleFunction.ExampleFunction',
+  }
+  hashes={key:{path:2343206816}for key,path in external.items()}
+  with self.assertRaises(ValueError)as failure:
+   validate_material_dependencies(hashes,'SceneZOI_93C44199')
+  for key,path in external.items():
+   self.assertIn(f'{key}: {path}',str(failure.exception))
+
+ def test_scenezoi_accepts_empty_or_owned_material_hash_entries(self):
+  from package_metadata import validate_material_dependencies
+  validate_material_dependencies({'assetClasses':{},'materialStructureHashes':{}},'SceneZOI_93C44199')
+  validate_material_dependencies({'materialStructureHashes':{
+   '/SceneZOI_93C44199/Materials/OwnMaterial.OwnMaterial':1}},'SceneZOI_93C44199')
+
+ def test_other_mods_keep_external_material_dependency_hashes(self):
+  from package_metadata import validate_material_dependencies
+  hashes={'assetClasses':{},'materialStructureHashes':{'/Game/Materials/Example.Example':1}}
+  original=copy.deepcopy(hashes)
+  validate_material_dependencies(hashes,'OtherMod')
+  self.assertEqual(hashes,original)
+
 class VoiceAuthoringTests(unittest.TestCase):
  def test_invalid_voice_declaration_preserves_native_patch(self):
   from build_catalog import build

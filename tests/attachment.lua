@@ -80,11 +80,19 @@ UE={
     end},
 }
 local patch_ready=false
+local coverage_unavailable=false
 local color_ready=false
 local current_covered,predicted_covered=false,false
+local native_body_changed=false
 package.loaded["SceneZOI.MaterialMatch"]={ready=function() return color_ready end,status=function() return "color_mock" end}
-package.loaded["SceneZOI.BodyRegion"]={load=function() return {} end,prepare=function() return true end,
-    guard=function(_,resolve) if resolve then return current_covered end end,
+package.loaded["SceneZOI.BodyRegion"]={prepare=function()
+    if coverage_unavailable then return false, "coverage_unavailable" end
+    return true
+end,
+    guard=function(_,resolve)
+        if native_body_changed then return true, "native_body_changed" end
+        if resolve then return current_covered end
+    end,
     enter=function() end,begin_outfit=function() end,
     covered=function() return false end,attachment_covered=function() return current_covered end,
     after_outfit=function() return predicted_covered end,
@@ -93,7 +101,7 @@ local anatomy=require("SceneZOI.Attachment")
 local node={duration=2,attachment={mesh="test_mesh",animation="inZOI_paired_motion_test_Anatomy",
     participant="male",socket="pelvis",reference_bone="pelvis",body_profile="test.region",
     material_profile="test.colors"},outfits={male={remove_slots={"Top","InnerUnder"}}}}
-local loaded,patch,track=anatomy.load(node,2)
+local loaded,track=anatomy.load(node,2)
 local session={node=node,attachment_asset=loaded,attachment_animation=track}
 anatomy.prepare(session,actor)
 assert(created==0,"Do not prepare against the old clothed appearance")
@@ -148,7 +156,7 @@ assert(not pcall(anatomy.load,node,2),"A mismatched anatomy duration must fail")
 animation_length=2
 local config=require("SceneZOI.Config")
 node.attachment.animation=nil
-loaded,patch,track=anatomy.load(node,2)
+loaded,track=anatomy.load(node,2)
 assert(not track,"An absent animation path should permit a static attachment")
 session={node=node,attachment_asset=loaded}
 anatomy.prepare(session,actor)
@@ -159,8 +167,8 @@ anatomy.restore(session)
 print("Anatomy checks passed: frozen shared-time animation including wrap, hidden initialization, optional static track, missing/mismatched clips, readiness, inverse pelvis bind and cleanup.")
 
 local neutral={node={},participants={}}
-local mesh,patch,track=anatomy.load(neutral.node,3)
-assert(not mesh and not patch and not track)
+local mesh,neutral_track,duration=anatomy.load(neutral.node,3)
+assert(not mesh and not neutral_track and not duration)
 assert(anatomy.prepare(neutral,nil) and anatomy.ready(neutral))
 anatomy.sample(neutral,1);anatomy.restore(neutral)
 print("Optional attachment tests passed: neutral node creates/loads no attachment; animated and static tracks retain tested setup.")
@@ -168,7 +176,7 @@ print("Optional attachment tests passed: neutral node creates/loads no attachmen
 -- Framework warm-up must not expose an incoming attachment before both bodies.
 -- Retained animation stays at the outgoing pose until that same handoff.
 node.attachment.animation="inZOI_paired_motion_test_Anatomy";node.duration=2
-loaded,patch,track=anatomy.load(node,2)
+loaded,track=anatomy.load(node,2)
 session={node=node,attachment_asset=loaded,attachment_animation=track,defer_visibility=true}
 hidden=true
 anatomy.prepare(session,actor)
@@ -234,6 +242,12 @@ anatomy.guard(session);assert(hidden,"An incoming scene must wait for the visibi
 session.scene_session.preparing=false
 anatomy.guard(session);assert(not hidden,"Lost coverage must reveal the existing attachment during playback")
 anatomy.guard(session);assert(not hidden and session.attachment.visibility_repairs==1)
+session.outfit_visibility_hold="visible"
+native_body_changed=true
+anatomy.guard(session);assert(hidden,"A native-body fallback must hide on an unknown replacement, even during a visible outfit hold")
+native_body_changed=false
+session.outfit_visibility_hold=nil
+anatomy.guard(session);assert(not hidden)
 current_covered=true
 anatomy.guard(session);assert(hidden,"Newly resolved coverage must conceal the attachment")
 current_covered=false
@@ -242,6 +256,33 @@ anatomy.guard(session);assert(hidden,"An outfit hold must take precedence over t
 assert(component.position==.75 and animation_starts==before_starts and seeks==before_seeks)
 anatomy.restore(session)
 print("Live attachment visibility passed: coverage changes preserve playback and respect handoff and outfit holds.")
+
+-- An absent fit must never hold the scene or leave an animated component
+-- running against a body that has already restored its native coverage.
+session={node=node,attachment_asset=loaded,attachment_animation=track,defer_visibility=true}
+coverage_unavailable=true
+local before_creates=created
+before_seeks=seeks
+assert(anatomy.prepare(session,actor) and anatomy.ready(session))
+anatomy.enter(session);anatomy.sample(session,.75);anatomy.guard(session)
+assert(created==before_creates and seeks==before_seeks and not session.attachment)
+assert(anatomy.status(session)=="attachment=coverage_unavailable")
+coverage_unavailable=false
+assert(anatomy.prepare(session,actor) and created==before_creates,
+    "Do not retry a missing fit on every tick while another subsystem prepares")
+anatomy.begin_outfit(session,{actor=actor},{})
+assert(not anatomy.prepare(session,actor) and session.attachment and not session.coverage_unavailable)
+anatomy.ready(session);anatomy.ready(session);assert(anatomy.ready(session));anatomy.enter(session)
+destroyed=false
+coverage_unavailable=true
+anatomy.begin_outfit(session,{actor=actor},{})
+assert(anatomy.prepare(session,actor) and anatomy.ready(session))
+assert(destroyed and not session.attachment)
+before_seeks=seeks
+anatomy.enter(session);anatomy.sample(session,.75);anatomy.restore(session)
+assert(seeks==before_seeks)
+coverage_unavailable=false
+print("Missing coverage leaves playback ready, retires the attachment when its fit is lost, and can recover on a later preparation.")
 
 -- The same adapter can bind a separate skeleton to a current head component.
 local head1={GetBoneIndex=function()return 1 end}

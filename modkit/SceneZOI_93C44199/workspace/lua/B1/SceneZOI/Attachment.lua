@@ -50,7 +50,7 @@ function M.load(node, duration)
     if spec.animation then
         animation = load_animation(spec.animation, duration)
     end
-    return asset, spec.body_profile and Body.load(spec.body_profile) or nil, animation, duration
+    return asset, animation, duration
 end
 
 local function clothes_removed(actor, context)
@@ -73,6 +73,7 @@ end
 
 function M.status(session)
     if not session.node.attachment then return "attachment=none" end
+    if session.coverage_unavailable then return "attachment=coverage_unavailable" end
     local waiting = session.attachment_wait
     if waiting then return "attachment_wait=" .. waiting end
     local attachment = session.attachment
@@ -164,12 +165,22 @@ end
 
 function M.prepare(session, actor)
     local spec = session.node.attachment
-    if not spec then return true end
+    if not spec or session.coverage_unavailable then return true end
     local clothes_ready, detail = clothes_removed(actor, session)
     if not clothes_ready then session.attachment_wait = detail; return false end
-    if spec.body_profile and not Body.prepare(session, actor) then
-        session.attachment_wait = "body_prepare:" .. Body.status(session)
-        return false
+    if spec.body_profile then
+        local prepared, reason = Body.prepare(session, actor)
+        if reason == "coverage_unavailable" then
+            destroy_component(session, "pending_attachment")
+            destroy_component(session, "attachment")
+            session.attachment_wait, session.outfit_visibility_hold = nil, nil
+            session.coverage_unavailable = true
+            return true
+        end
+        if not prepared then
+            session.attachment_wait = "body_prepare:" .. Body.status(session)
+            return false
+        end
     end
     local parent = attachment_parent(actor,spec)
     if not parent then session.attachment_wait = "parent"; return false end
@@ -201,6 +212,7 @@ function M.prepare(session, actor)
 end
 
 function M.begin_outfit(session, owner, change)
+    session.coverage_unavailable = nil
     Body.begin_outfit(session,owner,change)
     local attachment, spec = session.attachment, session.node.attachment
     if not attachment then return end
@@ -212,20 +224,23 @@ function M.begin_outfit(session, owner, change)
 end
 
 function M.guard(session)
+    if session.coverage_unavailable then return end
     local spec = session.node.attachment
     local hold = session.outfit_visibility_hold
     local scene = session.scene_session
     local playing = spec.when_undressed and scene and scene.started and not scene.preparing and not scene.stopping
-    local covered
-    if spec.body_profile then covered = Body.guard(session, playing and not hold) end
+    local covered, coverage_state
+    if spec.body_profile then covered, coverage_state = Body.guard(session, playing and not hold) end
     local attachment = session.attachment
     if not attachment then return end
     -- Keep the outgoing visibility during handoffs. A manual outfit edit can
     -- still conceal the attachment immediately while its new outfit resolves.
-    if hold then
-        covered = hold == "hidden" or Body.attachment_covered(attachment.actor, spec.body_profile)
-    elseif not playing or covered == nil then
-        return
+    if coverage_state ~= "native_body_changed" then
+        if hold then
+            covered = hold == "hidden" or Body.attachment_covered(attachment.actor, spec.body_profile)
+        elseif not playing or covered == nil then
+            return
+        end
     end
     local hidden = covered
     if attachment.component.bHiddenInGame ~= hidden then
@@ -305,7 +320,7 @@ function M.change_animation(session, incoming)
 end
 
 function M.ready(session)
-    if not session.node.attachment then return true end
+    if not session.node.attachment or session.coverage_unavailable then return true end
     local attachment = session.pending_attachment or session.attachment
     if not attachment then session.attachment_wait = "component"; return false end
     local component = attachment.component
@@ -378,6 +393,7 @@ end
 -- Commit with the body tracks in one B1 update. A retained component keeps its
 -- outgoing pose throughout preparation; a new component warms up while hidden.
 function M.enter(session)
+    if session.coverage_unavailable then return end
     if session.pending_attachment then
         -- Verify and initialize the hidden incoming component before concealing
         -- the outgoing pose. Failed resolution must leave that pose intact.
@@ -415,7 +431,7 @@ function M.preview_rotation(session, bone, rotation)
 end
 
 function M.sample(session, position)
-    if not session.attachment_animation then return end
+    if session.coverage_unavailable or not session.attachment_animation then return end
     local attachment = assert(session.attachment, "Animated attachment component is missing")
     assert(attachment.component:GetAnimationMode() == 1, "Attachment animation mode changed")
     -- No independent playback clock: use precisely the same wrapped time as both montages.

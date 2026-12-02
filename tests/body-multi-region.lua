@@ -9,6 +9,7 @@ local J=require('SceneZOI.Json')
 local f=assert(io.open('packs/scenezoi/profiles/male_crotch.json','rb'))
 local profile=J.decode(f:read('*a'));f:close()
 local stock=profile.patch_mesh
+local stock_body='/Game/Characters/AvatarParts/Body/Male/Mesh/SKM_Male_Base.SKM_Male_Base'
 local source_path='/NaturalSkin_B5AE5C0D/Mesh/SKM_Male_Base_NS.SKM_Male_Base_NS'
 local fitted=assert(profile.patch_mesh_overrides[source_path])
 local blend='/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlend.ZoiBitsMaleSectionBlend'
@@ -26,10 +27,14 @@ local function asset(name)
  return a
 end
 local native,zoibits=asset('SKM_Male_Base'),asset('SKM_Male_Base_NS')
-local assets={[stock]={},[fitted]={},[source_path]=zoibits}
-local loads={}
+local assets={[stock]={},[stock_body]=native,[fitted]={},[source_path]=zoibits}
+local loads,load_errors={},{}
 local dynamic_class={}
-UE={UObject={Load=function(path)loads[path]=(loads[path]or 0)+1;return assets[path]end},
+UE={UObject={Load=function(path)
+ loads[path]=(loads[path]or 0)+1
+ if load_errors[path]then error('injected load failure')end
+ return assets[path]
+end},
  FTransform=function()return {}end,USkeletalMeshComponent={StaticClass=function()return {}end},
  UMaterialInstanceDynamic={StaticClass=function()return dynamic_class end},
  FVector=function(x,y,z)return {X=x,Y=y,Z=z}end,
@@ -227,6 +232,60 @@ for _,case in ipairs({{native,profile.id,stock},{asset('SKM_Male_Base_NS'),profi
  replaced(a,s,anchor);Body.restore(s);original(a.Mesh)
 end
 
+-- The exact stock body can provide its own surface when its patch is missing.
+local saved_stock=assets[stock]
+assets[stock]=nil
+local stock_actor,stock_session,_,stock_owner,stock_garments=fixture(native,nil,nil,{[17]={[1]=false}})
+local before_created=created
+prepare(stock_actor,stock_session);ready(stock_session)
+local stock_region=stock_session.body_region
+assert(stock_region.native_surface and stock_region.mesh==stock_actor.Mesh and not stock_region.patch)
+assert(created==before_created and #stock_actor.Mesh.writes==0)
+local event=events[#events]
+assert(event.name=='body_patch_native_fallback'and event.fields.body_mesh==stock_body and event.fields.patch_mesh==stock)
+local stock_count,event_count=loads[stock],#events
+for _=1,8 do
+ assert(Body.prepare(stock_session,stock_actor)and Body.ready(stock_session))
+ assert(Body.guard(stock_session,true)==false)
+end
+assert(loads[stock]==stock_count and #events==event_count,'Native coverage must stay settled on the same rendered body')
+stock_garments.Bottom={BodyFlags=1<<17}
+Body.begin_outfit(stock_session,stock_owner,{piece={kind='garment',key='Bottom',asset='Pants'},enabled='1'})
+assert(Body.guard(stock_session,true)==true and #stock_actor.Mesh.writes==0)
+stock_garments.Bottom=nil;Body.enter(stock_session)
+assert(Body.guard(stock_session,true)==false)
+original(stock_actor.Mesh)
+
+-- A rebuild is conservatively hidden until it is checked again, and the asset
+-- name alone must never allow an unpatched attachment on a replacement body.
+stock_actor.Mesh=mesh(native)
+local guarded,guard_reason=Body.guard(stock_session,true)
+assert(guarded and guard_reason=='native_body_changed'and not Body.ready(stock_session))
+prepare(stock_actor,stock_session);ready(stock_session)
+assert(stock_session.body_region.mesh==stock_actor.Mesh and loads[stock]==stock_count+1)
+stock_actor.Mesh.asset=asset('SKM_Male_Base')
+guarded,guard_reason=Body.guard(stock_session,true)
+assert(guarded and guard_reason=='native_body_changed')
+local skip
+for _=1,8 do
+ local prepared,reason=Body.prepare(stock_session,stock_actor)
+ assert(not prepared)
+ if reason then skip=reason;break end
+end
+assert(skip=='coverage_unavailable'and not stock_session.body_region and #stock_actor.Mesh.writes==0)
+assert(events[#events].name=='body_patch_unavailable')
+
+-- Falling back after a fitted body was visible releases the old region masks
+-- and the component without applying new masks to the stock surface.
+a,s=fixture(zoibits,nil,nil,{[18]={[1]=false}});prepare(a,s);ready(s)
+local replaced_mesh,replaced_patch=a.Mesh,s.body_region.patch
+a.Mesh=mesh(native)
+Body.guard(s);prepare(a,s);ready(s)
+assert(replaced_patch.destroyed and s.body_region.native_surface and #a.Mesh.writes==0)
+original(replaced_mesh);original(a.Mesh)
+Body.restore(s);assert(#a.Mesh.writes==0)
+assets[stock]=saved_stock
+
 -- An already-active patch follows the same actual underwear as the native
 -- clothing guard, even when the garment has no BodyFlags for the crotch.
 inzoi={cli={execute=function(cmd)
@@ -345,6 +404,25 @@ a.Mesh=mesh(zoibits);Body.guard(s);prepare(a,s);ready(s)
 assert(stock_patch.destroyed and s.body_region.patch.asset==assets[blend]);replaced(a,s,expanded)
 Body.restore(s);original(a.Mesh);original(old_mesh);original(stock_mesh)
 
+-- If neither compatible fit can be loaded after a rebuild, retire the coverage
+-- and restore every source mask, even when native cleanup needs a retry.
+a,s=fixture(zoibits,nil,nil,{[18]={[1]=false}});prepare(a,s);ready(s)
+old_mesh,old_patch=a.Mesh,s.body_region.patch
+local saved_blend,saved_fitted=assets[blend],assets[fitted]
+assets[blend],assets[fitted]=nil,nil
+a.Mesh=mesh(zoibits,{[24]={[2]=false}})
+Body.guard(s)
+old_mesh.fail_restore=18
+local before_events,stock_loads=#events,loads[stock]
+assert(not pcall(prepare,a,s),'Injected section restoration failure must stay retryable')
+assert(s.body_region and old_patch.destroyed and #events==before_events+1)
+local prepared,reason=Body.prepare(s,a)
+assert(not prepared and reason=='coverage_unavailable'and not s.body_region)
+assert(#events==before_events+1 and loads[stock]==stock_loads)
+assert(events[#events].name=='body_patch_unavailable'and events[#events].fields.patch_mesh==fitted)
+original(a.Mesh);original(old_mesh)
+assets[blend],assets[fitted]=saved_blend,saved_fitted
+
 -- Reusing a component for a different asset must never replay the previous
 -- asset's extra-section baseline onto its replacement.
 a,s=fixture(zoibits);prepare(a,s);ready(s)
@@ -421,14 +499,20 @@ replaced(a,s,expanded,nil,next_cap);Body.restore(s);original(a.Mesh)
 
 -- Any missing optional resource, method, binding or native failure falls back
 -- to the source skin, with the normal body coverage lifecycle still available.
-for _,failure in ipairs({'atlas','binding','parent','method','source_method','create_fail','copy_fail','bind_ignored'})do
+for _,failure in ipairs({'atlas','atlas_load_error','binding','parent','method','source_method','create_fail','copy_fail','bind_ignored'})do
  assets[skin]=failure~='atlas'and atlas or nil
+ load_errors[skin]=failure=='atlas_load_error'
  a,s=fixture(zoibits);source=skin_material(failure~='binding')
  if failure=='parent'then source.Parent=nil end
  if failure=='source_method'then source.K2_GetTextureParameterValue=nil end
  a.Mesh.materials[17]=source;a.cap_expected_parent=source.Parent;a.cap_mode=failure
  prepare(a,s);ready(s)
  assert(not s.body_region.cap and source.writes==0,'Optional cap setup must fail safely: '..failure)
+ if failure=='atlas'or failure=='atlas_load_error'then
+  local report=events[#events]
+  assert(report.name=='attachment_coverage_ready'and report.fields.cap_detail=='atlas_unavailable')
+  assert(report.fields.cap_skin=='native')
+ end
  replaced(a,s,expanded);Body.restore(s);original(a.Mesh)
 end
 assets[skin]=atlas

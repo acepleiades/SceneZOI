@@ -53,12 +53,11 @@ local function attachment_valid(value, slot, traits, profiles, node)
         return false, "Body-region replacements must use the body_region slot; other slots are ordinary attachments."
     end
     if spec.body_profile then
-        local profile = profiles.body[spec.body_profile]
-        if not profile then return false, "The variant's body profile is unavailable." end
+        if not profiles.body[spec.body_profile] then return false, "The variant's body profile is unavailable." end
         if spec.material_profile and not profiles.material[spec.material_profile] then
             return false, "The variant's material profile is unavailable."
         end
-        if not asset(profile.patch_mesh) then return false, "The body profile's skin patch mesh is unavailable." end
+        -- Resolve the fit when BodyRegion can inspect the final rendered body.
     end
     if not asset(spec.mesh) then return false, "The selected attachment mesh is unavailable." end
     return true

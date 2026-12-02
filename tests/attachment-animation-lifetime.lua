@@ -41,7 +41,7 @@ local mesh_path, animation_path = "/Test/Attachment.Attachment", "/Test/Incoming
 assets[mesh_path], assets[animation_path] = {}, clip(2)
 local node = {id="test.incoming", attachment_id="test.attachment", attachment={participant="lead",
     mesh=mesh_path,animation=animation_path}}
-local mesh, _, stale, duration = Attachment.load(node, 2)
+local mesh, stale, duration = Attachment.load(node, 2)
 local previous = clip(2)
 local outgoing = component(previous, false)
 local context = {node=node,attachment_asset=mesh,attachment_animation=stale,attachment_duration=duration,

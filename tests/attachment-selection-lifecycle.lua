@@ -17,7 +17,7 @@ package.loaded['SceneZOI.Attachment']={
   local mesh=node.attachment.mesh
   assert(mesh~=unavailable,'Missing selected mesh')
   loaded[#loaded+1]=mesh
-  return mesh,nil,nil,duration
+  return mesh,nil,duration
  end,
  prepare=function(context,actor)
   assert(context.attachment_duration==3,'Attachment host lost the validated handoff duration')

@@ -1,4 +1,4 @@
-"""SceneZOI version metadata and author dependencies for native packaging."""
+"""Release and compatibility metadata for native mod packages."""
 import copy
 import json
 import re
@@ -30,3 +30,19 @@ def apply_dependencies(manifest, metadata, plugin):
     result = copy.deepcopy(manifest)
     result['Dependencies'] = list(dependencies)
     return result
+
+
+def validate_material_dependencies(hashes, plugin):
+    if plugin != 'SceneZOI_93C44199':
+        return
+    package_root = f'/{plugin.casefold()}/'
+    external = []
+    for key in ('materialStructureHashes', 'materialCollectionParamGuids', 'materialFunctionInstanceHashes'):
+        entries = hashes.get(key, {})
+        if not isinstance(entries, dict):
+            raise ValueError(f'{plugin} mod_assethash.json must contain an object for {key}')
+        external.extend(f'{key}: {path}' for path in sorted(entries)
+                        if not path.casefold().startswith(package_root))
+    if external:
+        raise ValueError(f'{plugin} mod_assethash.json references external materials. '
+                         'Remove those references from the source assets and recook: ' + ', '.join(external))

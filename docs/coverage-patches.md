@@ -31,9 +31,18 @@ SceneZOI ships the wider fit and its skin atlas for that exact ZoiBits body.
 The wider fit replaces sections 16, 17, 18 and 24 at the first three detail
 levels. At the farthest level, only section 17 is replaced. Each section keeps
 its own clothing coverage, and the three surrounding sections use the Zoi's
-existing skin materials. The baked skin atlas blends the center into
-the surrounding skin. If the wider mesh is unavailable, the shared profile
-uses the fitted patch above. Content packs use the same profile in either case.
+existing skin materials. The baked skin atlas blends the center into the
+surrounding skin. If the atlas cannot load, the wider mesh uses the Zoi's
+current skin material for the center as well.
+
+If the wider mesh cannot load, the shared profile tries the fitted patch for
+that same body. When the stock patch is missing and SceneZOI verifies the stock
+male body, it mounts the attachment over the original surface and keeps the
+normal clothing coverage. This includes Supponpon when it uses the stock body.
+If a compatible patch is missing for another body, SceneZOI keeps the original
+surface and continues the scene without the attachment. The log records
+`body_patch_native_fallback` or `body_patch_unavailable` with the body and
+failed mesh. Content packs use the same profile in every case.
 
 Covering underwear hides the conditional male attachment, including when it is
 revealed by removing trousers. SceneZOI checks the resolved underwear mesh's
@@ -97,6 +106,12 @@ needs its own base color, sample clean skin near the join and blend inward.
 Copy the other material settings from the live body so tint, normals and
 roughness follow the Zoi. Give each replaced section its own clothing mask,
 and replace only the sections that the patch supplies at that LOD.
+
+Keep the material slots and their order in the mesh asset. Leave their default
+material interfaces empty when SceneZOI will assign them at runtime. An editor
+preview assignment to a base-game material adds a dependency that inZOI checks
+before SceneZOI can run. A game update can change that material's structure
+and stop the whole mod from enabling.
 
 Compare the old and new shapes under flat gray material and shallow lighting.
 After ModKit import, check that the seams still meet in stretched poses.

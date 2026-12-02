@@ -32,7 +32,7 @@ function M.attach(s,key,args)
  spec=V.copy(spec);spec.participant=p.role
  local ctx={node={attachment=spec},participants={p},defer_visibility=true,
   scene_session=s,attachment_effect_id=args.effect_id}
- ctx.attachment_asset,ctx.body_profile,ctx.attachment_animation,ctx.attachment_duration=Attachment.load(ctx.node,s.duration)
+ ctx.attachment_asset,ctx.attachment_animation,ctx.attachment_duration=Attachment.load(ctx.node,s.duration)
  s.addon_attachments[k]={key=key,effect_id=args.effect_id,participant=p,context=ctx,phase='pending',age=0,duration=s.duration}
  return {accepted=true,phase='pending',effect_id=args.effect_id}
 end

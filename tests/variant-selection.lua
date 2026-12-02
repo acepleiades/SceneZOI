@@ -99,6 +99,25 @@ Selection.resolve(invalid,actors,nil,profiles,variants)
 assert(invalid._attachment_slots.lead.body_region=='pack.large.lead'and not invalid.attachments['pack.large.lead'].animation,
  'An invalid optional track keeps the selected mesh at rest instead of choosing a different provider')
 
+-- The stock fit can be missing while the rendered body has a valid override.
+local stock_asset=assets[patch]
+assets[patch]=nil
+local rendered_path=mesh('/Test/RenderedBody.RenderedBody','RenderedBody')
+local fitted_path=mesh('/Test/FittedPatch.FittedPatch')
+profiles.body.region.patch_mesh_overrides={[rendered_path]=fitted_path}
+require('SceneZOI.Profiles').set(profiles)
+local fitted_scene=scene()
+local warnings_before=#warnings
+Selection.resolve(fitted_scene,actors,{['11']={attachment_variants={body_region='pack.small'}}},profiles,variants)
+assert(fitted_scene._attachment_slots.lead.body_region=='pack.small.lead'and
+ fitted_scene._attachment_slots.other.body_region=='a.rule.other'and #warnings==warnings_before,
+ 'Selection must leave the fit to the rendered body for both explicit and default attachments')
+local attachment_spec=fitted_scene.attachments['pack.small.lead']
+local fitted_asset,selected=require('SceneZOI.BodyRegion').load(attachment_spec.body_profile,assets[rendered_path])
+assert(fitted_asset==assets[fitted_path]and selected.matched_source==rendered_path)
+assets[patch]=stock_asset
+profiles.body.region.patch_mesh_overrides=nil
+
 -- A mesh-specific legacy default is safe only for the captured and selected body.
 local restricted_profiles=V.copy(profiles);restricted_profiles.rules['a.rule'].mesh_name='base'
 local custom=scene();custom.appearance={lead={body_variant='pack.body'}}
