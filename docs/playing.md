@@ -24,6 +24,11 @@ If you have an idea for how scenes should fit into the game, you can
 - You can switch to a free Zoi and start a second household session. Switch back to a participant to see the first session’s panel and use **Exit**.
 - Use the cog for sound, voices, task progress rates and other options. [Scene Settings](settings.md)
 
+The icon to the left of each rated scene choice shows its content rating. A
+couple means GENERAL, two hearts mean SUGGESTIVE, and a heart with flames means
+EXPLICIT. If the button plays a transition before the next scene, the icon shows
+the highest declared rating along that route.
+
 When the game's clock is paused, SceneZOI shows **Paused with the game clock**
 and locks its scene controls, including navigation, clothing, settings and Exit.
 Resume the game with its clock controls to use them again. This keeps pose and

@@ -562,17 +562,75 @@
             applyPlan(value);
         }).catch(function () {}).then(function () { readingPlan = false; });
     }, 250);
+    var navigationRatings = [
+        { id: 'GENERAL', label: 'General', shape:
+            '<circle cx="6.5" cy="5.5" r="2.4"/><circle cx="17.4" cy="5.5" r="2.4"/>' +
+            '<path d="M4.8 9h3.4a2.4 2.4 0 0 1 2.4 2.4v4.5H9V22H7.1v-6.1H5.9V22H4v-6.1H2.4v-4.5A2.4 2.4 0 0 1 4.8 9zM15.6 9h3.6l3 8.4h-2.5V22h-1.8v-4.6h-1V22h-1.8v-4.6h-2.5z"/>' },
+        { id: 'SUGGESTIVE', label: 'Suggestive', shape:
+            '<path d="M9.5 9c-.2-3.7 3.2-5.6 5.7-3.3C17.7 2 22.8 3.7 22.5 7.5c-.2 3-3.4 5.9-6.5 8.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '<path d="M9.2 22C7.7 20.9 1 16.5 1 12.5 1 8.1 6.4 6.6 9.2 10.4 12 6.6 17.4 8.1 17.4 12.5c0 4-6.7 8.4-8.2 9.5z"/>' },
+        { id: 'EXPLICIT', label: 'Explicit', shape:
+            '<path d="M6.6 21c-2.8-1.4-4.3-3.6-4.3-6.3 0-2.8 1.3-4.7 2.7-6.5-.1 2.5 1.4 3.2 2.3 3.6C7 8 12.4 6.6 11.8 2c4.4 2 6 5.5 5.2 9.5 1.9-.7 2.6-2 3-3.4 1.3 1.9 1.7 4.1 1.7 6.1 0 3-1.5 5.2-4.3 6.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '<path d="M12 22.5c-1-.7-6-3.8-6-7 0-3 3.8-4 6-1.5 2.2-2.5 6-1.5 6 1.5 0 3.2-5 6.3-6 7z"/>' }
+    ];
+    var navigationCulture, navigationCollator;
+    function navigationRating(target, nodes) {
+        var rating = -1;
+        var visited = Object.create(null);
+        while (target && !visited[target.id]) {
+            visited[target.id] = true;
+            rating = Math.max(rating, navigationRatings.findIndex(function (value) {
+                return value.id === target.content_rating;
+            }));
+            if (target.kind !== 'transition' || rating === navigationRatings.length - 1) break;
+            target = nodes[target.destination];
+        }
+        return rating < 0 ? navigationRatings.length : rating;
+    }
+    function navigationChoices(node) {
+        var culture = window.SceneZOILocalization.culture();
+        if (culture !== navigationCulture) {
+            navigationCulture = culture;
+            if (typeof Intl !== 'undefined' && Intl.Collator) {
+                navigationCollator = new Intl.Collator(culture, { sensitivity: 'base' });
+            }
+        }
+        var nodes = window.SceneZOICatalog.nodes;
+        return node.navigation.map(function (edge, index) {
+            var target = nodes[edge.target];
+            var caption = typeof edge.label === 'string' && edge.label.trim()
+                ? edge.label : target ? target.label : edge.target;
+            return {
+                id: edge.id, caption: caption, sortCaption: caption.trim(), index: index,
+                priority: Number.isInteger(edge.priority) ? edge.priority : 0,
+                rating: navigationRating(target, nodes)
+            };
+        }).sort(function (a, b) {
+            return a.priority - b.priority || a.rating - b.rating ||
+                (navigationCollator ? navigationCollator.compare(a.sortCaption, b.sortCaption)
+                    : a.sortCaption.localeCompare(b.sortCaption)) || a.index - b.index;
+        });
+    }
     function renderNavigation() {
         if(furnitureChoice)return;
         var html = '';
         ensureAutoButton();
         renderAutoMode();
         if (active && playing && !exiting && !scopedCatalogRead && !pendingNavigation && !autoMode && !outfits.busy() && currentNode && currentNode.kind !== 'transition') {
-            html = currentNode.navigation.map(function (edge) {
-                var target = window.SceneZOICatalog.nodes[edge.target];
-                var caption = typeof edge.label === 'string' && edge.label.trim()
-                    ? edge.label : target ? target.label : edge.target;
-                return '<button type="button"' + (clockPaused() ? ' disabled' : '') + ' data-option="' + escapeText(edge.id) + '">' + escapeText(caption) + '</button>';
+            var disabled = clockPaused() ? ' disabled' : '';
+            html = navigationChoices(currentNode).map(function (choice) {
+                var caption = escapeText(choice.caption);
+                var rating = navigationRatings[choice.rating];
+                var label = rating ? ' aria-label="' + caption + ' (' + window.SceneZOILocalization.html(rating.label) + ')"' : '';
+                var icon = rating ? '<svg class="scene-rating-icon" data-rating="' + rating.id +
+                    '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">' +
+                    rating.shape + '</svg>' : '';
+                return '<button class="scene-navigation-option" type="button"' + disabled +
+                    ' data-option="' + escapeText(choice.id) + '"' + label + '>' +
+                    '<span class="scene-navigation-content">' +
+                    '<span class="scene-navigation-gutter" aria-hidden="true">' + icon + '</span>' +
+                    '<span class="scene-navigation-caption">' + caption + '</span>' +
+                    '<span class="scene-navigation-gutter" aria-hidden="true"></span></span></button>';
             }).join('');
         }
         // Preserve the user's scroll position while status/clock polling continues.
@@ -580,7 +638,12 @@
         updateHitRect();
     }
     navigation.addEventListener('click', function (event) {
-        var option = event.target && event.target.getAttribute('data-option');
+        var option, element = event.target;
+        while (element && element !== navigation) {
+            option = element.getAttribute && element.getAttribute('data-option');
+            if (option) break;
+            element = element.parentNode;
+        }
         if (!option || !sessionToken || !active || !playing || exiting || clockPaused() || scopedCatalogRead || pendingNavigation || autoMode || outfits.busy() || !currentNode || currentNode.kind === 'transition') return;
         if (!currentNode.navigation.some(function (edge) { return edge.id === option; })) return;
         pendingNavigation = ['SZ2', client, String(sequence), 'navigate', String(++navigationCount), option, String(revision), sessionToken].join('|');

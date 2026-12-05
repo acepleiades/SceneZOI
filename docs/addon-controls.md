@@ -52,7 +52,9 @@ It does not reserve objects; occupancy and transform checks still run on entry.
 
 `get_navigation {session_id}` returns current authored edges that pass lifetime
 restrictions, fixed role assignment and furniture compatibility, plus `locked`.
-Use this instead of reproducing host filtering. The backend still validates every
+Edges can include the optional authored `priority`. The in-game panel applies
+[its display order](authoring.md#order-the-navigation-buttons) to the buttons.
+Use this operation to get the host's eligible choices. The backend still validates every
 actual route. Navigation and `stop_session` remain exclusive to the creator/client;
 the player's controls always remain available.
 

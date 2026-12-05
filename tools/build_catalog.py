@@ -45,8 +45,13 @@ def path(value):
 
 
 def edge(value):
-    fields(value, ['id', 'label', 'target'], ['id', 'target'])
+    fields(value, ['id', 'label', 'target', 'priority'], ['id', 'target'])
     identifier(value['id']); identifier(value['target'])
+    if 'priority' in value:
+        priority = value['priority']
+        # Keep integer priorities exact in the JavaScript controls.
+        check(type(priority) in (int, float) and -9007199254740991 <= priority <= 9007199254740991
+              and priority % 1 == 0, 'Navigation priority must be a safe integer')
     # Missing, null, empty and whitespace-only captions use the destination name.
     if value.get('label') is not None:
         caption = value['label']
@@ -218,7 +223,7 @@ def compile_packs(packs, link=True):
                 if 'context'in instruction:instruction['context'] = expression_key(instruction['context'])
             nodes[node['id']]['navigation'] = [dict(item) for item in node['navigation']]
         for extension in pack['extensions']:
-            fields(extension, ['hub', 'id', 'label', 'target'], ['hub', 'id', 'target'])
+            fields(extension, ['hub', 'id', 'label', 'target', 'priority'], ['hub', 'id', 'target'])
             identifier(extension['hub'])
             edge({k: v for k, v in extension.items() if k != 'hub'})
             check(extension['id'].startswith(pack['id'] + '.'), 'Extension ID must belong to its pack')

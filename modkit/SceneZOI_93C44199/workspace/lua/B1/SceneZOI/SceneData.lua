@@ -63,8 +63,9 @@ local function attachment_rest_rotations(value,roles,scene_id)
  end
 end
 local function edge(v)
- V.fields(v,{'id','label','target'},{'id','target'});V.id(v.id);V.id(v.target)
+ V.fields(v,{'id','label','target','priority'},{'id','target'});V.id(v.id);V.id(v.target)
  if v.label~=nil and v.label~=false then assert(type(v.label)=='string'and #v.label<=400 and not v.label:find('[%z\1-\31]'),'Invalid edge label')end
+ if v.priority~=nil then V.number(v.priority,-9007199254740991,9007199254740991,true)end
 end
 -- Track keys depend on the declared roster, so use a dedicated check.
 function M.node(v,owner)
@@ -120,7 +121,7 @@ local function contribution(v)
  sounds(v.sound_sets or {},v.id);local result={id=v.id,nodes={},extensions=V.copy(v.extensions),sound_sets=V.copy(v.sound_sets or {})}
  for _,node in ipairs(v.nodes)do local value=M.node(node,v.id);assert(not result.nodes[node.id],'Duplicate node ID');result.nodes[node.id]=value end
  for _,link in ipairs(v.extensions)do
-  V.fields(link,{'hub','id','label','target'},{'hub','id','target'});V.id(link.hub)
+  V.fields(link,{'hub','id','label','target','priority'},{'hub','id','target'});V.id(link.hub)
   assert(link.id:sub(1,#v.id+1)==v.id..'.','Extension namespace mismatch');local test=V.copy(link);test.hub=nil;edge(test)
  end
  return result

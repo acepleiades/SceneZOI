@@ -299,6 +299,27 @@ scene JSON. Metadata describes content, while separate gameplay integrations own
 availability decisions and consequences. Use [API/SDK add-ons](addon-authoring.md)
 for executable integration rather than putting code in content declarations.
 
+## Order the navigation buttons
+
+Add an optional `priority` to an entry in a scene's `navigation` array.
+Lower whole numbers appear first, and an omitted priority counts as zero.
+Each link has its own priority, so one destination can appear in different
+places in different menus. The same field works on
+[hub extensions](package-split.md#roles-entry-and-extensions).
+
+```json
+"navigation": [
+  {"id": "return", "target": "example.hub", "priority": -100},
+  {"id": "next", "target": "example.next"}
+]
+```
+
+When priorities tie, GENERAL appears first, then SUGGESTIVE, EXPLICIT, and
+unclassified choices. Within each group, the panel sorts by the displayed
+caption in the player's language. For a link that plays one or more transitions,
+the icon and group use the highest declared rating along the automatic route,
+including its final scene. A route with no declared rating has no icon.
+
 ## Translated display text
 
 Keep IDs and source labels stable. Content packs can contribute inert

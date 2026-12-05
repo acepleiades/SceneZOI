@@ -9,6 +9,26 @@ local a=node('test.a','loop');a.navigation={{id='change',target='test.t'}}
 local t=node('test.t','transition','test.b');local b=node('test.b','loop')
 local function compile(nodes)return S.compile({{source='pack',data={schema_version=3,id='test',nodes=nodes,extensions={}}}})end
 local data=compile({a,t,b});assert(#data.warnings==0 and data.nodes['test.t'].destination=='test.b')
+do
+ local origin=V.copy(a)
+ origin.hub=origin.id
+ origin.navigation[1].priority=-4
+ origin.navigation[2]={id='default',target=b.id}
+ local extension={hub=origin.id,id='test.extension',target=b.id,priority=12}
+ local document={source='pack',data={schema_version=3,id='test',nodes={origin,t,b},extensions={extension}}}
+ local compiled=S.compile({document})
+ local navigation=assert(compiled.nodes[origin.id]).navigation
+ assert(navigation[1].priority==-4 and navigation[2].priority==nil and navigation[3].priority==12,
+   'Scene priorities must survive linking for authored options and hub extensions')
+ for _,option in ipairs({origin.navigation[1],extension})do
+  local original=option.priority
+  for _,invalid in ipairs({true,'2',1.5,math.huge,9007199254740992,require('SceneZOI.Json').null})do
+   option.priority=invalid
+   assert(#S.compile({document}).warnings==1,'Invalid option priority must reject its declaration')
+  end
+  option.priority=original
+ end
+end
 for _,edit in ipairs({function(x)x.destination=nil end,function(x)x.destination=x.id end,function(x)x.navigation={{id='bad',target='test.b'}}end,function(x)x.starting_hub=true end,function(x)x.hub='test.hub'end})do
  local x=V.copy(t);edit(x);assert(not pcall(S.node,x,'test'))
 end

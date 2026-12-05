@@ -87,6 +87,24 @@ class FrameworkCatalogTests(unittest.TestCase):
  def test_unknown_schema_field_rejected(self):
   self.pack['nodes'][0]['callback']='run'
   with self.assertRaises(ValueError):compile_packs([self.pack])
+ def test_navigation_priorities_on_scene_links_and_hub_extensions(self):
+  node=self.pack['nodes'][0]
+  target=copy.deepcopy(node);target['id']='scenezoi.target'
+  self.pack['nodes'].append(target)
+  node['hub']=node['id']
+  link={'id':'ranked','target':target['id'],'priority':10}
+  node['navigation']=[link,{'id':'default','target':target['id']}]
+  extension={'hub':node['id'],'id':'scenezoi.ranked','target':target['id'],'priority':-2}
+  self.pack['extensions']=[extension]
+  compiled=compile_packs([self.pack])['nodes'][node['id']]['navigation']
+  self.assertEqual([option.get('priority') for option in compiled],[10,None,-2])
+  for option in (link,extension):
+   original=option['priority']
+   for value in (True,None,'2',1.5,float('nan'),float('inf'),9007199254740992):
+    option['priority']=value
+    with self.subTest(option=option['id'],priority=value),self.assertRaisesRegex(ValueError,'Navigation priority'):
+     compile_packs([self.pack])
+   option['priority']=original
  def test_retired_attachment_extensions_rejected_even_when_empty(self):
   for value in ([], [{}], None):
    with self.subTest(value=value):

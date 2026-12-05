@@ -438,6 +438,50 @@ async function run(){
   assert.match(captions.elements['scene-navigation'].innerHTML,/Handshake/);
   assert.match(captions.elements['scene-navigation'].innerHTML,/Custom &lt;caption> &amp; text/);
   console.log('Navigation captions passed: custom plain text, missing/empty destination-name fallback and escaped markup.');
+  const ratedChoices = [
+    {id:'explicit-z', label:'Zebra', rating:'EXPLICIT'},
+    {id:'suggestive-z', label:'Zulu', rating:'SUGGESTIVE'},
+    {id:'general-z', label:'Zephyr', rating:'GENERAL'},
+    {id:'unrated', label:'Absolute'},
+    {id:'general-delayed', label:'Aardvark', rating:'GENERAL', priority:8},
+    {id:'explicit-first', label:'Zinnia', rating:'EXPLICIT', priority:-5},
+    {id:'explicit-a', label:'Amber', rating:'EXPLICIT'},
+    {id:'suggestive-a', label:'Lantern', caption:'Arc', rating:'SUGGESTIVE', priority:0},
+    {id:'general-a', label:'Aster', rating:'GENERAL', priority:0},
+    {id:'route', label:'Lead-in', rating:'GENERAL', destination:'second-transition'}
+  ];
+  const ratedNodes = captions.catalog.nodes;
+  ratedNodes['second-transition'] = {id:'second-transition', label:'Second lead-in', kind:'transition',
+    destination:'explicit-z', navigation:[]};
+  ratedNodes['example.standing_idle'].navigation = ratedChoices.map(choice => {
+    ratedNodes[choice.id] = {id:choice.id, label:choice.label, content_rating:choice.rating,
+      kind:choice.destination ? 'transition' : 'loop', destination:choice.destination, navigation:[]};
+    return {id:choice.id, target:choice.id, label:choice.caption, priority:choice.priority};
+  });
+  const ratedMenu = captions.elements['scene-navigation'];
+  captions.setCatalog(encode({nodes:ratedNodes}));
+  await captions.refreshCatalog();
+  captions.timers[300](); await flush();
+  const ratedMarkup = ratedMenu.innerHTML;
+  const ratedRows = [...ratedMarkup.matchAll(/data-option="([^"]+)"(.*?)<\/button>/g)];
+  const rowMarkup = id => ratedRows.find(row => row[1] === id)[2];
+  assert.deepEqual(ratedRows.map(row => row[1]),
+    ['explicit-first','general-a','general-z','suggestive-a','suggestive-z','explicit-a',
+      'route','explicit-z','unrated','general-delayed'],
+    'Priority wins, followed by rating and the visible caption');
+  assert.match(rowMarkup('general-a'),/aria-label="Aster \(General\)".*data-rating="GENERAL"/);
+  assert.match(rowMarkup('suggestive-a'),/aria-label="Arc \(Suggestive\)".*data-rating="SUGGESTIVE"/);
+  assert.match(rowMarkup('route'),/aria-label="Lead-in \(Explicit\)".*data-rating="EXPLICIT"/,
+    'A general transition displays the highest rating of its automatic destinations');
+  assert.match(rowMarkup('unrated'),/class="scene-navigation-caption">Absolute<\/span>/);
+  assert.doesNotMatch(rowMarkup('unrated'),/data-rating=/);
+  assert.match(rowMarkup('route'),/class="scene-navigation-gutter"[^>]*><svg.*<\/svg><\/span><span class="scene-navigation-caption">Lead-in<\/span>/,
+    'The icon slot and caption are separate siblings in the navigation row');
+  const ratedButton = {getAttribute:name=>name === 'data-option' ? 'route' : null, parentNode:ratedMenu};
+  const ratedIconPath = {getAttribute:()=>null, parentNode:{getAttribute:()=>null, parentNode:ratedButton}};
+  ratedMenu.listeners.click({target:ratedIconPath}); await flush();
+  assert.match(writes(captions,'navigation').at(-1),/\|navigate\|\d+\|route\|1\|test\.session$/);
+  console.log('Navigation ratings passed: priority and caption ordering, transition rating, unclassified fallback and icon clicks.');
   const wardrobe=fixture();
   wardrobe.start();await flush();
   const wardrobeClient=writes(wardrobe,'request').at(-1).split('|')[1];

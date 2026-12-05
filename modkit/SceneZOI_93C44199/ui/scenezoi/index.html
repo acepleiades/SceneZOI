@@ -60,6 +60,12 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 #scene-navigation button { display: block; width: 100%; cursor: pointer; margin-bottom: 7px;
     padding: 8px 10px; text-align: center; font-size: 16px; line-height: 1.25;
     border: 0; border-radius: 3px; color: #222222; background: #f5f5f5; word-break: normal; word-wrap: break-word; overflow-wrap: break-word; white-space: normal; }
+/* Keep the icon in the row layout so the embedded renderer wraps long captions beside it. */
+.scene-navigation-content { display: flex; align-items: center; width: 100%; }
+.scene-navigation-gutter { display: block; flex: 0 0 20px; width: 20px; }
+.scene-navigation-caption { flex: 1 1 0%; min-width: 0; margin: 0 6px;
+    white-space: normal; word-break: normal; word-wrap: break-word; overflow-wrap: break-word; }
+.scene-rating-icon { display: block; width: 20px; height: 20px; pointer-events: none; }
 /* Keep ordinary words intact; break-word is only a fallback for oversized tokens.
    Avoid anywhere: the embedded renderer splits names even at available spaces. */
 #outfit-selector, #outfit-participants button, #expression-set, #expression-choices button,

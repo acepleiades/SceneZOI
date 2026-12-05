@@ -109,6 +109,8 @@ A pack can extend a framework hub without editing its JSON:
 ```
 
 The target must be supplied by the pack and meet compatibility/restriction checks.
+An extension can include an integer `priority` to
+[order its button](authoring.md#order-the-navigation-buttons) alongside the hub's other choices.
 Extensions link in memory only while enabled. Membership, role bindings, original
 snapshots and anchor/furniture context remain session-owned.
 
