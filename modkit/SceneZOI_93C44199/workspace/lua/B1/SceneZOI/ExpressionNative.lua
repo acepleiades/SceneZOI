@@ -92,11 +92,30 @@ function M.stop(owner)
     if #errors>0 then error(table.concat(errors,"; ")) end
     owner.montage=nil;owner.clip=nil;owner.current_lease=nil
 end
+function M.resolve(animation)
+    local asset=UE.UObject.Load(animation)
+    assert(asset and usable(asset)~=false and asset:IsA(UE.UAnimSequence:StaticClass()),"Expected a facial animation sequence")
+    local duration=asset:GetPlayLength()
+    assert(type(duration)=="number" and duration==duration and duration>0 and duration<math.huge,"Invalid expression duration")
+    return asset,duration
+end
+
 function M.play(owner,option,transition,now)
     if not M.bind(owner) then return false end
     local old=owner.current_lease
-    local montage=owner.instance:PlaySlotAnimationAsDynamicMontage(option.asset,"DefaultSlot",transition,transition,1,1,-1,option.sample)
-    assert(montage,"Native head slot rejected an expression")
+    -- Preflight can finish before the appearance rebuild. Resolve the clip at
+    -- the native call so playback and head rebinds never reuse a cached handle.
+    local loaded,asset,duration=pcall(M.resolve,option.animation)
+    if not loaded then return false,tostring(asset) end
+    local sample=math.min(option.sample,math.max(0,duration-.0001))
+    local ok,montage=pcall(function()
+        return owner.instance:PlaySlotAnimationAsDynamicMontage(asset,"DefaultSlot",transition,transition,1,1,-1,sample)
+    end)
+    if not ok then
+        if expired(montage,"PlaySlotAnimationAsDynamicMontage",1) then return false,tostring(montage) end
+        error(montage)
+    end
+    if not montage then return false,"Native head slot rejected an expression" end
     -- Record ownership before any subsequent native call can fail.
     local lease={instance=owner.instance,montage=montage}
     owner.leases=owner.leases or {};owner.leases[#owner.leases+1]=lease;owner.current_lease=lease
@@ -104,11 +123,12 @@ function M.play(owner,option,transition,now)
     -- Otherwise the mood pose becomes visible near each facial clip's end.
     -- Only this transient owned montage changes; explicit transitions/Stop still blend normally.
     montage.bEnableAutoBlendOut=false
-    owner.montage,owner.clip,owner.position=montage,option,option.sample
+    option.duration=duration
+    owner.montage,owner.clip,owner.position=montage,option,sample
     owner.animation_time=now
     claim_blend(owner)
     owner.instance:Montage_SetPlayRate(montage,0)
-    owner.instance:Montage_SetPosition(montage,option.sample)
+    owner.instance:Montage_SetPosition(montage,sample)
     if old and not old.released then
         -- Montage_IsActive becomes false as soon as blend-out starts. Retain
         -- ownership through the native blend interval, including game pause.
@@ -128,9 +148,12 @@ end
 function M.replay(owner,now)
     owner.replays=(owner.replays or 0)+1
     local position=owner.position
-    local result=M.play(owner,owner.clip,0,now)
-    if result then owner.position=position;owner.instance:Montage_SetPosition(owner.montage,position)end
-    return result
+    local result,reason=M.play(owner,owner.clip,0,now)
+    if result then
+        owner.position=math.min(position,math.max(0,owner.clip.duration-.0001))
+        owner.instance:Montage_SetPosition(owner.montage,owner.position)
+    end
+    return result,reason
 end
 function M.hold(owner,now)
     -- Prune only confirmed completed/invalid leases. Failed queries remain

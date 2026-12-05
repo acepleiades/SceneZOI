@@ -169,6 +169,11 @@ game's head animation instance and face customization. A missing asset is
 skipped; if none can load, body playback continues and the personality panel
 reports the problem. New clips need an in-game check on the faces they support.
 
+SceneZOI resolves each sequence just before starting its montage, including
+when the head changes and playback needs to resume. If a clip fails at that
+point, the expression pauses and retries after five scene seconds. The
+underlying scene and any separate facial pose continue.
+
 A fixed pose affects only listed joints. Owning an eyeball joint temporarily
 releases procedural gaze; ordinary mouth poses keep gaze and blinking. Custom
 face proportions can change the fit of a pose. See [facial poses](facial-poses.md)

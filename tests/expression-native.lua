@@ -2,7 +2,10 @@ package.path="modkit/SceneZOI_93C44199/workspace/lua/B1/?.lua;"..package.path
 local head,current,fail_stop
 local now=0
 UE={UKismetSystemLibrary={IsValid=function(v)return v~=nil and not v.dead end},
-    UGameplayStatics={GetTimeSeconds=function()return now end}}
+    UGameplayStatics={GetTimeSeconds=function()return now end},
+    UAnimSequence={StaticClass=function()return "sequence"end},
+    UObject={Load=function()return {IsA=function()return true end,GetPlayLength=function()return 3 end}end}}
+local path="/Test/Face.Face"
 package.loaded["SceneZOI.GazeNative"]={head=function()return head end}
 local function instance()
     local i=setmetatable({montages={},stopped={},other={},_blend=.85},{
@@ -37,8 +40,8 @@ local N=require("SceneZOI.ExpressionNative")
 local owner={actor={Mesh=head},body="male"}
 assert(N.body(owner)=="female","Use the actual skeletal appearance instead of role or biology")
 assert(N.bind(owner));local original=current
-local a={asset={},sample=0};N.play(owner,a,.25);local first=owner.montage
-local b={asset={},sample=2};N.play(owner,b,.25)
+local a={animation=path,sample=0};N.play(owner,a,.25);local first=owner.montage
+local b={animation=path,sample=2};N.play(owner,b,.25)
 assert(owner.montage~=first and original.stopped[first]==1)
 assert(owner.instance==original)
 N.hold(owner)
@@ -89,13 +92,13 @@ stale.instance.Montage_Stop=stop;UE.UKismetSystemLibrary.IsValid=valid
 
 -- Ordinary native face clips retain blink motion; authored fixed poses do not.
 local moving={actor=owner.actor}
-local animated={asset={},sample=0,duration=3,animated=true}
+local animated={animation=path,sample=0,animated=true}
 N.play(moving,animated,0,0);N.hold(moving,1);assert(moving.position==1)
 N.hold(moving,1);N.hold(moving);assert(moving.position==1,'Pause/guard must not advance facial time')
 N.hold(moving,4.5);assert(moving.position==1.5,'Facial clips loop without freezing their blink frames')
 current=instance();N.hold(moving,5);assert(moving.position==2 and moving.montage.position==2,'Head replacement must preserve facial time')
 N.stop(moving)
-N.play(moving,{asset={},sample=2,duration=3,animated=false},0,0);N.hold(moving,5);assert(moving.position==2,'Explicit sample must remain held')
+N.play(moving,{animation=path,sample=2,animated=false},0,0);N.hold(moving,5);assert(moving.position==2,'Explicit sample must remain held')
 N.stop(moving)
 print('Facial motion passed: advancing/looping native clips, pause, held guards, replacement recovery and explicit fixed poses.')
 
@@ -111,7 +114,7 @@ function current:Montage_SetPosition(m,position)
  set_position(self,m,position)
  if m.bEnableAutoBlendOut and position>=2.65 then self.montages[m]=nil end
 end
-local face={actor=owner.actor};N.play(face,{asset={},sample=0,duration=3,animated=true},.35,0)
+local face={actor=owner.actor};N.play(face,{animation=path,sample=0,animated=true},.35,0)
 for frame=1,900 do N.hold(face,frame/30);assert(current.montages[face.montage],'Automatic blend exposed the native mood pose')end
 assert(montage_count==1 and not face.montage.bEnableAutoBlendOut,'A looping expression must stay owned through every end window')
 local owned=face.montage;N.stop(face);assert(not current.montages[owned],'Explicit Exit must still stop the owned face')
@@ -151,3 +154,42 @@ local stops=current.stopped[stopped_montage]
 N.stop(blend_failure);assert(current.BlendAlpha==.85 and current.stopped[stopped_montage]==stops,
  'Blend restoration retry must not repeat completed montage cleanup')
 print('Native mood blend passed: ongoing mood writes suppressed, blink sampling retained, latest/foreign values preserved, retired heads restored and independent cleanup retries.')
+
+-- Preflight can succeed before a head rebuild invalidates the native clip handle.
+do
+    local previous={dead=true}
+    local fresh={IsA=function()return true end,GetPlayLength=function()return 3 end}
+    local next_asset,loads=fresh,0
+    UE.UObject.Load=function(name)assert(name==path);loads=loads+1;return next_asset end
+    current=instance()
+    local start=current.PlaySlotAnimationAsDynamicMontage
+    function current:PlaySlotAnimationAsDynamicMontage(clip,...)
+        if not clip or clip.dead then
+            error("bad argument #1 to 'PlaySlotAnimationAsDynamicMontage' (object needed but got nil or incompatible value)")
+        end
+        return start(self,clip,...)
+    end
+    local face={actor=owner.actor}
+    assert(N.play(face,{animation=path,asset=previous,sample=0,duration=3,animated=true},0,0))
+    assert(face.montage.asset==fresh,"Facial playback must resolve the clip again before the native call")
+    N.hold(face,1)
+    assert(loads==1,"Healthy expression sampling must not reload the asset")
+    fresh.dead=true
+    next_asset={IsA=fresh.IsA,GetPlayLength=fresh.GetPlayLength}
+    current=instance()
+    assert(N.hold(face,1.5) and face.montage.asset==next_asset and face.position==1.5,
+        "Head replacement must reacquire the clip and keep animation time")
+    local owned=face.montage
+    current.montages[owned]=nil
+    next_asset=nil
+    local played,reason=N.hold(face,2)
+    assert(played==false and reason:find("Expected a facial animation sequence",1,true)
+        and face.montage==owned,"A missing replay asset must report the failure and retain ownership for cleanup")
+    next_asset={IsA=fresh.IsA,GetPlayLength=fresh.GetPlayLength}
+    function current:PlaySlotAnimationAsDynamicMontage()
+        error("bad argument #1 to 'PlaySlotAnimationAsDynamicMontage' (object needed but got nil or incompatible value)")
+    end
+    played,reason=N.play(face,a,0,2)
+    assert(played==false and reason:find("bad argument #1",1,true),"A native clip rejection must be reported to the expression engine")
+    N.stop(face)
+end

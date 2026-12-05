@@ -10,10 +10,18 @@ inzoi={cli={execute=function(line)
     return store[key]~=nil,"ok",store[key]
 end}}
 local calls,stops={},{}
+local resolve=require("SceneZOI.ExpressionNative").resolve
+local refuse_play,refuse_replay=false,false
 package.loaded["SceneZOI.ExpressionNative"]={
+    resolve=resolve,
     bind=function(o)return o.actor.available end,body=function(p)return p.body end,
-    play=function(o,clip,transition)calls[o.id]=(calls[o.id] or 0)+1;o.clip=clip;return true end,
-    hold=function()end,stop=function(o)stops[o.id]=(stops[o.id] or 0)+1;o.clip=nil end}
+    play=function(o,clip,transition)
+        calls[o.id]=(calls[o.id] or 0)+1
+        if refuse_play then return false,"native clip rejected" end
+        o.clip=clip;return true
+    end,
+    hold=function()if refuse_replay then return false,"native clip expired during replay" end end,
+    stop=function(o)stops[o.id]=(stops[o.id] or 0)+1;o.clip=nil end}
 local mouth={}
 package.loaded["SceneZOI.FacialPose"]={prepare=function()return true end,sample=function(o,on)mouth[o.id]=on end,guard=function()end,restore=function(o)mouth[o.id]=false end}
 local unavailable=false
@@ -122,3 +130,30 @@ session.addon_controls={};E.sample(pose_only)
 assert(not mouth[a.id],'Cleared/expired pose-only override leaked without facial clip ownership')
 E.restore(pose_only)
 print('Pose-only expression release passed without installed facial clips or node expressions.')
+
+-- A validated clip can be rejected at playback, or expire when a head is rebound.
+local report={}
+local diagnostics=require('SceneZOI.Diagnostics')
+diagnostics.record=function(event,fields)if event=='expression_animation_failed' then report[#report+1]=fields end end
+a.expression_profile_loaded=nil
+session.token='expression.test'
+session.clock.session_elapsed=30
+local recovery={node={id='example.recovery',expressions={lead={context='Idle',facial_pose='scenezoi.open_o'}}}}
+assert(E.prepare(recovery,session))
+refuse_play=true;E.enter(recovery)
+assert(not recovery.owners[a.id].face_active and a.expression_error and mouth[a.id],
+    'A clip rejected after loading must leave the independent facial pose enabled')
+local failed_count=calls[a.id]
+session.clock.session_elapsed=34;E.sample(recovery);assert(calls[a.id]==failed_count)
+assert(#report==1 and report[1].participant_id==a.id and report[1].revision==session.revision
+    and report[1].operation=='start' and report[1].scene_id=='example.recovery'
+    and report[1].animation:match('^/Test/Face'))
+refuse_play=false;session.clock.session_elapsed=35;E.sample(recovery)
+assert(recovery.owners[a.id].face_active and not a.expression_error,'A usable clip must recover on retry')
+refuse_replay=true;E.guard(recovery)
+assert(not recovery.owners[a.id].face_active and not recovery.owners[a.id].clip and mouth[a.id])
+assert(report[2].operation=='replay','A replay failure must keep its diagnostic and release the expression')
+refuse_replay=false;session.clock.session_elapsed=40;E.sample(recovery)
+assert(recovery.owners[a.id].face_active)
+E.restore(recovery)
+print('Expression clip recovery passed: start and replay failures suspend only the optional clip, report the failed asset, and retry.')
