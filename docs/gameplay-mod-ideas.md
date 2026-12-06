@@ -10,7 +10,7 @@ which framework features to use and where your mod makes the gameplay decisions.
 [Prostitution](#how-would-you-create-a-prostitution-mod-for-scenezoi) ·
 [Succubi and incubi](#how-would-you-create-a-succubus-or-incubus-mod-for-scenezoi) ·
 [Vampires](#how-would-you-create-a-vampire-mod-for-scenezoi) ·
-[Universal male genital override](#universal-male-genital-override-mod)
+[Universal male genital override](#how-would-you-create-a-universal-male-genital-override-mod-for-scenezoi)
 
 ## Listen to sessions from any add-on
 
@@ -337,27 +337,33 @@ reserve and the session meter agree. For a sexual version, add the other
 directed actions that actually play so pregnancy, STIs or other observers
 can make their own decisions.
 
-## Universal male genital override mod
+<a id="universal-male-genital-override-mod"></a>
 
-Two animation packs may choose different meshes for the same Zoi. Let the
-player choose one male genital attachment so its appearance stays consistent
-as the Zoi moves between packs. Supply one registered skeletal variant, or let
-the player pick an installed compatible variant and remember its stable ID in
-your mod's preferences. [Register attachment assets](appearance-variants.md#register-the-assets)
+## How would you create a universal male genital override mod for SceneZOI?
 
-Register the `attachments` capability and watch `session_started` with
-`scope = "all"`. Use `list_sessions` after loading or reconnecting. For every
-eligible male Zoi in each session, lease the chosen `body_region` variant
-with `replace_existing = true`. SceneZOI applies it where the pack or session
-would select an attachment in that slot. The same lease goes dormant when a
-destination leaves the slot empty or explicitly disables it and returns when
-the participant reaches a qualifying scene. Covering garments can still hide
-the selected attachment. [Cross-pack attachment setup](appearance-variants.md#use-one-male-attachment-across-packs)
+I would make a small add-on for players who notice that the same Zoi's
+genital attachment looks different when they switch animation packs. The
+add-on would use one model across those packs so the Zoi keeps the same look
+from scene to scene.
 
-Try two packs that normally use different meshes. Include a scene where the
-slot resolves empty, a scene with covering clothing, and navigation back to
-an eligible scene. Confirm that the chosen mesh renders when exposed, that the
-crotch patch fits across LODs and that clearing the lease restores the pack's
-choice. Check Exit to confirm the native appearance returns. For a pack that
-uses an ordinary skeletal prop for anatomy, ask its author to declare a region
-attachment so SceneZOI can replace it through the same slot.
+### Start with one model
+
+Pick one compatible model for the first version. When a scene starts, use
+SceneZOI's attachment override to swap in that model for each male Zoi who
+would already have a compatible attachment. This works with scenes you start
+yourself and scenes started by other mods. The choice follows the Zoi as you
+switch scenes. Scenes that leave the attachment slot empty keep it empty,
+and clothing can still cover the model.
+
+Once that works, you could let players pick from the compatible models they
+have installed and save their choice. Give them a **Use the pack's model**
+option so they can switch back during a scene.
+
+### Try it with two packs
+
+Play scenes from two packs that normally use different models and check that
+the same Zoi keeps the model you picked. Visit a scene without an attachment
+and then return to one that uses it. Finally, turn off the override and
+check that the current pack's own model comes back.
+
+[Set up one attachment across packs](appearance-variants.md#use-one-male-attachment-across-packs)
