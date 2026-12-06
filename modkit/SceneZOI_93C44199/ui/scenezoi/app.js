@@ -33,7 +33,7 @@
     var navigationMarkup = null;
     var writes = Promise.resolve();
     var playerWrites = Object.create(null);
-    var retryableWrites = {request:true, navigation:true, playback:true, outfit:true, auto_mode:true};
+    var retryableWrites = {request:true, navigation:true, playback:true, outfit:true, auto_mode:true, panel_action:true};
     var retryDelays = [100, 200, 350];
     var root = wf.root;
     root.style.visibility = 'hidden';
@@ -54,10 +54,24 @@
     var speedLabel = document.getElementById('speed-label');
     var speedDots = document.getElementById('speed-dots');
 
+    root.insertAdjacentHTML('beforeend', '<div id="scene-addon-actions"></div>');
+    var actionsDock = document.getElementById('scene-addon-actions');
+    var panelActions = window.SceneZOIPanelActions && window.SceneZOIPanelActions.create({
+        container:actionsDock, cfg:cfg, write:writePacket, changed:updateHitRect,
+        state:function () {
+            var panel = window.SceneZOIPanel && window.SceneZOIPanel.snapshot();
+            var playingScene = playing && !exiting && !scopedCatalogRead && currentNode && currentNode.kind !== 'transition';
+            return {active:active, playing:playingScene, client:client, sequence:sequence, revision:revision,
+                token:sessionToken, generation:panelGeneration, interactive:playingScene && !pendingNavigation &&
+                    !clockPaused() && root.style.visibility === 'visible' && (!panel || !panel.blocked && !panel.compact)};
+        }
+    });
+    if (panelActions) setInterval(panelActions.poll, 400);
+
     var tasks = window.SceneZOITaskUI ? window.SceneZOITaskUI.create({root:root,cfg:cfg,
         state:function(){return {active:active,exiting:exiting,client:client,sequence:sequence,revision:revision};},
         changed:function(){updateHitRect();}}) : null;
-    var outfits = window.SceneZOIOutfitUI.create({root:root, cfg:cfg, write:writePacket, tasks:tasks,
+    var outfits = window.SceneZOIOutfitUI.create({root:root, cfg:cfg, write:writePacket, tasks:tasks, actions:actionsDock,
         state:function () { return {active:active, playing:playing, exiting:exiting, client:client, sequence:sequence,
             revision:revision, paused:clockPaused(), pendingNavigation:pendingNavigation, counterBase:counterBase, token:sessionToken}; },
         changed:function () { renderNavigation(); renderPlayback(); }});
@@ -691,6 +705,7 @@
         return gameScale === 0 ? window.SceneZOILocalization.text('Paused with the game clock') : currentNode && currentNode.kind === 'transition' ? window.SceneZOILocalization.text('Transition in progress') : '';
     }
     function renderPlayback() {
+        if (panelActions) panelActions.render();
         speedLabel.textContent = 'x' + speeds[speedIndex - 1].toFixed(2);
         speedDown.disabled = !active || !playing || exiting || clockPaused() || autoSpeed || speedIndex === 1;
         speedUp.disabled = !active || !playing || exiting || clockPaused() || autoSpeed || speedIndex === speeds.length;

@@ -3,10 +3,10 @@ local V=require('SceneZOI.DataValidation')
 local J=require('SceneZOI.Json')
 local M={}
 local registrations,results,result_order,serial={},{},{},0
-local capabilities={interrupt=true,speed=true,tasks=true,presentation=true,outfits=true,attachments=true}
+local capabilities={interrupt=true,speed=true,tasks=true,presentation=true,outfits=true,attachments=true,panel=true}
 function M.key(addon,client,entity)return addon..'|'..client..'|'..entity end
 function M.validate_capabilities(names)
- V.array(names,6);local granted={}
+ V.array(names,8);local granted={}
  for _,name in ipairs(names)do assert(capabilities[name]and not granted[name],'invalid_capability');granted[name]=true end
  return granted
 end
@@ -34,9 +34,15 @@ function M.layer(s,key)
  return layer
 end
 function M.touch(layer)serial=serial+1;layer.serial=serial;return serial end
+function M.release_layer(s,key)
+ local layer=s and s.addon_controls and s.addon_controls[key]
+ if not layer then return end
+ if next(layer.attachment_variants or {}) then s.attachment_overrides_dirty=true end
+ s.addon_controls[key]=nil
+end
 function M.release(s,key)
  registrations[key]=nil
- if s and s.addon_controls then s.addon_controls[key]=nil end
+ M.release_layer(s,key)
 end
 function M.tick(dt,sessions,release)
  local expired={};for key,r in pairs(registrations)do r.age=r.age+dt;if r.age>=12 then expired[#expired+1]=key end end
@@ -72,6 +78,33 @@ function M.expression(s,id)
  end
  return value
 end
+-- Each slot keeps a stack so that a failed or incompatible choice can reveal
+-- another integration's choice before falling back to the scene owner's choice.
+function M.attachment_candidates(s,replaced,replacement,target_scene_id)
+ local candidates,count={},0
+ local scene_id=target_scene_id or s.node and s.node.id
+ local function add(key,choices)
+  for id,slots in pairs(choices or {})do
+   local person=candidates[id]or {};candidates[id]=person
+   for slot,row in pairs(slots)do
+    local stack=person[slot]
+    if not stack then stack={};person[slot]=stack;count=count+1 end
+    if not row.failure and not (row.coverage_failures and row.coverage_failures[scene_id]) then
+     stack[#stack+1]={key=key,variant_id=row.variant_id,serial=row.serial,
+      replace_existing=row.replace_existing}
+    end
+   end
+  end
+ end
+ for key,layer in pairs(s.addon_controls or {})do
+  if key~=replaced then add(key,layer.attachment_variants)end
+ end
+ add(replaced,replacement)
+ for _,person in pairs(candidates)do
+  for _,stack in pairs(person)do table.sort(stack,function(a,b)return a.serial>b.serial end)end
+ end
+ return candidates,count
+end
 function M.enter(s)
  if not s.addon_history then M.init(s)end
  local row={node_id=s.node.id,revision=s.revision,playing_seconds=0,playing_game_seconds=0}
@@ -82,7 +115,9 @@ end
 function M.sample(s,dt,scale)
  if s.preparing or s.stopping or scale<=0 or dt<=0 then return end
  if not s.addon_history then M.init(s)end
- if not s.addon_visit or s.addon_visit.revision~=s.revision then M.enter(s)end
+ -- Navigation calls enter even for a new visit to the same node. Appearance
+ -- handoffs also advance the native revision, while playback stays in this visit.
+ if not s.addon_visit or s.addon_visit.node_id~=s.node.id then M.enter(s)end
  s.playing_seconds=s.playing_seconds+dt;s.playing_game_seconds=s.playing_game_seconds+dt*scale
  s.addon_visit.playing_seconds=s.addon_visit.playing_seconds+dt
  s.addon_visit.playing_game_seconds=s.addon_visit.playing_game_seconds+dt*scale

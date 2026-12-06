@@ -29,10 +29,15 @@ client:request(owner, "appearance.select", "set_appearance", {
 })
 ```
 
-The changing call must come from the session's creating add-on/client. Handle the
-inspect reply before choosing an ID; it lists registered variants rather than
-making a selection. No SDK-specific wrapper or API version change is required.
-See [appearance variants](../docs/appearance-variants.md) for scene defaults,
-native-body/disabled-slot values, clearing choices and temporary body behavior.
+The creating client uses `set_appearance` to set a base appearance. Handle the
+inspect reply before choosing an ID. The same `client:request` method also
+supports [temporary attachment overrides in other sessions](../docs/appearance-variants.md#temporary-attachment-variants-from-integrations)
+and [buttons and toggles in the exterior Scene Mode dock](../docs/addon-controls.md#scene-mode-panel-actions).
+
+Call `get_version` to discover `features.panel_actions` and
+`features.attachment_variant_replace_existing`. Register `panel` or
+`attachments` before sending these mutations. Pass `replace_existing = true`
+to keep the chosen attachment dormant on scenes with an empty base slot.
+Subscribe to `panel_action_clicked` for action callbacks on the same client.
 
 The SDK uses the [SceneZOI license](../LICENSE).

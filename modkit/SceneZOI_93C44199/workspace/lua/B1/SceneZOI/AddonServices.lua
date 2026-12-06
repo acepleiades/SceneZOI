@@ -3,14 +3,17 @@ local V=require('SceneZOI.DataValidation')
 local J=require('SceneZOI.Json')
 local Control=require('SceneZOI.AddonControl')
 local Effects=require('SceneZOI.AddonEffects')
+local Panel=require('SceneZOI.AddonPanel')
 local M={}
 local Tasks=require('SceneZOI.Tasks')
 local function runtime()return require('SceneZOI.Runtime')end
 local operations={register_integration=true,renew_integration=true,release_integration=true,request_stop=true,
+ set_panel_action=true,clear_panel_action=true,
  get_session_result=true,get_navigation=true,get_task_state=true,set_speed=true,set_speed_multiplier=true,
  modify_task_progress=true,set_task_progress=true,set_task_controls=true,set_voice_mute=true,
  set_expression_override=true,clear_expression_override=true,set_outfit_item=true,get_outfit_state=true,
  add_attachment=true,remove_attachment=true,get_overrides=true,release_overrides=true,get_expression_sets=true,get_facial_poses=true,
+ set_attachment_variant_override=true,clear_attachment_variant_override=true,
  get_appearance_variants=true,get_appearance=true,set_appearance=true,clear_appearance=true}
 function M.execute(actor,req)
  local op,args=req.operation,req.arguments
@@ -39,6 +42,16 @@ function M.execute(actor,req)
   for _,p in ipairs(s.participants)do if p.id==args.participant_id then return p end end;error('participant_not_found')
  end
  local function ready()assert(not s.preparing and not s.stopping,'session_not_ready')end
+ if op=='set_panel_action'then
+  fields({'action_id','label','pressed','enabled','content_rating'},{'action_id','label'})
+  authorize('panel')
+  return true,Panel.set(s,key,args)
+ end
+ if op=='clear_panel_action'then
+  fields({'action_id'},{'action_id'})
+  authorize('panel')
+  return true,Panel.clear(s,key,args.action_id)
+ end
  if op=='get_appearance'then fields({});return true,runtime().api_get_appearance(s)end
  if op=='set_appearance'then
   fields({'appearance'},{'appearance'})
@@ -54,6 +67,22 @@ function M.execute(actor,req)
   ready();local p=participant()
   return true,runtime().api_clear_appearance(s,p.id)
  end
+ if op=='set_attachment_variant_override'or op=='clear_attachment_variant_override'then
+  local setting=op=='set_attachment_variant_override'
+  local required={'participant_id','slot'}
+  if setting then
+   required[#required+1]='variant_id'
+   fields({'participant_id','slot','variant_id','replace_existing'},required)
+  else fields(required,required) end
+  authorize('attachments')
+  local p=participant()
+  V.id(args.slot)
+  if setting then
+   ready();V.id(args.variant_id)
+   if args.replace_existing~=nil then V.boolean(args.replace_existing) end
+  end
+  return true,runtime().api_attachment_variant_override(s,key,p,args.slot,args.variant_id,args.replace_existing)
+ end
  if op=='request_stop'then
   fields({'reason','display_reason'},{'reason'});authorize('interrupt');V.id(args.reason)
   s.stop_display_reason=V.stop_display_reason(args.display_reason)
@@ -63,14 +92,21 @@ function M.execute(actor,req)
  end
  if op=='get_navigation'then fields({});return true,runtime().api_navigation(s)end
  if op=='get_task_state'then fields({});return true,{definitions=Tasks.public_definitions(s.tasks,s),participants=Tasks.inspect(s.tasks,s)}end
- if op=='get_overrides'then fields({});return true,Effects.snapshot(s,key)end
+ if op=='get_overrides'then
+  fields({})
+  local view=Effects.snapshot(s,key)
+  local layer=(s.addon_controls or {})[key]
+  view.attachment_variant_overrides=layer and layer.attachment_variants and
+   runtime().api_attachment_variant_overrides(s,key)or J.array({})
+  return true,view
+ end
  if op=='get_outfit_state'then
   fields({});local people=J.array({})
   for _,p in ipairs(s.participants)do people[#people+1]={participant_id=p.id,items=V.copy(p.outfit_items or {})}end
   return true,{participants=people,phase=s.preparing and 'preparing'or 'ready'}
  end
  if op=='release_overrides'then
-  fields({});Effects.release(s,key);s.addon_controls[key]=nil;return true,{released=true}
+  fields({});Effects.release(s,key);Control.release_layer(s,key);return true,{released=true}
  end
  if op=='set_speed'then fields({'speed_index'},{'speed_index'});authorize('speed');ready();runtime().api_speed(s,args.speed_index);return true,{speed_index=s.clock.index}end
  if op=='set_speed_multiplier'then fields({'multiplier'},{'multiplier'});authorize('speed');ready();V.number(args.multiplier,.1,2);Control.layer(s,key).speed_multiplier=args.multiplier;return true,{multiplier=args.multiplier}end

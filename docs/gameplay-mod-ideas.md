@@ -1,15 +1,16 @@
 # How would you create a gameplay mod for SceneZOI?
 
 You can add pregnancy, STIs or other consequences to scenes that already
-play in your game. You can also start your own encounters, such as a paid
-booking or a vampire feeding scene. The examples below show what to listen
-for, what to look up in inZOI and where your mod makes the gameplay decisions.
+play in your game, start your own encounters, or keep attachments visually
+consistent across animation packs. The examples below show what to listen for,
+which framework features to use and where your mod makes the gameplay decisions.
 
 [Pregnancy](#how-would-you-create-a-pregnancy-mod-for-scenezoi) ·
 [STIs](#how-would-you-create-an-sti-mod-for-scenezoi) ·
 [Prostitution](#how-would-you-create-a-prostitution-mod-for-scenezoi) ·
 [Succubi and incubi](#how-would-you-create-a-succubus-or-incubus-mod-for-scenezoi) ·
-[Vampires](#how-would-you-create-a-vampire-mod-for-scenezoi)
+[Vampires](#how-would-you-create-a-vampire-mod-for-scenezoi) ·
+[Universal male genital override](#universal-male-genital-override-mod)
 
 ## Listen to sessions from any add-on
 
@@ -91,9 +92,9 @@ and an orgasm establish what was playing at completion. Internal ejaculation
 is a separate detail. A scene may withdraw or route to a separate climax
 animation. For packs you've checked, you can choose to treat completion
 during particular loops as internal. For stricter support, agree on an
-`addon_data` field with pack authors, or propose a shared convention for
-completion scenes. Read the annotation from the action or scene that
-actually played. [Extension metadata](addon-controls.md#inert-metadata-and-sdk-helpers)
+`addon_data` field with pack authors for completion scenes. Read the annotation
+from the action or scene that actually played.
+[Extension metadata](addon-controls.md#inert-metadata-and-sdk-helpers)
 
 Take a snapshot of protection and fertility at the qualifying completion,
 then record the conception roll once per completion and receiving Zoi.
@@ -127,33 +128,28 @@ on by default. Keep the setting as the participants change positions. Turning
 it off affects later activity and completions. If you have a compatible
 skeletal mesh variant with a condom, use it to show the choice in the scene.
 
-Two parts of that design are good candidates for a SceneZOI pull request.
+Register `panel` and `attachments` on the same integration client. Use
+`set_panel_action` to add a toggle with `content_rating = "EXPLICIT"` and
+`pressed` set to your current protection state. The toggle sits outside the
+right edge of the complete Scene Mode layout, even when tasks, customization
+or settings are open. It moves and hides with the rest of that layout. Handle
+`panel_action_clicked` on the registered client, change the state in your mod,
+and update the same action with the new `pressed` value.
+[Scene Mode panel actions](addon-controls.md#scene-mode-panel-actions)
 
-- **A slot on the Scene Mode panel.** You can make a separate
-  [ModKit UI panel](https://mod-docs.playinzoi.com/docs/modkit-docs/modkit/project/uimod/01-overview/)
-  today. Use the focused session and `content_rating` to decide when its
-  button applies. For a button that moves, hides and reappears with Scene
-  Mode, the framework would need to expose a panel slot or visibility and
-  placement state. Session focus alone can't tell you whether the panel is
-  hidden behind Game Options.
-- **An attachment override that works across add-ons.** A session creator
-  can use `set_appearance` to select a registered variant in the Zoi's
-  `body_region` attachment slot, then check the effective variant using
-  `get_appearance` after preparation. An observer
-  can't use it to replace HZoi Gameplay's attachment. An integration with
-  the `attachments` capability can add its own component, which could
-  work for an overlay fitted to a particular anatomy mesh. A generic
-  replacement should use the existing appearance readiness and cleanup
-  path, check track and mesh compatibility, and restore the prior variant
-  when its owner releases it.
-  [Appearance selection](appearance-variants.md#choose-appearance-through-the-api) ·
-  [Temporary presentation](addon-controls.md#temporary-presentation)
+If a compatible pack supplies a registered variant for the protected mesh, use
+`set_attachment_variant_override` with `replace_existing = true` on the
+participant's `body_region` slot. It swaps the mesh when the scene would
+already attach it, including in manual sessions and sessions started by HZoi
+Gameplay or another add-on. Use `clear_attachment_variant_override` when
+protection is removed so SceneZOI can restore the prior selection. Track
+protection separately from the visual and wait for appearance readiness before
+showing the swap as applied. Choose the variant using the pack's compatibility
+information.
+[Temporary attachment variants](appearance-variants.md#temporary-attachment-variants-from-integrations)
 
-The protection setting can work before the mesh feature exists. Show the
-logical setting and whether the visual is available. A queued swap can
-still fail to load. If a pregnancy add-on and an STI add-on both offer
-condoms, let them share one protection state and one toggle.
-[Propose an API addition](../CONTRIBUTING.md)
+If pregnancy and STI add-ons both use protection, let one own the control and
+share that protection state through their own integration.
 
 A partner could ask to use a condom, ask to remove it, object to a change,
 or end the encounter. A risk-taking Zoi could get a thrill and a cautious
@@ -340,3 +336,28 @@ until Blood Depletion completes, and ending early through SceneZOI's
 reserve and the session meter agree. For a sexual version, add the other
 directed actions that actually play so pregnancy, STIs or other observers
 can make their own decisions.
+
+## Universal male genital override mod
+
+Two animation packs may choose different meshes for the same Zoi. Let the
+player choose one male genital attachment so its appearance stays consistent
+as the Zoi moves between packs. Supply one registered skeletal variant, or let
+the player pick an installed compatible variant and remember its stable ID in
+your mod's preferences. [Register attachment assets](appearance-variants.md#register-the-assets)
+
+Register the `attachments` capability and watch `session_started` with
+`scope = "all"`. Use `list_sessions` after loading or reconnecting. For every
+eligible male Zoi in each session, lease the chosen `body_region` variant
+with `replace_existing = true`. SceneZOI applies it where the pack or session
+would select an attachment in that slot. The same lease goes dormant when a
+destination leaves the slot empty or explicitly disables it and returns when
+the participant reaches a qualifying scene. Covering garments can still hide
+the selected attachment. [Cross-pack attachment setup](appearance-variants.md#use-one-male-attachment-across-packs)
+
+Try two packs that normally use different meshes. Include a scene where the
+slot resolves empty, a scene with covering clothing, and navigation back to
+an eligible scene. Confirm that the chosen mesh renders when exposed, that the
+crotch patch fits across LODs and that clearing the lease restores the pack's
+choice. Check Exit to confirm the native appearance returns. For a pack that
+uses an ordinary skeletal prop for anatomy, ask its author to declare a region
+attachment so SceneZOI can replace it through the same slot.

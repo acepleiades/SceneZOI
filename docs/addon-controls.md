@@ -2,7 +2,9 @@
 
 These controls extend the version-1 native-message contract. Negotiate `get_version.features`: `explicit_bindings`, `preflight`,
 `furniture_discovery`, `exact_furniture_search`, `furniture_pairs`, `session_results`, `integration_leases`, `live_controls`,
-`presentation_overrides`, `facial_poses`, `head_attachments`, `appearance_variants`, `addon_data`, and `events: 2`. For background starts and automatic navigation, see the
+`presentation_overrides`, `facial_poses`, `head_attachments`, `appearance_variants`,
+`attachment_variant_overrides`, `panel_actions`, `addon_data`, and `events: 2`.
+For background starts and automatic navigation, see the
 [session and plan API](addons.md#concurrent-and-background-sessions).
 
 For bodies and skeletal attachments selected per Zoi, see
@@ -105,11 +107,12 @@ and explicitly register again. Do not blindly retry an uncertain gameplay reward
 
 Before writing modifiers, call `register_integration {capabilities:[...]}`.
 Recognized capabilities are `interrupt`, `speed`, `tasks`, `presentation`,
-`outfits`, `attachments`. Reading/subscribing grants none. Registration binds the
+`outfits`, `attachments`, and `panel`. Reading/subscribing grants none. Registration binds the
 add-on/client/entity and expires after **12 host real seconds** without renewal;
 `renew_integration {}` refreshes it. The supplied SDK renews every two real seconds.
-Tick the SDK with real elapsed time even while gameplay is paused. Validation used independent creator/observer native clients; the temporary
-acceptance mod has since been removed.
+Tick the SDK with real elapsed time even while gameplay is paused. If a long
+load causes renewal to return `integration_not_registered`, register again and
+re-establish the controls you still need from the current session snapshot.
 
 `release_integration {}` unregisters and releases that caller's modifiers/effects.
 Re-registering replaces its capabilities and releases its previous effects.
@@ -181,6 +184,7 @@ through node changes within the same session; they are not stored as preferences
 | `set_outfit_item` | `participant_id`, `item_id`, `enabled` boolean. Queues the existing acknowledged appearance/readiness path. Latest per-item override wins; releasing it exposes the next override or the captured session baseline. A player clothing edit supersedes add-on overrides for that item. Requires `outfits`. |
 | `add_attachment` | `participant_id`, caller-local `effect_id`, `attachment {mesh,component?,socket,reference_bone,animation?}`. Existing owned skeletal-attachment engine; no arbitrary body/material/physics patch. `component` selects `body` (default) or `head`. Animated assets must match node duration; incompatible navigation retires them with a diagnostic. Requires `attachments`. |
 | `remove_attachment` | `effect_id`; retires only that caller's component, with retryable cleanup. |
+| `set_attachment_variant_override`, `clear_attachment_variant_override` | Apply or release one [registered attachment variant selection](appearance-variants.md#temporary-attachment-variants-from-integrations) under the caller's lease. Requires `attachments`. |
 | `get_overrides` | Caller-owned modifiers, attachment phases (`pending`, `active`, `releasing`) and retained errors. Accepted creation is not proof of native readiness. |
 
 Clothing acknowledgements use an internal native counter independent of UI command
@@ -192,6 +196,43 @@ failed cleanup retains ownership/retries independently after a bounded Exit time
 Optional effect assets can fail later in native loading/playback. Inspect
 `get_overrides.errors`, participant `expression_error`/`facial_pose_error`/`voice_error`, ordinary events
 and end cleanup code. An accepted effect command is not visual acceptance.
+
+## Scene Mode panel actions
+
+If `get_version` reports `features.panel_actions`, register an integration
+with `panel` and subscribe to `panel_action_clicked`. Choose `scope = "all"`
+when your control applies to manual sessions or sessions from other add-ons.
+For an active session, use `set_panel_action` to add or update a button in the
+dock attached to Scene Mode.
+
+```lua
+request(owner, "set_panel_action", {
+    session_id = session_id,
+    action_id = "my_addon.protection",
+    label = "Use protection",
+    content_rating = "EXPLICIT",
+    pressed = protection_enabled,
+    enabled = true,
+})
+```
+
+Pass a localized, one-line, plain-text `label` of up to 120 UTF-8 bytes.
+SceneZOI allows up to eight registered actions per session. Omit `pressed` for a regular
+button. Supply a boolean for a toggle. `enabled` defaults to `true`, and
+omitting `content_rating` makes the control eligible at any rating. A supplied
+rating must match the active node's declared `GENERAL`, `SUGGESTIVE`, or
+`EXPLICIT` rating. Scene Mode places the actions in a separate dock outside
+the right edge of its layout, beyond any open task meters, customization or
+scene settings. Its scrolling is independent of navigation. The dock moves
+and hides with Scene Mode and follows the currently focused session. Actions
+appear during ordinary playback and stay registered as the session navigates.
+Pausing, collapsing the panel or opening a blocking game menu prevents activation.
+
+The registered client receives clicks for its own actions. Match the event's
+`session_id` and `panel_action.action_id`, apply your gameplay rule, then send
+the new `pressed` value with `set_panel_action`. The add-on owns the checked
+state. Call `clear_panel_action {session_id, action_id}` to remove the control
+early. Session end and integration release or expiry remove it automatically.
 
 ## Inert metadata and SDK helpers
 
@@ -238,6 +279,7 @@ Use these patterns to decide which operation your add-on needs.
 | Crime, relationship, religion, survival, trainers/merchants, experience | Subscribe or resync; inspect participants/context/actions and factual outcome; own persistence, witnesses, dialogue, payment, rewards and cooldowns in the add-on. Request ordinary interruption when its rules require it. |
 | Endurance, fatigue, arousal, edging | Register generic task definitions; read normalized state, adjust progress/rates, hold/release completion per participant without fabricating completion events. |
 | Expressions, tongues, undressing | Temporary facial contexts, independently owned compatible skeletal props and acknowledged clothing controls; restoration does not overwrite saved preferences. |
+| Protection and consistent anatomy across packs | Use [an exterior Scene Mode toggle](#scene-mode-panel-actions) for a player choice and [a replacement-only attachment lease](appearance-variants.md#temporary-attachment-variants-from-integrations) to apply a compatible mesh. |
 | Fluids, sweat, overlays, opacity, inflation, physics | Use action/partner/completion events and task state to drive the add-on's own native effects. Generic attachments are available; framework does not invent unsupported material, morph, cloth or physics interfaces or supply anatomy. |
 | Director | Inspect host-filtered destinations and metadata; creator commands ordinary navigation/speed. Observation alone cannot seize another integration's navigation. |
 

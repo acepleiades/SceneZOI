@@ -78,6 +78,7 @@ end
 local function selected(node, role, id, spec)
     local slots = node._attachment_slots and node._attachment_slots[role]
     local slot = selection_slot(spec)
+    if spec._integration_variant then return slots and slot and slots[slot] == id end
     if not slots or not slot or slots[slot] == nil then return true end
     return slots[slot] == id
 end
@@ -232,6 +233,7 @@ function M.new(session, loaded)
 end
 
 function M:refresh_appearance(loaded)
+    self.pending_attachment_override = nil
     local existing, desired, retiring = {}, {}, copy(loaded.retiring or {})
     for _, item in ipairs(self.items) do
         if item.engine.id == "attachment" then existing[item.key] = item end
@@ -268,6 +270,45 @@ function M:enter_appearance()
     end
 end
 
+function M:attachment_presentation(id)
+    for _, item in ipairs(self.items) do
+        if item.engine.id == "attachment" and item.id == id and not item.restored then
+            local context = item.context
+            if context.coverage_unavailable then return false, "coverage_unavailable" end
+            if context.attachment then
+                local ok, hidden = pcall(function()return context.attachment.component.bHiddenInGame end)
+                if ok then return hidden == false, hidden and "covered" or nil end
+            end
+            return false, "not_presented"
+        end
+    end
+    local spec = (self.session.node.attachments or {})[id]
+    local owner = spec and self.session.bindings[spec.participant]
+    if owner and spec.body_profile and spec.when_undressed and covered(spec, owner) then return false, "covered" end
+    return false, "not_presented"
+end
+
+local function prepare_item(item,session)
+    -- Preparation can intentionally rebuild a parent. Wait for it before
+    -- calling the engine's readiness check.
+    return item.engine.prepare(item.context,session) ~= false and item.engine.ready(item.context)
+end
+
+local function override_failure(item, code, message)
+    local context = item.context
+    local spec = context.node.attachment
+    local attachment = context.pending_attachment or context.attachment
+    local native_wait = context.attachment_wait
+    if code == "attachment_prepare_timeout" then
+        native_wait = native_wait or (attachment and "component_warmup" or "component_creation")
+        message = "Native attachment preparation timed out: " .. native_wait
+    end
+    return {role=spec.participant, slot=spec._selection_slot, code=code, error=message,
+        attachment_id=item.id, attachment_mesh=spec.mesh, body_profile=spec.body_profile,
+        component_mode=attachment and (attachment.poseable and "poseable" or "skeletal") or "none",
+        native_wait=native_wait}
+end
+
 function M:prepare(session)
     -- A manual outfit edit can satisfy an optional attachment condition for the
     -- first time. Evaluate after the resolved appearance barrier, using this
@@ -277,7 +318,8 @@ function M:prepare(session)
     for _, loaded_item in ipairs(attachments(session.node, session.duration, session, present)) do
         if not present[loaded_item.key] then add(self, session, loaded_item) end
     end
-    local ready = true
+    local ready,ordinary_pending,pending_override = true,false,nil
+    self.pending_attachment_override = nil
     for _, item in ipairs(self.items) do
         if item.engine.id == "attachment" then
             item.context.scene_revision = session.revision
@@ -285,12 +327,25 @@ function M:prepare(session)
             item.owner_id = item.owner_id or owner.id
             assert(item.owner_id == owner.id, "Attachment participant changed during the session")
         end
-        local prepared = item.engine.prepare(item.context, session)
-        -- Preparation can rebuild the body/parent and intentionally leave those
-        -- references unavailable for several ticks. Do not inspect them early.
-        if prepared == false then ready = false
-        elseif not item.engine.ready(item.context) then ready = false end
+        local spec = item.engine.id == "attachment" and item.context.node.attachment
+        if spec and spec._integration_variant then
+            local ok, prepared = pcall(prepare_item,item,session)
+            if not ok then
+                return false,override_failure(item,nil,tostring(prepared))
+            end
+            if item.context.coverage_unavailable then
+                return false,override_failure(item,"coverage_unavailable",
+                    "The rendered body cannot use this attachment's coverage patch.")
+            end
+            if not prepared then
+                ready = false
+                pending_override = pending_override or override_failure(item,"attachment_prepare_timeout")
+            end
+        elseif not prepare_item(item,session) then
+            ready,ordinary_pending = false,true
+        end
     end
+    if not ordinary_pending then self.pending_attachment_override = pending_override end
     return ready
 end
 

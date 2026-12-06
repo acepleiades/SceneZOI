@@ -55,6 +55,8 @@ want to make.
    [live controls](addon-controls.md) nearby for the features you use.
 
 - [How would you make a pregnancy, STI, prostitution, succubus or vampire mod?](gameplay-mod-ideas.md) Find the events, native systems and design choices for each.
+- [Add a button or toggle beside Scene Mode](addon-controls.md#scene-mode-panel-actions). It follows the full layout, including open task meters, customization and settings.
+- [Use one male genital attachment across packs](gameplay-mod-ideas.md#universal-male-genital-override-mod). Lease a compatible variant in scenes that already use a declared attachment.
 - [Read HZoi Gameplay's implementation](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/gameplay-authoring.md). Follow a native invitation through venue selection, [goal-driven playback](addon-authoring.md#plan-an-encounter-from-foreplay-to-coitus) and consequences.
 - [Choose each Zoi's body and attachments](appearance-variants.md#choose-appearance-through-the-api). Pass individual choices through the API, keep compatible fallbacks and restore the native body on Exit.
 - [Start concurrent NPC solo scenes](addons.md#start-concurrent-solo-scenes). Use a separate roster and session for each scene; the controlled Zoi does not have to take part.

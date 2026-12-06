@@ -232,6 +232,14 @@ pauses or fast-forwards the session with the game. Slowing an animation to
   mesh's rest pose or set fixed bone angles for that scene with
   `attachment_rest_rotations`. A compatible track takes priority.
   [Ported clips without an attachment track](appearance-variants.md#ported-clips-without-an-attachment-track)
+- **Attachment variant override.** An integration's temporary choice for a
+  participant's attachment slot. The replacement-only option follows the
+  participant through navigation and activates where a compatible base
+  attachment occupies that slot.
+  [Attachment overrides](appearance-variants.md#temporary-attachment-variants-from-integrations)
+- **Scene Mode panel action.** A button or toggle supplied by a gameplay
+  add-on. It appears in a dock outside the full panel's right edge and moves
+  and hides with it. [Panel actions](addon-controls.md#scene-mode-panel-actions)
 - **Preflight and reservation.** A preflight (`validate_start`) checks
   whether the session can start with the current roster, content and venue.
   SceneZOI rechecks availability during preparation and makes the actual

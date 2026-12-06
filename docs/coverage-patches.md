@@ -65,7 +65,10 @@ Register the mesh as an [attachment variant](appearance-variants.md#register-the
 and select it in the scene's `appearance[role].attachment_variants.body_region`.
 An explicit API selection takes priority over that scene default. Either selects
 one region replacement for the Zoi, replacing the automatic fallback when present.
-An ordinary `add_attachment` prop does not claim or hide this body region.
+Independent gameplay integrations can use `replace_existing = true` to lease
+a compatible replacement only in scenes where the slot already has a selected
+region attachment. Ordinary `add_attachment` props use separate components.
+[Temporary attachment variants](appearance-variants.md#temporary-attachment-variants-from-integrations)
 
 For the supplied male genitals mesh, follow the
 [independent-pack Q&A](authoring.md#how-do-i-make-my-animation-pack-independent-of-hzois-fallback-penis).

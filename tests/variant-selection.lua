@@ -19,7 +19,7 @@ local assets={}
 local skeleton={}
 UE={UObject={Load=function(path)return assets[path]end}}
 local function mesh(path,name)assets[path]={GetName=function()return name or path end,GetSkeleton=function()return skeleton end};return path end
-local function track(path,length)assets[path]={GetPlayLength=function()return length end};return path end
+local function track(path,length)assets[path]={GetPlayLength=function()return length end,GetSkeleton=function()return skeleton end};return path end
 local patch=mesh('/Test/Patch.Patch')
 local profiles={body={region={section=5,patch_mesh=patch}},material={matched={}},rules={}}
 local function attachment(path,body,region)
@@ -46,8 +46,50 @@ local actors={
  {id='11',role='lead',body='male',actor={traits={body='male',mesh_name='base',growth_step='Adult'},saved_body='native'}},
  {id='22',role='other',body='male',actor={traits={body='male',mesh_name='base',growth_step='Adult'},saved_body='native'}},
 }
-for _,owner in ipairs(actors)do owner.actor.Mesh={GetSkeletalMeshAsset=function()return {GetSkeleton=function()return skeleton end}end}end
+for _,owner in ipairs(actors)do owner.actor.Mesh={
+ GetSkeletalMeshAsset=function()return {GetSkeleton=function()return skeleton end}end,
+ GetBoneIndex=function(_,bone)return bone=='pelvis' and 0 or -1 end}
+end
 local Selection=require('SceneZOI.VariantSelection')
+local with_override=scene()
+local saved={['11']={attachment_variants={body_region='pack.small'}}}
+local candidates={['11']={body_region={{variant_id='pack.large',key='newer'},{variant_id='pack.small',key='older'}}}}
+Selection.resolve(with_override,actors,saved,profiles,variants,candidates)
+assert(with_override._attachment_override_winners.lead.body_region=='newer')
+assert(with_override._attachment_slots.lead.body_region=='pack.large.lead')
+assert(with_override.attachments['pack.large.lead']._integration_variant and with_override.attachments['pack.large.lead'].animation==clip)
+assert(saved['11'].attachment_variants.body_region=='pack.small' and with_override._attachment_slots.other.body_region=='a.rule.other')
+local original_track_skeleton=assets[clip].GetSkeleton
+assets[clip].GetSkeleton=nil
+assets[clip].Skeleton=skeleton
+Selection.resolve(with_override,actors,saved,profiles,variants,candidates)
+assert(with_override._attachment_override_winners.lead.body_region=='newer',
+ 'A retail animation exposing its Skeleton property without GetSkeleton must be selectable')
+assets[clip].Skeleton={}
+Selection.resolve(with_override,actors,{['11']={attachment_variants={body_region='pack.large'}}},profiles,variants,candidates)
+assert(with_override._attachment_override_winners.lead.body_region=='older',
+ 'A different reflected skeleton must reject the override even if the same asset paths were authored as the baseline')
+assets[clip].Skeleton=nil
+Selection.resolve(with_override,actors,{['11']={attachment_variants={body_region='pack.large'}}},profiles,variants,candidates)
+assert(with_override._attachment_override_winners.lead.body_region=='newer',
+ 'When reflection cannot establish compatibility, the exact authored attachment and track remain selectable')
+Selection.resolve(with_override,actors,saved,profiles,variants,candidates)
+assert(with_override._attachment_override_winners.lead.body_region=='older',
+ 'An unknown skeleton must not make a new mesh and track combination eligible')
+assets[clip].GetSkeleton=function()return {}end
+Selection.resolve(with_override,actors,saved,profiles,variants,candidates)
+assert(with_override._attachment_override_winners.lead.body_region=='older',
+ 'An incompatible mapped track must expose the next compatible lease')
+assets[clip].GetSkeleton=original_track_skeleton
+actors[1].actor.Mesh.GetBoneIndex=function()return -1 end
+Selection.resolve(with_override,actors,saved,profiles,variants,candidates)
+assert(not with_override._attachment_override_winners.lead and with_override._attachment_slots.lead.body_region=='pack.small.lead',
+ 'An incompatible native anchor must expose the original session selection')
+actors[1].actor.Mesh.GetBoneIndex=actors[2].actor.Mesh.GetBoneIndex
+Selection.resolve(with_override,actors,saved,profiles,variants)
+assert(with_override._attachment_slots.lead.body_region=='pack.small.lead'and not with_override.attachments['pack.large.lead'])
+-- Existing warning count assertions below describe separate baseline choices.
+for i=#warnings,1,-1 do warnings[i]=nil end
 local default=Selection.resolve(scene(),actors,nil,profiles,variants)
 assert(default._attachment_slots.lead.body_region=='a.rule.lead'and
  default._attachment_slots.other.body_region=='a.rule.other','Coverage fallback must pick one deterministic provider per owner')
@@ -162,4 +204,76 @@ Selection.resolve(layout_scene,actors,{['11']={body_variant='pack.unsupported'}}
 assert(not layout_scene._body_variants.lead and actors[1].actor.saved_body=='native',
     'An unsupported optional layout with no scene body must preserve the native body')
 Coverage.compatible_body=old_compatible
+
+-- A global preference can keep one anatomical mesh while participating packs
+-- choose distinct outputs, including a pack that still declares inline anatomy.
+local chosen_variant=attachment('uniform.anatomy','male',true)
+variants.attachments[chosen_variant.id]=chosen_variant
+local first_pack=scene()
+first_pack.id='first_pack.loop'
+first_pack.appearance={lead={attachment_variants={body_region='pack.small'}}}
+local second_pack=scene()
+second_pack.id='second_pack.loop'
+second_pack.attachments.inline=V.copy(variants.attachments['pack.large'].attachment)
+second_pack.attachments.inline.participant='lead'
+chosen_variant.node_animations[first_pack.id]=clip
+local uniform={['11']={body_region={{key='uniform',variant_id=chosen_variant.id,replace_existing=true}}}}
+local no_coverage_defaults={body=profiles.body,material=profiles.material,rules={}}
+local blank=scene()
+blank.id='blank.scene'
+local function assert_dormant(node, selected)
+ assert(node._attachment_slots.lead.body_region==selected and not node.attachments['uniform.anatomy.lead'])
+ assert(node._attachment_override_without_base.lead.body_region.uniform)
+end
+Selection.resolve(blank,actors,nil,no_coverage_defaults,variants,uniform)
+assert_dormant(blank,false)
+local ordinary=V.copy(uniform)
+ordinary['11'].body_region[1].replace_existing=false
+Selection.resolve(blank,actors,nil,no_coverage_defaults,variants,ordinary)
+assert(blank._attachment_slots.lead.body_region=='uniform.anatomy.lead',
+ 'An ordinary override can still introduce a new attachment')
+local stacked=V.copy(uniform)
+stacked['11'].body_region[2]={key='other_lease',variant_id='pack.large'}
+Selection.resolve(blank,actors,nil,no_coverage_defaults,variants,stacked)
+assert_dormant(blank,'pack.large.lead')
+assert(blank._attachment_override_winners.lead.body_region=='other_lease',
+ 'An attachment from another lease must not enable replace_existing')
+local wrong_body=V.copy(uniform)
+wrong_body['11'].body_region[1].variant_id='pack.teen'
+Selection.resolve(blank,actors,nil,no_coverage_defaults,variants,wrong_body)
+assert(not blank._attachment_override_without_base.lead and not blank._attachment_slots.lead.body_region,
+ 'An incompatible preference must not be accepted as dormant')
+local wrong_slot={['11']={prop={{key='uniform',variant_id=chosen_variant.id,replace_existing=true}}}}
+Selection.resolve(blank,actors,nil,no_coverage_defaults,variants,wrong_slot)
+assert(not blank._attachment_override_without_base.lead and not blank._attachment_slots.lead.prop,
+ 'An incompatible slot must not be accepted as dormant')
+local unavailable_inline=scene()
+unavailable_inline.attachments.inline=V.copy(second_pack.attachments.inline)
+unavailable_inline.attachments.inline.mesh='missing'
+Selection.resolve(unavailable_inline,actors,nil,no_coverage_defaults,variants,uniform)
+assert_dormant(unavailable_inline,'inline')
+local disabled={['11']={attachment_variants={body_region=false}}}
+Selection.resolve(second_pack,actors,disabled,profiles,variants,uniform)
+assert_dormant(second_pack,false)
+assert(not second_pack.attachments.inline,'An explicit opt-out must still suppress inline anatomy')
+Selection.resolve(blank,actors,nil,profiles,variants,uniform)
+assert(blank._attachment_slots.lead.body_region=='uniform.anatomy.lead',
+ 'A compatible registered coverage default is a valid baseline')
+for _,entry in ipairs({
+ {node=first_pack,default='pack.small.lead',track=clip},
+ {node=second_pack,default='inline'},
+}) do
+ local target,default=entry.node,entry.default
+ Selection.resolve(target,actors,nil,profiles,variants,uniform)
+ assert(target._attachment_slots.lead.body_region=='uniform.anatomy.lead' and not target.attachments[default])
+ assert(target._attachment_slots.other.body_region=='a.rule.other' and target.attachments.keep,
+  'The region replacement must leave another participant and ordinary props alone')
+ local spec=target.attachments[target._attachment_slots.lead.body_region]
+ assert(spec.mesh==chosen_variant.attachment.mesh and spec.body_profile=='region'
+  and spec.animation==entry.track and spec.when_undressed,
+  'One registered replacement uses its own compatible track or rest pose on another pack')
+ Selection.resolve(target,actors,nil,profiles,variants)
+ assert(target._attachment_slots.lead.body_region==default and not target.attachments['uniform.anatomy.lead'],
+  'Releasing the lease restores this pack’s own anatomical mesh')
+end
 print('Appearance selection passed: API/scene/fallback order, independent owners, native/none choices, inline defaults, optional missing assets, life stages, supported clothing layouts, stable IDs, tracks, reserved mask ownership, repeat resolution and warnings.')

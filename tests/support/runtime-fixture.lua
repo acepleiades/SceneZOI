@@ -47,7 +47,8 @@ function M.new()
     end}
     package.loaded["SceneZOI.AddonEffects"] = {idle = noop, retain = noop, restore = noop, tick = noop, release = noop, player_outfit = noop}
     package.loaded["SceneZOI.AddonControl"] = {reset = noop, tick = noop, init = noop, enter = noop, sample = noop, speed = function() return 1 end,
-        ended = noop, release = noop, facts = function() return {} end, note_restoration = noop}
+        ended = noop, release = noop, facts = function() return {} end, note_restoration = noop,
+        attachment_candidates = function() return {}, 0 end}
     package.loaded["SceneZOI.ModeGuard"] = {update = function() return {editor = fixture.editor == true} end, can_restore_input = function() return true, {} end}
     package.loaded["SceneZOI.SceneVisuals"] = {tick = function() return {} end, restore = noop}
     package.loaded["SceneZOI.Furniture"] = {valid = yes, prepare = noop, actor = noop}

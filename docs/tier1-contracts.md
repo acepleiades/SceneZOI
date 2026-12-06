@@ -113,13 +113,26 @@ acknowledgement. A changed merge request must send a native appearance refresh
 even when the scene changes no clothing. Per-Zoi variant choices are session
 state. Appearance edits hold the current pose and preserve clocks, tasks and
 ongoing completion responses. Resolve a single body-region owner before loading
-attachments, including retained resources. See [appearance variants](appearance-variants.md).
+attachments, including retained resources. An integration may lease a compatible
+variant in any session permitted by the integration contract. A lease with
+`replace_existing = true` is eligible only when the resolved choice before
+integration leases supplies a compatible attachment for that slot. Resolve this
+again at navigation and appearance changes. Preserve the ordinary selection and
+native visibility whenever the leased variant cannot become ready.
+[Appearance variants](appearance-variants.md)
 
 ## Events and UI lifecycle
 
 SceneZOI.Events.subscribe(name, callback) and unsubscribe(handle) operate within the framework B1 dispatcher; wildcard subscription observes all events. Each observer receives an independent plain snapshot. Deferred delivery retains queued notifications beyond the flush budget rather than discarding them. Independent add-ons receive copied lifecycle/task/routing events through the JSON SceneZOI.API.Event contract. The obsolete packed client bridge is removed; no durable cross-host replay is promised.
 
 Separate session-scoped mailboxes carry navigation, speed, outfits, personality, Exit and heartbeat. Absolute requests, monotonic counters and node revisions prevent duplicates or stale work from changing a newer session. A separate preloaded launcher and persistent controls receiver retain host-generation readiness and native picker/input restoration. The Hide tab preserves heartbeat; modal native blocking gates presentation/input without treating ordinary pause as modality.
+
+The add-on action dock is positioned after the rightmost visible pane in Scene
+Mode. It shares focus, visibility and input gating with the layout while
+scrolling independently. Clicks are checked against the current session, node
+revision, action ticket, rating and input state, then routed to the owning
+integration. Clearing or releasing the owner removes its actions.
+[Scene Mode panel actions](addon-controls.md#scene-mode-panel-actions)
 
 ## Add-on sessions and restrictions
 

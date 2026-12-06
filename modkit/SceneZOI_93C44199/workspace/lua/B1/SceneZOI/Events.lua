@@ -29,12 +29,12 @@ end
 function M.unsubscribe(handle) listeners[handle] = nil end
 function M.history() return copy(history) end
 
-function M.emit(name, snapshot, code, diagnostic_context)
+function M.emit(name, snapshot, code, diagnostic_context, recipient)
     local event = copy(snapshot)
     event.name, event.code = name, code or "ok"
     history[#history + 1] = event
     if #history > 32 then table.remove(history, 1) end
-    pending[#pending + 1] = event
+    pending[#pending + 1] = {event = event, recipient = recipient}
     pcall(Diagnostics.session, event, name, code, diagnostic_context)
 end
 
@@ -43,7 +43,7 @@ function M.flush()
     local delivered = 0
     while #pending > 0 and delivered < 64 do
         local item = table.remove(pending, 1)
-        local event = item
+        local event = item.event
         local name = event.name
         delivered = delivered + 1
         local targets = {}
@@ -52,7 +52,7 @@ function M.flush()
         for _, handle in ipairs(targets) do
             local listener = listeners[handle]
             if listener and (listener.name == name or listener.name == "*") then
-                local ok, err = pcall(listener.callback, copy(event))
+                local ok, err = pcall(listener.callback, copy(event), item.recipient)
                 if not ok then print("[SceneZOI] Observer failed: " .. tostring(err)) end
             end
         end

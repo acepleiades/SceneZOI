@@ -58,6 +58,6 @@ subprocess.run([sys.executable,'tests/scene_metadata.py'],check=True)
 subprocess.run([sys.executable,'tests/addon_annotations.py'],check=True)
 subprocess.run([sys.executable,'tests/assetless_package.py'],check=True)
 if args.content_root:subprocess.run([sys.executable,str(args.content_root/'tests/catalog.py')],check=True,env=env)
-for filename in ['tests/controls.cjs', 'tests/demo-entry.cjs', 'tests/voices.cjs', 'tests/settings.cjs', 'tests/localization.cjs', 'tests/tasks.cjs', 'tests/panel-state.cjs','tests/save-guard.cjs','tests/addon-bridge.cjs']:
+for filename in ['tests/controls.cjs', 'tests/demo-entry.cjs', 'tests/voices.cjs', 'tests/settings.cjs', 'tests/localization.cjs', 'tests/tasks.cjs', 'tests/panel-state.cjs','tests/save-guard.cjs','tests/addon-bridge.cjs','tests/panel-actions.cjs']:
     subprocess.run(['node', filename], check=True)
 print('All SceneZOI framework checks passed.')

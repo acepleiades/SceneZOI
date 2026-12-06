@@ -103,6 +103,8 @@ Extended operations are detailed in [the controls reference](addon-controls.md):
 | `set_voice_mute`, `get_expression_sets`, `get_facial_poses`, `set_expression_override`, `clear_expression_override` | Temporary participant voice/facial presentation. |
 | `get_outfit_state`, `set_outfit_item`, `add_attachment`, `remove_attachment` | Acknowledged clothing and independently owned compatible props. |
 | `get_appearance_variants`, `get_appearance`, `set_appearance`, `clear_appearance` | [Temporary per-Zoi body and attachment choices](appearance-variants.md). |
+| `set_attachment_variant_override`, `clear_attachment_variant_override` | [Lease a registered attachment variant](appearance-variants.md#temporary-attachment-variants-from-integrations) in any compatible session. Optional `replace_existing: true` limits it to a slot with a compatible base attachment. |
+| `set_panel_action`, `clear_panel_action` | [Place an add-on button or toggle to the right of Scene Mode](addon-controls.md#scene-mode-panel-actions). |
 
 `get_scene` describes the library, including unrestricted authored edges. For
 session-specific choices, use `get_navigation {session_id}`; the host applies
@@ -517,6 +519,12 @@ The public stream follows the existing deferred runtime dispatcher:
 `session_start_failed` can occur before a session exists and carries its request
 ID/code/message rather than a session snapshot. Starters are subscribed by default
 if they have not already registered a subscription.
+
+`panel_action_clicked` goes only to the client that registered the action and
+subscribed to that event. Read `session_id` and
+`panel_action.action_id` from the event. Use `set_panel_action` to publish a
+new toggle state after handling the click.
+[Scene Mode panel actions](addon-controls.md#scene-mode-panel-actions)
 
 Started means playback readiness, not request acceptance. Ended follows the
 ordinary cleanup barrier or its bounded timeout; inspect its `code` (for example

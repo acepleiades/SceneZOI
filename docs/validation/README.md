@@ -11,6 +11,7 @@ PR or release notes.
 | Clean install | Install the exact release ZIP without old SceneZOI configuration. Start inZOI normally, open the solo launcher and the picker on supported furniture, then play, navigate, Exit and re-enter. |
 | Update | Install the same ZIP over a previous release and verify that user preferences carry over. |
 | Native changes | Check the affected result in game. For lifecycle changes, try movement or reusing the furniture after Exit. For presentation, check what the player sees or hears. |
+| Add-on actions and attachment leases | Verify that the dock stays outside open Scene Mode panes and follows hide, restore and focus. In two installed packs, inspect an exposed replacement, try covering clothing and an empty slot, then check navigation, lease clearing and Exit. |
 
 A test fixture can confirm logic, and native diagnostics can confirm a game
 state or acknowledgement. Use a live check for timing, mesh fit, sound and

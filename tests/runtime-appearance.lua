@@ -13,25 +13,42 @@ node.participants={first={body='male'},second={body='female'}}
 node.appearance={second={body_variant='example.default'}}
 Catalog.get=function()return V.copy(node)end
 local resolve_calls=0
-Catalog.resolve_appearance=function(target,people,selections)
+Catalog.resolve_appearance=function(target,people,selections,candidates)
     resolve_calls=resolve_calls+1
-    target._body_variants,target._attachment_slots,target.attachments={},{},{}
+    target._body_variants,target._attachment_slots,target.attachments,target._attachment_override_winners={},{},{},{}
+    target._attachment_override_without_base={}
     for _,person in ipairs(people)do
         assert(person.id,'Resolve appearance must see stable IDs before Session.new')
         local requested=selections[person.id]or{}
         local id=requested.body_variant
         if id==nil then id=(target.appearance[person.role]or{}).body_variant end
         if id then target._body_variants[person.role]={id=id,mesh='/Example/Body.Body',_owner='example'}end
-        local slots={}
+        local slots={body_region=false}
+        local without_base={}
         for slot,variant in pairs(requested.attachment_variants or{})do
             slots[slot]=variant~=false and variant..'.'..person.role or false
         end
+        for slot,stack in pairs((candidates or {})[person.id] or {})do
+            for _,selection in ipairs(stack) do
+                if selection.replace_existing and not slots[slot] then
+                    without_base[slot]=without_base[slot] or {}
+                    without_base[slot][selection.key]=true
+                else
+                    target._attachment_override_winners[person.role] = target._attachment_override_winners[person.role] or {}
+                    target._attachment_override_winners[person.role][slot] = selection.key
+                    slots[slot]=selection.variant_id..'.'..person.role
+                    break
+                end
+            end
+        end
+        target._attachment_override_without_base[person.role]=without_base
         target._attachment_slots[person.role]=slots
     end
     return target
 end
 local bodies_ready,body_rebuild,restore_fail=true,false,false
 local restores,prepared,enters,attachment_enters,refreshes,leaves=0,0,0,0,0,0
+local failed_override,stalled_override
 local newly_visible,post_body_guards=false,0
 Bodies.prepare=function()
     prepared=prepared+1
@@ -53,7 +70,18 @@ Subsystems.new=function(...)
     local host=make(...)
     host.enter=function()enters=enters+1 end
     host.enter_appearance=function()attachment_enters=attachment_enters+1 end
-    host.refresh_appearance=function()refreshes=refreshes+1;return host end
+    host.refresh_appearance=function(self)refreshes=refreshes+1;self.pending_attachment_override=nil;return host end
+    host.attachment_presentation=function(_,id)return id~=''end
+    local prepare=host.prepare
+    host.prepare=function(self,...)
+        if failed_override then
+            local failure=failed_override
+            failed_override=nil
+            return false,failure
+        end
+        if stalled_override then self.pending_attachment_override=stalled_override;return false end
+        return prepare(self,...)
+    end
     host.leave_node=function()leaves=leaves+1 end
     local guard=host.guard
     host.guard=function(...)
@@ -138,6 +166,111 @@ R.tick(.05)
 assert(not current.preparing and current.tasks==tasks and current.completion_effects==effects)
 assert(R.api_clear_appearance(current,'2').unchanged,'Clearing an absent override must not prepare again')
 
+local baseline={['2']={attachment_variants={prop='example.baseline'}}}
+assert(R.api_set_appearance(current,baseline).accepted)
+local function finish()
+    for id=1,2 do F.reply(token,id,'ready','female:npc',current.revision)end
+    R.tick(.05)
+    assert(current.started)
+end
+finish()
+local shadow=assert(loadfile('modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/AddonControl.lua'))()
+local Control=require('SceneZOI.AddonControl')
+for _,name in ipairs({'attachment_candidates','layer','touch','release','release_layer','register','tick'})do
+    Control[name]=shadow[name]
+end
+local catalog_snapshot=Catalog.get_snapshot
+local variant_ids={['example.baseline']={},['example.first']={},['example.second']={}}
+Catalog.get_snapshot=function()
+    local snapshot=catalog_snapshot()
+    snapshot.variants={attachments=variant_ids}
+    return snapshot
+end
+local pid=current.participants[2]
+local function status(key)
+    return R.api_attachment_variant_overrides(current,key)[1]
+end
+local function selected()
+    return current.node._attachment_slots.second.prop
+end
+assert(not pcall(R.api_attachment_variant_override,current,'unrelated',pid,'prop','missing'))
+assert(selected()=='example.baseline.second' and not current.preparing)
+Control.register('first',{'attachments'})
+assert(R.api_attachment_variant_override(current,'first',pid,'prop','example.first').accepted)
+assert(status('first').phase=='pending' and not status('first').visual_ready)
+finish()
+assert(status('first').phase=='active' and status('first').visual_ready)
+assert(selected()=='example.first.second')
+assert(current.appearance_selections['2'].attachment_variants.prop=='example.baseline')
+Control.register('second',{'attachments'})
+R.api_attachment_variant_override(current,'second',pid,'prop','example.second')
+finish()
+assert(selected()=='example.second.second' and status('second').phase=='active' and status('first').phase=='inactive')
+assert(R.api_attachment_variant_override(current,'second',pid,'prop',nil).accepted)
+finish()
+assert(selected()=='example.first.second' and status('first').phase=='active' and not status('second'))
+R.api_attachment_variant_override(current,'second',pid,'prop','example.second')
+local fallback_revision=current.revision
+failed_override={role='second',slot='prop',error='injected override attachment readiness failure'}
+finish()
+assert(current.preparing and current.revision==fallback_revision+1 and status('second').visual_status=='preparation_failed')
+finish()
+assert(selected()=='example.first.second' and status('first').phase=='active' and current.tasks==tasks and entered==1,
+    'A failed observer visual must return to the prior selection within the same scene visit')
+R.api_attachment_variant_override(current,'second',pid,'prop','example.second')
+stalled_override={role='second',slot='prop',error='Native attachment preparation timed out'}
+finish()
+assert(current.preparing and current.preparation_stage=='attachment')
+stalled_override=nil
+current.age=require('SceneZOI.Config').prepare_timeout+1
+R.tick(.05)
+assert(current.preparing and not current.stopping and status('second').error=='Native attachment preparation timed out')
+finish()
+assert(selected()=='example.first.second' and status('first').phase=='active' and entered==1,
+    'An observer attachment timeout must expose the next selection and keep the scene running')
+R.api_attachment_variant_override(current,'second',pid,'prop','example.second')
+failed_override={role='second',slot='prop',code='coverage_unavailable',error='scene body has no fitted patch'}
+finish();finish()
+assert(selected()=='example.first.second' and status('second').visual_status=='preparation_failed')
+assert(Control.attachment_candidates(current)['2'].prop[1].variant_id=='example.first')
+assert(Control.attachment_candidates(current,nil,nil,'another_pack.compatible_scene')['2'].prop[1].variant_id=='example.second',
+    'A coverage failure must not disable a retained preference on a compatible destination')
+R.api_attachment_variant_override(current,'second',pid,'prop','example.second')
+R.api_attachment_variant_override(current,'second',pid,'prop',nil)
+finish()
+assert(current.preparing and selected()=='example.first.second','Clear during preparation must be applied before playback resumes')
+finish()
+Control.tick(13,{current})
+R.reconcile_attachment_variants(current,.05)
+finish()
+assert(selected()=='example.baseline.second' and not status('first') and not status('second'))
+
+Control.register('uniform',{'attachments'})
+local before_dormant=current.revision
+assert(not pcall(R.api_attachment_variant_override,current,'uniform',pid,'body_region','missing',true))
+local dormant=R.api_attachment_variant_override(current,'uniform',pid,'body_region','example.first',true)
+local function uniform_status()
+    local value=assert(status('uniform'))
+    assert(value.replace_existing)
+    return value
+end
+assert(dormant.accepted and dormant.unchanged and current.revision==before_dormant and not current.preparing,
+    'A valid empty-slot lease must not interrupt playback')
+assert(uniform_status().phase=='inactive' and uniform_status().visual_status=='no_base_attachment' and
+    not uniform_status().visual_ready)
+assert(Control.attachment_candidates(current)['2'].body_region[1].replace_existing)
+local body_region={['2']={attachment_variants={body_region='example.baseline'}}}
+assert(R.api_set_appearance(current,body_region).accepted)
+assert(uniform_status().phase=='pending')
+finish()
+assert(current.node._attachment_slots.second.body_region=='example.first.second' and uniform_status().visual_ready)
+body_region['2'].attachment_variants.body_region=false
+assert(R.api_set_appearance(current,body_region).accepted)
+finish()
+assert(current.node._attachment_slots.second.body_region==false and uniform_status().visual_status=='no_base_attachment')
+assert(R.api_attachment_variant_override(current,'uniform',pid,'body_region',nil).unchanged)
+assert(not status('uniform') and not current.preparing)
+
 restore_fail=true
 R.stop('ok',token)
 for id=1,2 do F.reply(token,id,'released')end
@@ -145,4 +278,4 @@ assert(R.snapshot(token).phase=='exiting'and not current.temporary_bodies_restor
 assert(current.participants[1].was_restored and current.participants[2].was_restored,'Body cleanup failure must not block independent native restoration')
 restore_fail=false;R.tick(require('SceneZOI.Config').heartbeat_interval)
 assert(restores>=2 and not R.snapshot(token),'Body cleanup must retry before declaring complete')
-print('Runtime appearance passed: stable startup IDs, unmerged flags, native barrier, atomic preflight, patch/clear, held clocks/tasks/effects, spontaneous rebuild and independent retryable cleanup.')
+print('Runtime appearance passed: native barrier, atomic preflight, held clocks/tasks/effects, shadowed variants, readiness rollback, deferred clear, lease expiry and independent cleanup.')

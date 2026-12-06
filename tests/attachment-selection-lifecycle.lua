@@ -1,9 +1,10 @@
 package.path='modkit/SceneZOI_93C44199/workspace/lua/B1/?.lua;'..package.path
 local V=require('SceneZOI.DataValidation')
 local loaded,created,restored,entered={}, {}, {}, {}
-local unavailable,restore_failure
+local unavailable,restore_failure,waiting_mesh,ordinary_pending
+local covering, missing_patch
 local function no_operation()end
-local noop={load=function()return {}end,prepare=function()return true end,ready=function()return true end,
+local noop={load=function()return {}end,prepare=function()return true end,ready=function()return not ordinary_pending end,
  enter=no_operation,sample=no_operation,guard=no_operation,restore=no_operation,leave_node=no_operation,status=function()return 'ready'end}
 for _,name in ipairs({'Gaze','Expressions','Sfx','Voices','VoiceResponses','CompletionEffects','TaskActions'})do
  package.loaded['SceneZOI.'..name]=noop
@@ -11,7 +12,7 @@ end
 package.loaded['SceneZOI.Diagnostics']={record=no_operation}
 package.loaded['SceneZOI.Traits']={capture=function(actor)return {body=actor.body}end,
  matches=function(requirement,traits)return requirement.body==traits.body end}
-package.loaded['SceneZOI.BodyRegion']={attachment_covered=function()return false end,guard_clothing=function()return 0 end}
+package.loaded['SceneZOI.BodyRegion']={attachment_covered=function()return covering==true end,guard_clothing=function()return 0 end}
 package.loaded['SceneZOI.Attachment']={
  load=function(node,duration)
   local mesh=node.attachment.mesh
@@ -21,6 +22,16 @@ package.loaded['SceneZOI.Attachment']={
  end,
  prepare=function(context,actor)
   assert(context.attachment_duration==3,'Attachment host lost the validated handoff duration')
+  if context.node.attachment.mesh==missing_patch then
+   -- The native adapter suppresses an optional presentation when it cannot
+   -- install a safe coverage patch, while reporting ordinary readiness.
+   context.coverage_unavailable=true
+   return true
+  end
+  if context.node.attachment.mesh==waiting_mesh then
+   context.attachment_wait='material_slot_1'
+   return false
+  end
   if not context.attachment then
    context.attachment={actor=actor,mesh=context.attachment_asset}
    created[#created+1]=context.attachment
@@ -128,4 +139,58 @@ assert(disabled_host:prepare(session)and #created==8)
 assert(session.retained_subsystems[other.key]==other and session.retained_subsystems[prop.key]==prop)
 disabled_host:restore();disabled_host:restore()
 assert(#restored==#created,'Every created component must be restored exactly once')
+local observer=V.copy(node)
+observer.attachments={['test.override.first']=spec('first','waiting',false)}
+observer.attachments['test.override.first']._integration_variant=true
+observer.attachments['test.override.first']._selection_slot='prop'
+observer._attachment_slots.first.prop='test.override.first'
+local observer_session={node=observer,duration=3,participants={first,second},bindings={first=first,second=second}}
+local observer_host=Host.new(observer_session,Host.load(observer,3,observer_session))
+waiting_mesh,ordinary_pending='waiting',true
+assert(not observer_host:prepare(observer_session) and not observer_host.pending_attachment_override,
+ 'A normal readiness blocker must retain the normal timeout path even with an observer variant')
+ordinary_pending=false
+assert(not observer_host:prepare(observer_session))
+assert(observer_host.pending_attachment_override.role=='first' and observer_host.pending_attachment_override.slot=='prop',
+ 'Only the pending observer variant is eligible for attachment rollback after a timeout')
+local timeout=observer_host.pending_attachment_override
+assert(timeout.code=='attachment_prepare_timeout' and timeout.native_wait=='material_slot_1'
+ and timeout.error:find('material_slot_1',1,true) and timeout.attachment_id=='test.override.first'
+ and timeout.attachment_mesh=='waiting' and timeout.component_mode=='none',
+ 'The observer timeout must identify the variant resource and the precise native readiness blocker')
+waiting_mesh=nil
+assert(observer_host:prepare(observer_session) and not observer_host.pending_attachment_override)
+local baseline=V.copy(observer);baseline.attachments={};baseline._attachment_slots.first.prop=nil
+observer_host:refresh_appearance(Host.load(baseline,3,observer_session));observer_session.node=baseline
+assert(not observer_session.retained_subsystems['attachment:test.override.first'],
+ 'Releasing a retained observer variant must retire it when the slot has no baseline')
+
+-- A body-region selection made while dressed is visible to its owner but
+-- cannot claim a physical attachment until the region is uncovered.
+local region_override=V.copy(node)
+local region_id='test.observed_region.first'
+region_override.attachments={[region_id]=spec('first','alternate_region',true)}
+region_override.attachments[region_id].when_undressed=true
+region_override.attachments[region_id]._integration_variant=true
+region_override._attachment_slots.first.body_region=region_id
+local region_session={node=region_override,duration=3,participants={first,second},bindings={first=first,second=second}}
+covering=true
+local before=#created
+local region_host=Host.new(region_session,Host.load(region_override,3,region_session))
+assert(region_host:prepare(region_session) and #created==before)
+local visible,status=region_host:attachment_presentation(region_id)
+assert(not visible and status=='covered','A dormant region override is covered by the resolved outfit')
+
+-- Once uncovered, an integration must yield its slot if its fitted patch
+-- cannot be installed. The same authored optional resource still skips safely.
+covering=false
+missing_patch='alternate_region'
+local ready,failure=region_host:prepare(region_session)
+assert(not ready and failure.role=='first' and failure.slot=='body_region' and failure.code=='coverage_unavailable',
+ 'An unavailable fitted patch must restore the next body-region provider')
+local ordinary=V.copy(region_override)
+ordinary.attachments[region_id]._integration_variant=nil
+local ordinary_session={node=ordinary,duration=3,participants={first,second},bindings={first=first,second=second}}
+local ordinary_host=Host.new(ordinary_session,Host.load(ordinary,3,ordinary_session))
+assert(ordinary_host:prepare(ordinary_session),'A missing authored optional presentation must remain non-fatal')
 print('Attachment selection lifecycle passed: deferred retirement, independent owners, stable reuse, missing assets, retryable replacement cleanup, explicit none, retained props and idempotent Exit.')

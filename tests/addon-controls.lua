@@ -28,10 +28,16 @@ assert(unfocused.addon_controls.a==nil,'An expired integration leaves every scen
 assert(not pcall(C.authorize,s,'observer','tasks',false),'Subscribing grants no write permission')
 C.sample(s,3,0);assert(s.playing_seconds==0);s.preparing=true;C.sample(s,2,1);s.preparing=false;C.sample(s,4,2)
 assert(s.playing_seconds==4 and s.playing_game_seconds==8 and s.peak_content_rating=='GENERAL')
-node=V.copy(node);node.id='test.next';node.content_rating='EXPLICIT';s.node=node;s.revision=2;C.enter(s);C.sample(s,1,1)
+s.revision=2;C.sample(s,1,1)
+assert(#s.addon_history==1 and s.addon_history[1].playing_seconds==5 and s.addon_history[1].revision==1,
+ 'An appearance revision must preserve the visit and all of its playing time')
+node=V.copy(node);node.id='test.next';node.content_rating='EXPLICIT';s.node=node;s.revision=3;C.enter(s);C.sample(s,1,1)
 node.content_rating='GENERAL';C.sample(s,1,1);assert(s.peak_content_rating=='EXPLICIT'and #s.addon_played==2)
 local facts=C.facts(s);facts.visited_scenes[1].node_id='bad';assert(s.addon_history[1].node_id=='test.hub')
-C.ended(s,{id=s.token,result_facts=C.facts(s)});assert(C.result(s.token).result_facts.playing_seconds==6)
+C.ended(s,{id=s.token,result_facts=C.facts(s)});assert(C.result(s.token).result_facts.playing_seconds==7)
+s.revision=4;C.enter(s);C.sample(s,1,1)
+assert(#s.addon_history==3 and s.addon_history[3].revision==4,
+ 'A deliberate return to the same node still records a new visit')
 for i=1,33 do C.ended({token='other.'..i},{id='other.'..i})end;assert(C.result(s.token)==nil)
 local Data=require('SceneZOI.AddonData')
 local annotation={['author.mod']={enabled=true,values=J.array({1,'text',J.null}),nested={weight=.5}}}

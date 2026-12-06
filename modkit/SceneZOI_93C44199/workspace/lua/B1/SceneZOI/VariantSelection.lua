@@ -59,8 +59,9 @@ local function attachment_valid(value, slot, traits, profiles, node)
         end
         -- Resolve the fit when BodyRegion can inspect the final rendered body.
     end
-    if not asset(spec.mesh) then return false, "The selected attachment mesh is unavailable." end
-    return true
+    local found, mesh = asset(spec.mesh)
+    if not found then return false, "The selected attachment mesh is unavailable." end
+    return true, nil, mesh
 end
 
 function M.animation(node, tracks, role, slot, id, owner)
@@ -116,18 +117,106 @@ local function selected_body(node, owner, role, explicit, scene, variants, trait
     end
 end
 
-local function inject(node, role, id, value, slot, owner)
+local function inject(node, role, id, value, slot, owner, overriding)
     local attachment_id = id .. "." .. role
     if node.attachments[attachment_id] then return nil, "The generated attachment ID conflicts with a scene attachment." end
     local spec = V.copy(value.attachment)
     spec.participant, spec._selection_slot, spec._variant_generated = role, slot, true
     spec.when_undressed = spec.body_profile ~= nil
-    spec.animation = M.animation(node, value.node_animations, role, slot, id, owner)
+    if overriding then
+        spec.animation, spec._integration_variant = overriding.animation, true
+    else
+        spec.animation = M.animation(node, value.node_animations, role, slot, id, owner)
+    end
     spec.retained_tracks = V.copy(value.node_animations or {})
     spec._condition = condition(value)
     spec._cleanup_layers = V.copy(value.legacy_layers)
     node.attachments[attachment_id] = spec
     return attachment_id
+end
+
+local function skeleton(asset)
+    local ok, value = pcall(function() return asset:GetSkeleton() end)
+    if ok and value then return value end
+    -- The retail animation binding can expose the reflected property without
+    -- exposing the native getter. A missing binding is not a skeleton mismatch.
+    ok, value = pcall(function() return asset.Skeleton end)
+    if ok and value then return value end
+end
+
+local function authored_track_matches(spec, animation, baseline)
+    return baseline and baseline.animation == animation and baseline.mesh == spec.mesh
+        and (baseline.component or "body") == (spec.component or "body")
+        and baseline.socket == spec.socket and baseline.reference_bone == spec.reference_bone
+        and baseline.body_profile == spec.body_profile and baseline.material_profile == spec.material_profile
+end
+
+local function override_track(node, owner, role, slot, value, mesh, baseline)
+    local spec = value.attachment
+    local checked, compatible_mesh = pcall(function()
+        if UE.USkeletalMesh and not mesh:IsA(UE.USkeletalMesh:StaticClass()) then return false end
+        if not (owner and owner.actor) then return false end
+        local parent = owner.actor.Mesh
+        if spec.component == "head" then parent = require("SceneZOI.GazeNative").head(owner.actor) end
+        if not parent or parent:GetBoneIndex(spec.socket) < 0 then return false end
+        if mesh.FindBoneIndex and mesh:FindBoneIndex(spec.reference_bone) < 0 then return false end
+        return true
+    end)
+    if not checked or not compatible_mesh then
+        return nil, "The override mesh or its attachment anchor is incompatible."
+    end
+    local declared = (value.node_animations or {})[node.id]
+    if not declared then return {} end
+    local animation = M.animation(node, value.node_animations, role, slot, value.id, owner)
+    if not animation then return nil, "The override animation cannot be played on this mesh for this scene." end
+    local found, clip = asset(animation)
+    if not found then return nil, "The override animation became unavailable." end
+    local mesh_skeleton, clip_skeleton = skeleton(mesh), skeleton(clip)
+    if mesh_skeleton and clip_skeleton then
+        if mesh_skeleton == clip_skeleton then return {animation=animation} end
+        return nil, "The override animation cannot be played on this mesh because their skeletons differ."
+    end
+    if authored_track_matches(spec, animation, baseline(role,slot)) then return {animation=animation} end
+    return nil, "The override animation's skeleton could not be verified for this mesh."
+end
+
+local function available_baseline(spec, profiles)
+    if not spec then return false end
+    if spec._variant_generated then return true end
+    -- Inline declarations bypass registered variant validation.
+    if spec.body_profile and not profiles.body[spec.body_profile] then return false end
+    if spec.material_profile and not profiles.material[spec.material_profile] then return false end
+    local found = asset(spec.mesh)
+    return found
+end
+
+local function select_override(node, owner, role, slot, candidates, profiles, variants, traits, baseline)
+    local without_base
+    for _, candidate in ipairs(candidates or {}) do
+        local id = candidate.variant_id
+        local value = variants.attachments[id]
+        local reason = "The override attachment variant is not registered."
+        if value then
+            local valid, mesh
+            valid, reason, mesh = attachment_valid(value, slot, traits, profiles, node)
+            if valid then
+                if candidate.replace_existing and not available_baseline(baseline(role, slot), profiles) then
+                    without_base = without_base or {}
+                    without_base[candidate.key] = true
+                else
+                    local overriding
+                    overriding, reason = override_track(node, owner, role, slot, value, mesh, baseline)
+                    if overriding then
+                        local attachment_id
+                        attachment_id, reason = inject(node, role, id, value, slot, owner, overriding)
+                        if attachment_id then return attachment_id, candidate.key, without_base end
+                    end
+                end
+            end
+        end
+        if reason then warning(node, owner, role, slot, id, reason .. " Trying the next attachment choice.") end
+    end
+    return nil, nil, without_base
 end
 
 local function scene_inline(node, role)
@@ -159,7 +248,7 @@ local function select_attachment(node, owner, role, slot, explicit, scene, profi
     return nil, requested
 end
 
-function M.resolve(node, participants, explicit, profiles, variants)
+function M.resolve(node, participants, explicit, profiles, variants, overrides)
     profiles = profiles or {body={}, material={}, rules={}}
     variants = variants or {bodies={}, attachments={}}
     -- A catalog preview can be resolved again once actual actors are captured.
@@ -167,11 +256,20 @@ function M.resolve(node, participants, explicit, profiles, variants)
     node._variant_source_attachments = node._variant_source_attachments or V.copy(node.attachments or {})
     node.attachments = V.copy(node._variant_source_attachments)
     node._body_variants, node._attachment_slots, node._appearance_fallbacks = {}, {}, {}
+    node._attachment_override_winners, node._attachment_override_without_base = {}, {}
+    local base
+    local function baseline(role, slot)
+        -- Resolve once without leases so only the authored or session owner's
+        -- attachment can gate a replacement or verify an identical track.
+        if not base then base = M.resolve(V.copy(node),participants,explicit,profiles,variants) end
+        return base.attachments[base._attachment_slots[role][slot]]
+    end
     local owners = {}
     for _, owner in ipairs(participants or {}) do owners[owner.role] = owner end
     for _, role in ipairs(sorted(node.participants)) do
         local owner, requirement = owners[role], node.participants[role]
         local chosen = owner and (explicit or {})[tostring(owner.id)] or nil
+        local override_slots = owner and (overrides or {})[tostring(owner.id)] or {}
         local scene = (node.appearance or {})[role]
         local traits = owner_traits(owner, requirement)
         local body, body_asset = selected_body(node, owner, role, chosen, scene, variants, traits)
@@ -184,9 +282,22 @@ function M.resolve(node, participants, explicit, profiles, variants)
         local slots = {body_region=false}
         for slot in pairs(scene and scene.attachment_variants or {}) do slots[slot] = false end
         for slot in pairs(chosen and chosen.attachment_variants or {}) do slots[slot] = false end
+        for slot in pairs(override_slots) do slots[slot] = false end
         node._attachment_slots[role] = slots
         for _, slot in ipairs(sorted(slots)) do
-            local selected, requested = select_attachment(node, owner, role, slot, chosen, scene, profiles, variants, traits)
+            local selected, key, without_base = select_override(node, owner, role, slot, override_slots[slot],
+                profiles, variants, traits, baseline)
+            if without_base then
+                node._attachment_override_without_base[role] = node._attachment_override_without_base[role] or {}
+                node._attachment_override_without_base[role][slot] = without_base
+            end
+            local requested = false
+            if key then
+                node._attachment_override_winners[role] = node._attachment_override_winners[role] or {}
+                node._attachment_override_winners[role][slot] = key
+            else
+                selected, requested = select_attachment(node, owner, role, slot, chosen, scene, profiles, variants, traits)
+            end
             if selected ~= nil then slots[slot] = selected end
             if slot == "body_region" then
                 local inline = scene_inline(node, role)

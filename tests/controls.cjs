@@ -9,6 +9,8 @@ function fixture(options = {}) {
   for (const id of ['title-text', 'close-btn', 'scene-status', 'scene-exit', 'scene-navigation', 'speed-down', 'speed-up', 'speed-label', 'speed-dots', 'scene-tools', 'outfit-toggle', 'view-options', 'scene-settings', 'outfit-panel', 'outfit-close', 'outfit-selector', 'outfit-participants', 'outfit-status', 'outfit-pieces', 'outfit-title', 'personality-fields', 'personality-status', 'expression-set', 'expression-choices', 'voice-fields', 'settings-fields', 'outfit-selector-wrap', 'settings-status-audio', 'settings-status-task_rates', 'task-rate-settings', 'audio-volume-settings', 'debug-start-settings', 'settings-status-debug_start', 'setting-toggle-manual-start', ...['sfx','female','male','task-female','task-male'].flatMap(k=>['slider','number','fill','thumb'].map(v=>'volume-'+v+'-'+k))]) {
     elements[id] = {style: {}, listeners: {}, setAttribute(k,v){this[k]=v;}, addEventListener(k, cb) { this.listeners[k] = cb; }};
   }
+  elements['scene-addon-actions'] = {style:{display:'none'}, offsetHeight:96,
+    get offsetWidth(){return this.style.display === 'none' ? 0 : parseFloat(this.style.width);}};
   for (const suffix of ['', '-editor', '-person', '-mesh', '-bone', '-X', '-Y', '-Z', '-export', '-status']) {
     elements['attachment-preview'+suffix] = {style: {}, addEventListener(){}};
   }
@@ -635,6 +637,22 @@ async function run(){
     tasksUI.setTasks(taskFrame([taskRow],1));tasksUI.timers[150]();await flush();
     assert.equal(parseFloat(tasksUI.elements['outfit-panel'].style.left),oldLeft+142);
     assert(tasksUI.rects.at(-1)[2]>=tasksUI.root.offsetWidth*2+152);
+    const dock = tasksUI.elements['scene-addon-actions'];
+    const config = tasksUI.elements['outfit-panel'];
+    dock.style.display = 'flex';
+    for (const tab of ['scene-settings','outfit-toggle','view-options']) {
+      tasksUI.elements[tab].listeners.click();
+      const configRight = parseFloat(config.style.left) + parseFloat(config.style.width);
+      assert.equal(parseFloat(dock.style.left), configRight + 10,
+        'The dock goes after the task tray and whichever configuration pane is open');
+      assert.equal(tasksUI.rects.at(-1)[2], configRight + 10 + dock.offsetWidth,
+        'The native hit rectangle ends at the dock');
+    }
+    tasksUI.elements['outfit-close'].listeners.click();
+    assert.equal(parseFloat(dock.style.left), tasksUI.root.offsetWidth + 142 + 10,
+      'Closing configuration docks actions after the task tray');
+    dock.style.display = 'none';
+    tasksUI.elements['view-options'].listeners.click();
     tasksUI.root.offsetHeight=510;tasksUI.root.offsetWidth=350;
     tasksUI.timers[150]();await flush();
     assert.equal(tasksUI.elements['scene-tasks'].style.height,'510px');
@@ -642,7 +660,7 @@ async function run(){
     tasksUI.setTasks(taskFrame([],2));tasksUI.timers[150]();await flush();
     assert.equal(parseFloat(tasksUI.elements['outfit-panel'].style.left),360);
     tasksUI.elements['scene-exit'].listeners.click();await flush();assert.equal(tasksUI.elements['scene-tasks'].style.display,'none');
-    console.log('Combined panels passed: task tray priority, configuration shift/return, resize, hit bounds and Exit.');
+    console.log('Combined panels passed: task tray priority, configuration shift/return, external dock placement, resize, hit bounds and Exit.');
   const transitionUI=fixture();transitionUI.start();await flush();
   const trc=writes(transitionUI,'request').at(-1).split('|')[1];
   transitionUI.catalog.nodes['example.transition']={id:'example.transition',label:'Transition',kind:'transition',destination:'example.standing_idle',navigation:[{id:'should_not_show',target:'example.standing_idle'}]};

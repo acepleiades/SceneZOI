@@ -31,6 +31,8 @@ local function request(id,op,args,addon,client,version)
  API.receive(a,raw);return responses[#responses],raw
 end
 local r,raw=request('version','get_version');assert(r.ok and r.result.maximum_sessions==1 and r.result.features.stop_session_display_reason==1)
+assert(r.result.features.attachment_variant_overrides==1 and r.result.features.attachment_variant_replace_existing==1,
+    'Replacement-only leases need separate feature discovery without changing existing clients')
 local count=#responses;API.receive(a,raw);assert(#responses==count+1 and responses[#responses].result.instance_id==r.result.instance_id)
 r=request('version','get_session');assert(not r.ok and r.code=='request_id_reused')
 r=request('badversion','get_version',{},nil,nil,2);assert(not r.ok and r.code=='unsupported_api_version')

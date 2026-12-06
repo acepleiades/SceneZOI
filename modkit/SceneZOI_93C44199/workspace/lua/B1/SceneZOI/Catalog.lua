@@ -124,9 +124,9 @@ end
 
 function M.get_snapshot()return M.value or M.refresh()end
 
-function M.resolve_appearance(node,participants,explicit)
+function M.resolve_appearance(node,participants,explicit,overrides)
     local data=M.get_snapshot()
-    return VariantSelection.resolve(node,participants,explicit,data.profiles,data.variants)
+    return VariantSelection.resolve(node,participants,explicit,data.profiles,data.variants,overrides)
 end
 
 function M.variants(body)
@@ -147,10 +147,13 @@ function M.variants(body)
     return result
 end
 
-function M.get(id,current)
+function M.get(id,current,skip_appearance)
     local node=V.copy(assert(M.get_snapshot().nodes[id], "Unknown scene node: " .. tostring(id)))
     if current then assert(Search.allowed(M.get_snapshot().nodes,node,current.session_restrictions),'Scene is restricted for this session')end
-    M.resolve_appearance(node,current and current.participants,current and current.appearance_selections)
+    if not skip_appearance then
+        local overrides = current and require('SceneZOI.AddonControl').attachment_candidates(current,nil,nil,id)
+        M.resolve_appearance(node,current and current.participants,current and current.appearance_selections,overrides)
+    end
     for index=#node.navigation,1,-1 do
         local target=M.get_snapshot().nodes[node.navigation[index].target]
         if not target or not V.equal(node.furniture,target.furniture)or(current and not Search.allowed(M.get_snapshot().nodes,target,current.session_restrictions))then table.remove(node.navigation,index)end

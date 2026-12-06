@@ -39,6 +39,7 @@ local Effects=require('SceneZOI.AddonEffects')
 local ModeGuard=require('SceneZOI.ModeGuard')
 local Sessions=require('SceneZOI.Sessions')
 local Plan = require("SceneZOI.Plan")
+local AddonPanel = require("SceneZOI.AddonPanel")
 -- Session tokens (client.sequence.serial) key the save journal's recovery records, which outlive this Lua state.
 -- The serial starts at a number of this launch's own (time and chance), not at 0: a new session can never reuse the
 -- token of a record deferred from an earlier launch. The token keeps its shape (the last field is digits).
@@ -1134,6 +1135,19 @@ local function apply_panel_controls(focused)
     navigate(read("navigation"), paused)
     auto_mode_request(read("auto_mode"), paused)
     AttachmentPreview.request(focused, read("attachment_preview"), paused)
+    local has_actions = AddonPanel.active(focused)
+    if has_actions then
+        AddonPanel.request(focused, read("panel_action"), function()
+            return not paused and is_controlling_participant(focused) and ModeGuard.can_restore_input()
+        end, function(owner, action_id)
+            focused.event_index = (focused.event_index or 0) + 1
+            local snapshot = Session.snapshot(focused)
+            snapshot.event_index = focused.event_index
+            snapshot.panel_action = {action_id = action_id}
+            Events.emit("panel_action_clicked", snapshot, nil, {client = focused.client, sequence = focused.sequence}, owner)
+        end)
+    end
+    if has_actions or focused.panel_action_published then AddonPanel.publish(focused) end
 end
 
 local function poll()
@@ -1253,6 +1267,7 @@ function M.boot()
     publish_focus()
     Localization.refresh()
     Settings.boot()
+    AddonPanel.boot()
     -- Panel commands persist on disk and use the client and sequence to identify a session.
     background_client, direct_serial = Addons.boot(), 0
     Autosave.boot()
@@ -1277,6 +1292,8 @@ local function bind_panel(current)
     publish_node(current)
     publish_playback(current)
     current.plan_state = nil
+    current.panel_action_state = nil
+    current.panel_action_binding = (current.panel_action_binding or 0) + 1
     publish_plan(current)
     if Catalog.publish then pcall(Catalog.publish, current) end
 end
@@ -1452,6 +1469,12 @@ local function advance(current, dt)
         if current.ui_age > Config.lease_timeout then stop_session(current, "ui_disconnected"); return end
     end
     if current.preparing and current.age > Config.prepare_timeout then
+        local pending_override = current.subsystems.pending_attachment_override
+        if pending_override and current.preparation_stage == "attachment" and current.participants_ready
+            and not current.placement_pending and not current.outfit_change then
+            M.reject_attachment_variant_override(current,pending_override)
+            return
+        end
         local code = current.outfit_change and "outfit_timeout" or not current.participants_ready and "prepare_timeout"
             or current.preparation_stage == "attachment" and "attachment_timeout" or "appearance_timeout"
         local change = current.outfit_change
@@ -1513,7 +1536,11 @@ local function advance(current, dt)
         if pose_ready and not bodies_ready then clothing_ready = guard_presentation(current) end
         if bodies_ready and clothing_ready and Appearance.ready(current) then
             current.preparation_stage = "attachment"
-            local resources_ready = current.subsystems:prepare(current)
+            local resources_ready,failed_override = current.subsystems:prepare(current)
+            if failed_override then
+                M.reject_attachment_variant_override(current,failed_override)
+                return
+            end
             -- Body-region preparation can itself rebuild appearance. Reapply the
             -- held pose after that mutation, and wait if no instance exists yet.
             if current.started then pose_ready = Playback.hold(current) end
@@ -1527,6 +1554,7 @@ local function advance(current, dt)
             end
         else current.preparation_stage = not bodies_ready and "temporary_body" or not clothing_ready and "clothing_coverage" or "appearance" end
     end
+    M.reconcile_attachment_variants(current,dt)
     Effects.tick(current,dt,function(p,item,enabled)
         begin_outfit(current,{participant=p,item=item,piece=p.outfit_items[item],enabled=enabled and '1'or '0',acknowledged=false})
     end)
@@ -1710,23 +1738,168 @@ function M.api_get_appearance(current)
         phase=current.preparing and 'preparing' or 'ready'}
 end
 
-local function refresh_appearance(current, selections)
-    local V = require('SceneZOI.DataValidation')
-    assert(not current.preparing and not current.stopping, 'session_not_ready')
-    if V.equal(current.appearance_selections or {}, selections) then return {accepted=true,unchanged=true,temporary=true} end
-    -- Resolve/load before changing a valid selection or retiring any resource.
-    local target = Catalog.get(current.node.id, current)
-    Catalog.resolve_appearance(target, current.participants, selections)
+local function resolve_appearance(current, selections, candidates)
+    local target = Catalog.get(current.node.id, current, true)
+    Catalog.resolve_appearance(target, current.participants, selections, candidates)
+    return target
+end
+
+local function refresh_appearance(current, target, selections, recovering)
+    -- Load before changing a valid selection or retiring any resource.
     local loaded = Subsystems.load(target, current.duration, current)
     assert(Playback.hold(current), 'session_not_ready')
     current.subsystems:refresh_appearance(loaded)
-    current.appearance_selections = V.copy(selections)
+    if selections then current.appearance_selections = selections end
+    if recovering and current.outfit_change then
+        current.node = target
+        current.age = 0
+        require('SceneZOI.VariantSelection').report(current)
+        return
+    end
+    local appearance_refresh = current.appearance_refresh
     Session.refresh_appearance(current, target)
+    if recovering then current.appearance_refresh = appearance_refresh end
     require('SceneZOI.VariantSelection').report(current)
     notify(current, 'appearance_changing')
     publish_phase(current, 'preparing', 'ok')
     for _, participant in ipairs(current.participants) do tell(participant, 'SceneZOI.Prepare', prepare_packet(current, participant)) end
     return {accepted=true,temporary=true}
+end
+
+local function change_appearance_baseline(current,selections)
+    local V = require('SceneZOI.DataValidation')
+    assert(not current.preparing and not current.stopping, 'session_not_ready')
+    if V.equal(current.appearance_selections or {}, selections) then return {accepted=true,unchanged=true,temporary=true} end
+    local target = resolve_appearance(current,selections,Control.attachment_candidates(current))
+    return refresh_appearance(current,target,selections)
+end
+
+local function attachment_variant_winner(node,role,slot)
+    local winners = (node._attachment_override_winners or {})[role]
+    return winners and winners[slot]
+end
+
+local function attachment_variant_without_base(node,role,slot,key)
+    local slots = (node._attachment_override_without_base or {})[role]
+    return slots and slots[slot] and slots[slot][key]
+end
+
+local function refresh_attachment_variants(current,target)
+    local V = require('SceneZOI.DataValidation')
+    if V.equal(current.node.attachments,target.attachments) and
+        V.equal(current.node._attachment_slots,target._attachment_slots) then
+        current.node._attachment_override_winners = target._attachment_override_winners
+        current.node._attachment_override_without_base = target._attachment_override_without_base
+        return {accepted=true,unchanged=true,temporary=true}
+    end
+    return refresh_appearance(current,target)
+end
+
+function M.api_attachment_variant_override(current,key,participant,slot,variant_id,replace_existing)
+    local V = require('SceneZOI.DataValidation')
+    local layer = (current.addon_controls or {})[key]
+    local choices = V.copy(layer and layer.attachment_variants or {})
+    local slots = choices[participant.id] or {}
+    if variant_id == nil and slots[slot] == nil then return {accepted=true,unchanged=true,temporary=true} end
+    if variant_id then
+        assert(current.started and not current.preparing,'session_not_ready')
+        local catalog = Catalog.get_snapshot()
+        assert(catalog.variants and catalog.variants.attachments[variant_id],'attachment_variant_not_found')
+        local row = {variant_id=variant_id,replace_existing=replace_existing == true or nil}
+        Control.touch(row)
+        slots[slot] = row
+    else
+        slots[slot] = nil
+    end
+    choices[participant.id] = next(slots) and slots or nil
+    local result = {accepted=true,temporary=true}
+    if current.preparing then
+        current.attachment_overrides_dirty = true
+    else
+        local candidates,count = Control.attachment_candidates(current,key,choices)
+        assert(count <= 16,'attachment_override_limit')
+        local target = resolve_appearance(current,current.appearance_selections,candidates)
+        if variant_id then
+            assert(attachment_variant_winner(target,participant.role,slot) == key or
+                attachment_variant_without_base(target,participant.role,slot,key),'attachment_variant_incompatible')
+        end
+        result = refresh_attachment_variants(current,target)
+    end
+    Control.layer(current,key).attachment_variants = next(choices) and choices or nil
+    return result
+end
+
+function M.reconcile_attachment_variants(current,dt)
+    if not current.attachment_overrides_dirty or current.preparing or current.stopping then return end
+    current.attachment_override_retry = (current.attachment_override_retry or 0) - dt
+    if current.attachment_override_retry > 0 then return end
+    local ok,err = pcall(function()
+        local target = resolve_appearance(current,current.appearance_selections,Control.attachment_candidates(current))
+        refresh_attachment_variants(current,target)
+    end)
+    if ok then
+        current.attachment_overrides_dirty,current.attachment_override_retry,current.attachment_override_error = nil,nil,nil
+    else
+        current.attachment_override_retry = Config.heartbeat_interval
+        if current.attachment_override_error ~= tostring(err) then
+            current.attachment_override_error = tostring(err)
+            Diagnostics.record('attachment_override_restore_pending',{session_id=current.token,
+                scene_id=current.node.id,detail=Diagnostics.detail(current.attachment_override_error)})
+        end
+    end
+end
+
+function M.reject_attachment_variant_override(current,failure)
+    local person = current.bindings[failure.role]
+    local key = attachment_variant_winner(current.node,failure.role,failure.slot)
+    local layer = (current.addon_controls or {})[key]
+    local choices = (layer and layer.attachment_variants or {})[person.id] or {}
+    local row = choices[failure.slot]
+    local scene_id,detail = current.node.id,Diagnostics.detail(failure.error)
+    if row then
+        if failure.code == 'coverage_unavailable' then
+            -- A different scene can select a compatible body for this same lease.
+            row.coverage_failures = row.coverage_failures or {}
+            row.coverage_failures[scene_id] = detail
+        else row.failure = detail end
+    end
+    Diagnostics.record('attachment_variant_override_failed',{session_id=current.token,
+        scene_id=scene_id,revision=current.revision,participant_id=person.id,slot=failure.slot,
+        variant_id=row and row.variant_id,attachment_id=failure.attachment_id,attachment_mesh=failure.attachment_mesh,
+        body_profile=failure.body_profile,component_mode=failure.component_mode,
+        native_wait=failure.native_wait and Diagnostics.detail(failure.native_wait),code=failure.code,detail=detail})
+    local target = resolve_appearance(current,current.appearance_selections,Control.attachment_candidates(current))
+    refresh_appearance(current,target,nil,true)
+end
+
+function M.api_attachment_variant_overrides(current,key)
+    local rows = Json.array({})
+    local layer = (current.addon_controls or {})[key]
+    for _,person in ipairs(current.participants) do
+        local slots = (layer and layer.attachment_variants or {})[person.id] or {}
+        for slot,choice in pairs(slots) do
+            local row = {participant_id=person.id,slot=slot,variant_id=choice.variant_id,
+                replace_existing=choice.replace_existing,phase='inactive',visual_ready=false}
+            local failure = choice.failure or (choice.coverage_failures or {})[current.node.id]
+            if failure then
+                row.visual_status,row.error = 'preparation_failed',failure
+            elseif attachment_variant_winner(current.node,person.role,slot) == key then
+                row.phase = current.preparing and 'pending' or 'active'
+                if row.phase == 'active' then
+                    local id = current.node._attachment_slots[person.role][slot]
+                    row.visual_ready,row.visual_status = current.subsystems:attachment_presentation(id)
+                end
+            elseif attachment_variant_without_base(current.node,person.role,slot,key) then
+                row.visual_status = 'no_base_attachment'
+            end
+            rows[#rows+1] = row
+        end
+    end
+    table.sort(rows,function(a,b)
+        if a.participant_id == b.participant_id then return a.slot < b.slot end
+        return a.participant_id < b.participant_id
+    end)
+    return rows
 end
 
 function M.api_set_appearance(current, patch)
@@ -1748,7 +1921,7 @@ function M.api_set_appearance(current, patch)
         selections[id] = selected
     end
     assert(count <= #current.participants, 'Too many appearance selections')
-    return refresh_appearance(current, selections)
+    return change_appearance_baseline(current, selections)
 end
 
 function M.api_clear_appearance(current, participant_id)
@@ -1757,7 +1930,7 @@ function M.api_clear_appearance(current, participant_id)
     for _, participant in ipairs(current.participants) do if participant.id == participant_id then known = true end end
     assert(known, 'participant_not_found')
     selections[participant_id] = nil
-    local result = refresh_appearance(current, selections)
+    local result = change_appearance_baseline(current, selections)
     result.cleared, result.participant_id = true, participant_id
     return result
 end

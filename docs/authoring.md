@@ -462,7 +462,10 @@ underneath. HZoi is unnecessary unless you separately reference its other
 resources, such as its recordings. If HZoi is installed, the scene's selection
 replaces its automatic fallback instead of adding a second mesh. A gameplay
 add-on's explicit API selection still takes priority over the scene default.
-[Selection order](appearance-variants.md#set-defaults-for-a-scene)
+Independent add-ons can lease a compatible replacement while the session plays,
+including for scenes that opt into the profiled, scene-local attachment format.
+[Selection order](appearance-variants.md#set-defaults-for-a-scene) ·
+[Attachment variant leases](appearance-variants.md#temporary-attachment-variants-from-integrations)
 
 Map your synchronized attachment clips in the variant's `node_animations`, or
 use the [rest pose and optional bone rotations](#port-an-animation-without-a-separate-attachment-track)

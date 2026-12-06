@@ -32,8 +32,9 @@ to follow a real invitation through venue selection, playback and outcomes.
 
 Looking for a starting point for your own idea? The
 [gameplay mod Q&A](gameplay-mod-ideas.md) covers pregnancy, STIs, paid
-encounters, succubi and vampires. It points to the SceneZOI events and inZOI
-systems each idea needs. See the [dictionary](dictionary.md) for terms used
+encounters, succubi, vampires and a universal male genital override. It points
+to the SceneZOI events and inZOI systems each idea needs. See the
+[dictionary](dictionary.md) for terms used
 across both guides.
 
 ## Plan the encounter
@@ -446,6 +447,15 @@ API. These choices survive clothing updates and are restored on Exit without
 making the temporary body permanent in the save.
 [Body and attachment selection](appearance-variants.md#choose-appearance-through-the-api)
 
+For a gameplay choice during playback, use `set_panel_action` to add a
+button or toggle in the exterior dock. Use `panel` to register the control
+and listen for `panel_action_clicked` on that client. For compatible region
+attachments in a session your add-on is observing, use `attachments` and
+`set_attachment_variant_override`. Pass `replace_existing = true` if you
+want to swap the attachment only when a scene would use one already.
+[Scene Mode panel actions](addon-controls.md#scene-mode-panel-actions) ·
+[Temporary attachment variants](appearance-variants.md#temporary-attachment-variants-from-integrations)
+
 ## Read the outcome before applying consequences
 
 On `session_ended`, inspect `result_facts.stop_reason`,
@@ -664,6 +674,12 @@ Check these cases before publishing:
 - Test alongside another gameplay mod. Release only your own task holds,
   presentation changes and attachments. Appearance and effect requests may
   still be loading after acceptance; inspect their readiness and later errors.
+- Test panel actions while scrolling a long navigation list and with task
+  meters, customization and settings open. Check hide and restore, pause, and
+  whether a second add-on receives only its own clicks.
+- For attachment replacements, navigate between scenes from different packs,
+  including a covered outfit and a scene with an empty slot. Check whether the
+  lease reactivates on return and whether clearing it restores the pack's choice.
 - Test a fresh installation with no retained settings, then an existing save.
   If SceneZOI restarts, check its version and renew subscriptions and integration
   rights. Keep the same caller ID while refreshing its current native object.

@@ -24,6 +24,10 @@ If you have an idea for how scenes should fit into the game, you can
 - You can switch to a free Zoi and start a second household session. Switch back to a participant to see the first session’s panel and use **Exit**.
 - Use the cog for sound, voices, task progress rates and other options. [Scene Settings](settings.md)
 
+If an installed gameplay add-on supplies a Scene Mode button or toggle, look
+to the right of the full panel, including any open task meters, customization
+or settings. These controls hide and return with the panel.
+
 The icon to the left of each rated scene choice shows its content rating. A
 couple means GENERAL, two hearts mean SUGGESTIVE, and a heart with flames means
 EXPLICIT. If the button plays a transition before the next scene, the icon shows

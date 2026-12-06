@@ -206,8 +206,10 @@ an attachment for one participant and a body with integrated anatomy for another
 
 For a foreground start, the initiator must be the controlled Zoi. Use
 [background entry](addons.md#concurrent-and-background-sessions) for NPCs.
-`start_autonomous_scene` uses that path automatically. Only the add-on/client
-that started the session can change its appearance selections.
+`start_autonomous_scene` uses that path automatically. The creating client owns
+the session's base appearance selections. A registered integration may apply
+a [temporary attachment variant](#temporary-attachment-variants-from-integrations)
+over those selections.
 
 | Operation | Arguments and purpose |
 | --- | --- |
@@ -251,6 +253,97 @@ default. Choosing the native body leaves attachment selection independent.
 If your gameplay mod remembers each Zoi's preferred body or size, store the
 stable variant ID in its own preference data. Check available variants and pass
 that choice on later starts. SceneZOI uses these selections for the session.
+
+## Temporary attachment variants from integrations
+
+If `get_version` reports `features.attachment_variant_overrides`, register
+with the `attachments` capability. You can temporarily change a registered
+attachment slot on a participant in a manual or add-on-owned session. Use
+`get_appearance_variants` to find the variant ID and its declared compatibility.
+
+```lua
+request(owner, "set_attachment_variant_override", {
+    session_id = session_id,
+    participant_id = participant_id,
+    slot = "body_region",
+    variant_id = "my_pack.protected_attachment",
+})
+```
+
+The override follows the participant through compatible scenes. The most recent
+compatible override for a slot takes precedence. Call
+`clear_attachment_variant_override` with the same `session_id`, `participant_id`
+and `slot` to release your choice. SceneZOI then resolves the next applicable
+override or the session's base appearance. Releasing the integration or
+letting its lease expire also releases its selections. Clear can be requested
+while an appearance change is preparing. SceneZOI restores the effective
+selection when that handoff is ready.
+
+If `get_version` also reports `features.attachment_variant_replace_existing`,
+pass `replace_existing = true` to apply the choice only when the session's
+base appearance selects a compatible attachment in that slot. That base can
+come from the owning add-on, the scene, or the pack's coverage fallback.
+An override owned by another integration cannot activate this rule. The lease
+can be registered on an empty or explicitly disabled slot. It remains dormant
+there and resumes when that participant enters a compatible scene with a base
+attachment. Omit `replace_existing` or pass `false` to allow the lease to add
+an attachment to an empty slot.
+
+Check `get_overrides.attachment_variant_overrides` on the client that set the
+override, and use `get_appearance` for the resolved variant. A selected
+override is `pending` during preparation and `active` once playback resumes.
+A shadowed or incompatible choice is `inactive`. For an active choice,
+`visual_ready` confirms a visible native component. Clothing can cover the area
+while the selection remains active. A lease waiting for a qualifying base
+attachment reports `phase = "inactive"`, `visual_ready = false` and
+`visual_status = "no_base_attachment"`. Its row includes `replace_existing = true`.
+
+The request returns `attachment_variant_not_found` for an unregistered ID
+and `attachment_variant_incompatible` when it cannot select the variant for
+the current participant and scene. A declared animation must match both the
+attachment skeleton and scene duration. If the override fails or blocks native
+readiness after acceptance, it becomes inactive with
+`visual_status = "preparation_failed"` and an `error` detail. The scene
+returns to the next compatible attachment or its base appearance.
+
+### Use one male attachment across packs
+
+Register `attachments` and subscribe to `session_started` with `scope = "all"`.
+Use `list_sessions` when connecting mid-session. For each eligible male
+participant, send the chosen variant and that Zoi's ID. Use `body = "male"`
+from the session's participant rows, which works with custom role names. Use
+the stable ID of an installed variant selected through `get_appearance_variants`.
+
+```lua
+request(owner, "set_attachment_variant_override", {
+    session_id = session_id,
+    participant_id = participant_id,
+    slot = "body_region",
+    variant_id = "my_pack.male_attachment",
+    replace_existing = true,
+})
+```
+
+Keep one lease per participant and slot. An accepted lease follows compatible
+navigation without another request. If the initial request is refused as
+incompatible, reconsider it on `node_entered`. To stop applying your choice,
+clear that slot for the participant. Session end also drops the lease.
+
+Use a body profile fitted to the participant's native body and supply any
+mapped animation tracks for the selected mesh's skeleton. Scenes without a
+mapped track use its rest pose. Verify the fit and animation before offering a
+variant for a different body layout.
+
+Only one declared region replacement owns the crotch mask. Clothing still
+controls its visibility. An incompatible body or a failed readiness check
+restores the next compatible selection. Use a mesh with materials assigned for
+standalone skeletal rendering. Garment meshes that rely on the native wardrobe
+to fill material slots can fail readiness. SceneZOI recognizes the slot and
+body profile supplied by the pack. If a pack also uses this slot for a purpose
+other than anatomy, use its declared metadata to limit your mod to eligible
+scenes. Convert ordinary props used as anatomy to profiled region selections
+so they participate in that replacement.
+[Crotch coverage patches](coverage-patches.md)
 
 ## Check the result
 

@@ -54,9 +54,9 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 #scene-auto-mode[aria-pressed="true"] { background: #3185c3; color: #ffffff; }
 #scene-navigation { flex: 1 1 auto; min-height: 0; overflow-y: scroll; overflow-x: hidden;
     margin: 0 8px 10px 12px; padding-right: 8px; overscroll-behavior: contain; }
-#scene-navigation::-webkit-scrollbar { width: 5px; }
-#scene-navigation::-webkit-scrollbar-track { background: #eeeeee; border-radius: 3px; }
-#scene-navigation::-webkit-scrollbar-thumb { background: #b5b5b5; border-radius: 3px; }
+#scene-navigation::-webkit-scrollbar, #scene-addon-actions::-webkit-scrollbar { width: 5px; }
+#scene-navigation::-webkit-scrollbar-track, #scene-addon-actions::-webkit-scrollbar-track { background: #eeeeee; border-radius: 3px; }
+#scene-navigation::-webkit-scrollbar-thumb, #scene-addon-actions::-webkit-scrollbar-thumb { background: #b5b5b5; border-radius: 3px; }
 #scene-navigation button { display: block; width: 100%; cursor: pointer; margin-bottom: 7px;
     padding: 8px 10px; text-align: center; font-size: 16px; line-height: 1.25;
     border: 0; border-radius: 3px; color: #222222; background: #f5f5f5; word-break: normal; word-wrap: break-word; overflow-wrap: break-word; white-space: normal; }
@@ -77,6 +77,16 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
    The shared inzoi-fonts.css includes the game's CJK faces; bundle no fonts. */
 #scene-navigation button, #scene-exit, #scene-restore { font-family: var(--inzoi-font-ui); }
 #scene-navigation button:hover { background: #a1d4fd; }
+/* Attached after the rightmost visible Scene Mode pane by the layout controller. */
+#scene-addon-actions { position: absolute; display: none; flex-direction: column; gap: 5px;
+    width: 170px; padding: 8px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+    background: #d9d9d9; border: 1px solid #bfbfbf; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+#scene-addon-actions button { flex: 0 0 auto; width: 100%; cursor: pointer; padding: 6px 4px;
+    font-family: var(--inzoi-font-ui); font-size: 14px; line-height: 1.25; word-wrap: break-word;
+    overflow-wrap: break-word; white-space: normal;
+    border: 1px solid #bfbfbf; border-radius: 4px; color: #222222; background: #f5f5f5; }
+#scene-addon-actions button:hover { background: #a1d4fd; }
+#scene-addon-actions button[aria-pressed="true"] { background: #3185c3; color: #ffffff; }
 #scene-footer { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto;
     gap: 12px; min-height: 62px; padding: 10px 12px; background: #d0d0d0; }
 #scene-exit { cursor: pointer; flex: 0 0 auto; min-width: 78px; padding: 8px 14px;
@@ -107,7 +117,8 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 #app-root.scene-compact > #scene-restore { display: block; }
 #app-root.scene-compact > #title-bar, #app-root.scene-compact > #content,
 #app-root.scene-compact > #resize-handle, #app-root.scene-compact > #scene-tools,
-#app-root.scene-compact > #outfit-panel, #app-root.scene-compact > #scene-tasks { display: none !important; }
+#app-root.scene-compact > #outfit-panel, #app-root.scene-compact > #scene-tasks,
+#app-root.scene-compact > #scene-addon-actions { display: none !important; }
 /* Cohtml views sit above native UMG. Hide the rendered panel over Options
    while leaving its receiver and heartbeat running. */
 #app-root.scene-menu-hidden, #app-root.scene-menu-hidden * { visibility: hidden !important; }
@@ -115,12 +126,14 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 /* Absolute scrims cover each panel's padding box. Darken the 1px borders
    separately to match the scrim over #bfbfbf. */
 #app-root.scene-menu-blocked, #app-root.scene-menu-blocked #outfit-panel,
-#app-root.scene-menu-blocked #scene-tasks, #app-root.scene-menu-blocked #scene-tools > button {
+#app-root.scene-menu-blocked #scene-tasks, #app-root.scene-menu-blocked #scene-addon-actions,
+#app-root.scene-menu-blocked #scene-tools > button {
     border-color: #434343;
 }
 #app-root.scene-menu-blocked #scene-tools > button { position: relative; }
 #app-root.scene-menu-blocked::after, #app-root.scene-menu-blocked #scene-tools > button::after,
-#app-root.scene-menu-blocked #outfit-panel::after, #app-root.scene-menu-blocked #scene-tasks::after {
+#app-root.scene-menu-blocked #outfit-panel::after, #app-root.scene-menu-blocked #scene-tasks::after,
+#app-root.scene-menu-blocked #scene-addon-actions::after {
     content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
     background: rgba(0,0,0,.65); border-radius: 7px; z-index: 100; pointer-events: none;
 }
@@ -292,6 +305,7 @@ button:focus-visible { outline: 2px solid #3185c3; outline-offset: 2px; }
 <script src="outfit-ui.js"></script>
 <script src="save-guard.js"></script>
 <script src="addon-bridge.js"></script>
+<script src="panel-actions.js"></script>
 <script src="app.js"></script>
 <script src="demo-entry.js"></script>
 </body>

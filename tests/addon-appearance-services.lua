@@ -20,6 +20,11 @@ package.loaded['SceneZOI.Runtime']={
     end,
     api_clear_appearance=function(current,id)
         assert(current==session);calls.cleared=id;return {accepted=true,participant_id=id}
+    end,
+    api_attachment_variant_override=function(current,key,p,slot,variant,replace_existing)
+        assert(current==session and p==session.participants[1])
+        calls.override={key=key,slot=slot,variant_id=variant,replace_existing=replace_existing}
+        return {accepted=true,temporary=true}
     end}
 local Services=require('SceneZOI.AddonServices')
 local actor={GetEntityId=function()return {Value=1}end}
@@ -66,4 +71,36 @@ session.preparing=true
 assert(not pcall(call,'clear_appearance',{session_id=session.token,participant_id='1'}))
 session.preparing=false;session.stopping=true
 assert(not pcall(call,'clear_appearance',{session_id=session.token,participant_id='1'}))
-print('Appearance services passed: discoverable variants, creator-only writes, observer reads, readiness and argument validation.')
+session.stopping=false
+
+local Control=require('SceneZOI.AddonControl')
+Control.register('observer|client|1',{'attachments'})
+Control.register('other|client|1',{'presentation'})
+local override={session_id=session.token,participant_id='1',slot='body_region',variant_id='test.attachment'}
+assert(not pcall(call,'set_attachment_variant_override',override),'Session creator still needs a renewable lease')
+assert(not pcall(call,'set_attachment_variant_override',override,'other'))
+assert(not pcall(call,'set_attachment_variant_override',override,'observer','different_client'))
+assert(not calls.override)
+assert(call('set_attachment_variant_override',override,'observer').accepted)
+assert(calls.override.key=='observer|client|1' and calls.override.slot=='body_region' and calls.override.variant_id=='test.attachment')
+assert(calls.override.replace_existing==nil)
+override.replace_existing=true
+assert(call('set_attachment_variant_override',override,'observer').accepted and calls.override.replace_existing==true)
+override.replace_existing=false
+assert(call('set_attachment_variant_override',override,'observer').accepted and calls.override.replace_existing==false)
+override.replace_existing='true'
+assert(not pcall(call,'set_attachment_variant_override',override,'observer'))
+override.replace_existing=nil
+assert(not pcall(call,'set_appearance',args,'observer'),'Attachment lease must not grant whole appearance ownership')
+override.variant_id=false
+assert(not pcall(call,'set_attachment_variant_override',override,'observer'),'An override must select a registered variant')
+override.variant_id='test.attachment'
+session.preparing=true
+assert(not pcall(call,'set_attachment_variant_override',override,'observer'))
+local clear={session_id=session.token,participant_id='1',slot='body_region'}
+assert(call('clear_attachment_variant_override',clear,'observer').accepted and calls.override.variant_id==nil,
+    'Clear must be possible during the readiness wait')
+session.preparing=false
+clear.participant_id='2'
+assert(not pcall(call,'clear_attachment_variant_override',clear,'observer'))
+print('Appearance services passed: discoverable variants, creator-only baseline, leased observer overrides, readiness and argument validation.')
