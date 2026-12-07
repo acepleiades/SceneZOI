@@ -104,6 +104,7 @@ Extended operations are detailed in [the controls reference](addon-controls.md):
 | `get_outfit_state`, `set_outfit_item`, `add_attachment`, `remove_attachment` | Acknowledged clothing and independently owned compatible props. |
 | `get_appearance_variants`, `get_appearance`, `set_appearance`, `clear_appearance` | [Temporary per-Zoi body and attachment choices](appearance-variants.md). |
 | `set_attachment_variant_override`, `clear_attachment_variant_override` | [Lease a registered attachment variant](appearance-variants.md#temporary-attachment-variants-from-integrations) in any compatible session. Optional `replace_existing: true` limits it to a slot with a compatible base attachment. |
+| `set_participant_policy` | [Set the Auto or manual state of a participant policy](#participant-action-policies) owned by the calling add-on. |
 | `set_panel_action`, `clear_panel_action` | [Place an add-on button or toggle to the right of Scene Mode](addon-controls.md#scene-mode-panel-actions). |
 
 `get_scene` describes the library, including unrestricted authored edges. For
@@ -513,7 +514,7 @@ values retain their types through copied notifications.
 The public stream follows the existing deferred runtime dispatcher:
 `session_preparing`, `session_started`, `node_entered`, `node_leaving`,
 `node_preparing`, `playback_speed_changed`, `game_clock_changed`,
-`outfit_changing`, `outfit_changed`, `task_completed`, `task_route_selected`,
+`outfit_changing`, `outfit_changed`, `appearance_changing`, `appearance_changed`, `task_completed`, `task_route_selected`,
 `task_route_failed`, `transition_completed`, `addon_control_changed`, `plan_goals_met`, `plan_stage_changed`,
 `plan_auto_mode_changed`, `session_ending`, `session_ended`.
 `session_start_failed` can occur before a session exists and carries its request
@@ -666,7 +667,7 @@ The policy becomes visible at the first matching rating and stays visible
 through that session. A selected variant uses the normal replace-only
 skeleton, fit, clothing and fallback rules.
 
-Discover support with `features.participant_policies`. A registered client
+SceneZOI 1.8.5 introduced this API. Discover support with `features.participant_policies`. A registered client
 with `attachments` whose add-on matches the declaration can send
 `set_participant_policy {session_id, policy_id, participant_id, mode}`.
 Modes `on` and `off` hold a manual value for that participant's session.

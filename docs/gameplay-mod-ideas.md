@@ -121,35 +121,22 @@ the result through save and load.
 [Bio component](https://mod-docs.playinzoi.com/docs/modkit-docs/wiki/luaapi/b2/components/fb2biocomponent/) ·
 [Native pregnancy commands](https://mod-docs.playinzoi.com/docs/modkit-docs/wiki/script-execution/exec-pregnancy/)
 
-### Add the condom control
+### Read the condom state
 
-I would start with a condom button in every **EXPLICIT** scene and have it
-on by default. Keep the setting as the participants change positions. Turning
-it off affects later activity and completions. If you have a compatible
-skeletal mesh variant with a condom, use it to show the choice in the scene.
+SceneZOI Barrier Protection supplies the controls and shares each wearer's
+state through the SceneZOI 1.8.5 event API. On the same `task_completed` event
+you used to identify the action, read `event.participant_policies` and find
+`barrier_protection.external`. In that policy's `participants` table, use the
+completing Zoi's ID to find their `on` value. Skip the conception roll when
+`on` is `true`, and treat a missing policy or participant as unknown. The
+same policy state works for gameplay even if the scene could not show the
+protected mesh.
+[Participant action policies](addons.md#participant-action-policies)
 
-Register `panel` and `attachments` on the same integration client. Use
-`set_panel_action` to add a toggle with `content_rating = "EXPLICIT"` and
-`pressed` set to your current protection state. The toggle sits outside the
-right edge of the complete Scene Mode layout, even when tasks, customization
-or settings are open. It moves and hides with the rest of that layout. Handle
-`panel_action_clicked` on the registered client, change the state in your mod,
-and update the same action with the new `pressed` value.
+If you're making a different kind of barrier, declare its own participant
+policy and bind a Scene Mode action to it. SceneZOI resolves the automatic
+setting before the scene plays and publishes the committed state on its events.
 [Scene Mode panel actions](addon-controls.md#scene-mode-panel-actions)
-
-If a compatible pack supplies a registered variant for the protected mesh, use
-`set_attachment_variant_override` with `replace_existing = true` on the
-participant's `body_region` slot. It swaps the mesh when the scene would
-already attach it, including in manual sessions and sessions started by HZoi
-Gameplay or another add-on. Use `clear_attachment_variant_override` when
-protection is removed so SceneZOI can restore the prior selection. Track
-protection separately from the visual and wait for appearance readiness before
-showing the swap as applied. Choose the variant using the pack's compatibility
-information.
-[Temporary attachment variants](appearance-variants.md#temporary-attachment-variants-from-integrations)
-
-If pregnancy and STI add-ons both use protection, let one own the control and
-share that protection state through their own integration.
 
 A partner could ask to use a condom, ask to remove it, object to a change,
 or end the encounter. A risk-taking Zoi could get a thrill and a cautious
@@ -192,8 +179,12 @@ Record the action, direction and protection state for each visit. Follow
 an entered scene from a sampled one. For example, compare
 `result_facts.playing_game_seconds` in snapshots before and after an observed
 interval. It advances during gameplay playback, so a pause doesn't add
-exposure. When protection changes, keep the earlier interval and start a new
-one. The final `played_scenes` list helps check whether an action played,
+exposure. With Barrier Protection installed, read the `barrier_protection.external`
+policy from the event. Use the vaginal or anal action's actor as the wearer,
+or the target for fellatio, deep-throating and penile licking. Watch committed
+policy changes through `addon_control_changed` and `appearance_changed`.
+When the wearer's `on` value changes, keep the earlier interval and start a
+new one. The final `played_scenes` list helps check whether an action played,
 but it can't reconstruct every protection change.
 [Playback and history fields](addon-controls.md#observation-and-outcomes)
 
