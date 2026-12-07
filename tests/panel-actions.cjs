@@ -29,6 +29,7 @@ const state = {active: true, playing: true, interactive: true, client: 'ui.1', s
     token: 'scene.1', revision: 4, generation: 1};
 const requests = [];
 let response;
+let nextWrite;
 let layoutChanges = 0;
 let reads = 0;
 function frame(rows, ack = 0, overrides = {}) {
@@ -51,7 +52,9 @@ const panel = context.window.SceneZOIPanelActions.create({
     write(key, packet) {
         assert.equal(key, 'panel_action');
         requests.push(packet.split('|'));
-        return Promise.resolve();
+        const result = nextWrite;
+        nextWrite = undefined;
+        return Promise.resolve(result);
     },
 });
 async function settle() {
@@ -60,6 +63,11 @@ async function settle() {
 async function poll() {
     panel.poll();
     await settle();
+}
+function deferred() {
+    let resolve, reject;
+    const promise = new Promise((resolved, rejected) => { resolve = resolved; reject = rejected; });
+    return {promise, resolve, reject};
 }
 async function verify() {
     response = {value: frame([action], 0, {token: 'other.scene'})};
@@ -254,6 +262,80 @@ async function verify() {
     await poll();
     assert.equal(displayedPolicy().children[1].textContent, 'OFF', 'A refused click restores the authoritative label');
     assert(displayedPolicy().disabled, 'Rollback paints before releasing the button');
+    paints.shift()();
+    paints.shift()();
+    assert(!displayedPolicy().disabled);
+
+    state.generation++;
+    response = {value: frame([policy])};
+    await poll();
+    timers.length = 0;
+    displayedPolicy().click();
+    const delayedAck = Number(requests.at(-1)[4]);
+    const preTimeoutRead = deferred();
+    const postTimeoutRead = deferred();
+    response = preTimeoutRead.promise;
+    panel.poll();
+    response = postTimeoutRead.promise;
+    timers.find(timer => timer.delay === 4000).callback();
+    assert.equal(displayedPolicy().children[1].textContent, 'ON', 'A timed-out prediction is restored');
+    preTimeoutRead.resolve({value: frame([policy])});
+    await settle();
+    assert.equal(paints.length, 0, 'A reply to a pre-timeout read cannot unlock a click with no receipt');
+    postTimeoutRead.resolve({value: frame([committed], delayedAck)});
+    await settle();
+    assert.equal(displayedPolicy().children[1].textContent, 'OFF');
+    assert(displayedPolicy().disabled);
+    paints.shift()();
+    paints.shift()();
+    assert(!displayedPolicy().disabled);
+
+    const lostWrite = deferred();
+    nextWrite = lostWrite.promise;
+    displayedPolicy().click();
+    const lostWriteAck = Number(requests.at(-1)[4]);
+    const readAfterError = deferred();
+    response = readAfterError.promise;
+    lostWrite.reject(new Error('reply lost after write'));
+    await settle();
+    assert.equal(displayedPolicy().children[1].textContent, 'OFF', 'A failed write restores the last known state');
+    assert.equal(paints.length, 0, 'A failed write reply needs authoritative reconciliation before releasing the button');
+    response = {value: frame([{...policy, ticket:111}], lostWriteAck)};
+    readAfterError.resolve(response);
+    await settle();
+    assert.equal(displayedPolicy().children[1].textContent, 'ON', 'A lost write reply does not erase a committed choice');
+    assert(displayedPolicy().disabled);
+    paints.shift()();
+    paints.shift()();
+    assert(!displayedPolicy().disabled);
+
+    displayedPolicy().click();
+    const oldFocusAck = Number(requests.at(-1)[4]);
+    const oldFocusToken = state.token;
+    response = {value: frame([{...committed, ticket:112}], oldFocusAck)};
+    await poll();
+    const abandonedPaint = paints.shift();
+    const abandonedRead = deferred();
+    response = abandonedRead.promise;
+    panel.poll();
+
+    state.generation++;
+    state.token = 'different.wearer';
+    response = {value: frame([policy])};
+    await poll();
+    assert.equal(displayedPolicy().children[1].textContent, 'ON', 'A pending preview never transfers to another wearer');
+    displayedPolicy().click();
+    const newFocusClick = requests.at(-1);
+    const countNewFocus = requests.length;
+    abandonedRead.resolve({value: frame([committed], oldFocusAck, {token:oldFocusToken})});
+    abandonedPaint();
+    paints.shift()();
+    await settle();
+    displayedPolicy().click();
+    assert.equal(requests.length, countNewFocus, 'A previous focus read or paint cannot release the current lock');
+    assert.equal(newFocusClick[6], 'different.wearer');
+    response = {value: frame([committed], Number(newFocusClick[4]))};
+    await poll();
     paints.shift()();
     paints.shift()();
     assert(!displayedPolicy().disabled);

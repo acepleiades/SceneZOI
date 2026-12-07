@@ -3,6 +3,7 @@
 local Attachment = require("SceneZOI.Attachment")
 local Body = require("SceneZOI.BodyRegion")
 local Diagnostics = require("SceneZOI.Diagnostics")
+local Config = require("SceneZOI.Config")
 local Binding = require("SceneZOI.Binding")
 local OutfitState = require("SceneZOI.OutfitState")
 local Gaze = require("SceneZOI.Gaze")
@@ -208,14 +209,25 @@ local function add(host, session, loaded_item)
     host.items[#host.items + 1] = item
 end
 
-local function discard_standby(item)
-    if not item.mesh_standby then return end
-    Attachment.discard_mesh_swap(item.mesh_standby.context)
+local function discard_standby(host, item)
+    local plan = item.mesh_standby
+    if not plan then return end
     item.mesh_standby = nil
+    local ok = pcall(Attachment.discard_mesh_swap, plan.context)
+    -- A hidden spare can be retried independently of the visible attachment.
+    if not ok then host.retiring_mesh_standbys[item.owner_id] = plan.context end
 end
 
-local function restore_item(item)
-    discard_standby(item)
+local function retry_standby_cleanup(host, errors)
+    for owner, context in pairs(host.retiring_mesh_standbys) do
+        local ok, err = pcall(Attachment.discard_mesh_swap, context)
+        if ok then host.retiring_mesh_standbys[owner] = nil
+        elseif errors then errors[#errors + 1] = tostring(err) end
+    end
+end
+
+local function restore_item(host, item)
+    discard_standby(host, item)
     item.engine.restore(item.context)
 end
 
@@ -223,7 +235,7 @@ local function retire(host, retiring)
     local errors = {}
     for key, item in pairs(retiring or {}) do
         local ok, err = true, nil
-        if not item.restored then ok, err = pcall(restore_item, item) end
+        if not item.restored then ok, err = pcall(restore_item, host, item) end
         if ok then
             item.restored = true
             if host.retained[key] == item then host.retained[key] = nil end
@@ -236,7 +248,9 @@ end
 
 function M.new(session, loaded)
     session.retained_subsystems = session.retained_subsystems or {}
-    local host = setmetatable({items = {}, retained = session.retained_subsystems, session=session}, M)
+    session.retiring_mesh_standbys = session.retiring_mesh_standbys or {}
+    local host = setmetatable({items = {}, retained = session.retained_subsystems,
+        retiring_mesh_standbys = session.retiring_mesh_standbys, session = session}, M)
     -- Loading is read-only. Retire the outgoing selected replacement only after
     -- the caller has committed to the handoff and held its outgoing body tracks.
     retire(host, loaded.retiring)
@@ -249,7 +263,7 @@ function M:refresh_appearance(loaded)
     local existing, desired, retiring = {}, {}, copy(loaded.retiring or {})
     for _, item in ipairs(self.items) do
         if item.engine.id == "attachment" then
-            discard_standby(item)
+            discard_standby(self, item)
             existing[item.key] = item
         end
     end
@@ -306,7 +320,7 @@ function M:plan_mesh_swap(target, participant)
     local current = self.session.node
     local slots = (target._attachment_slots or {})[participant.role] or {}
     local spec = (target.attachments or {})[slots.body_region]
-    if not item or not spec or slots.body_region == item.id or not spec.body_profile or
+    if not item or self.retiring_mesh_standbys[item.owner_id] or not spec or slots.body_region == item.id or not spec.body_profile or
         not V.equal(current._body_variants, target._body_variants) or
         not same_other_attachments(current, target, item.id) or not same_other_attachments(target, current, slots.body_region) then
         return
@@ -314,14 +328,16 @@ function M:plan_mesh_swap(target, participant)
     local saved = item.mesh_standby
     if saved and saved.context.node.attachment_id == slots.body_region and V.equal(saved.context.node.attachment, spec) then
         if Attachment.mesh_swap_eligible(item.context, saved.context) then return saved end
-        discard_standby(item)
+        discard_standby(self, item)
+        if self.retiring_mesh_standbys[item.owner_id] then return end
     end
     local effective = copy(target)
     effective.attachment, effective.attachment_id = spec, slots.body_region
     local asset, clip, duration = Attachment.load(effective, self.session.duration)
     local context = {node=effective, attachment_asset=asset, attachment_animation=clip, attachment_duration=duration}
     if not Attachment.mesh_swap_eligible(item.context, context) then return end
-    discard_standby(item)
+    discard_standby(self, item)
+    if self.retiring_mesh_standbys[item.owner_id] then return end
     local plan = {item=item, context=context}
     item.mesh_standby = plan
     return plan
@@ -334,7 +350,7 @@ function M:warm_mesh_swap(plan, position)
 end
 
 function M:cancel_mesh_swap(plan)
-    if plan.item.mesh_standby == plan then discard_standby(plan.item) end
+    if plan.item.mesh_standby == plan then discard_standby(self, plan.item) end
 end
 
 function M:commit_mesh_swap(plan, position)
@@ -488,7 +504,15 @@ function M:body_visibility(participant, mesh, asset)
     return result
 end
 
-function M:guard()
+function M:guard(dt)
+    if next(self.retiring_mesh_standbys) then
+        local age = (self.session.mesh_standby_cleanup_age or 0) + (dt or 0)
+        if age >= Config.heartbeat_interval then
+            retry_standby_cleanup(self)
+            age = 0
+        end
+        self.session.mesh_standby_cleanup_age = age
+    end
     -- A covering outfit deliberately prevents attachment creation. Its native
     -- body mask still needs protection throughout/after appearance handoffs.
     local session=self.session;local seen={};local bindings=session.bindings
@@ -509,7 +533,7 @@ end
 function M:begin_outfit(change)
     for _, item in ipairs(self.items) do
         if item.owner_id == change.participant.id and item.engine.begin_outfit then
-            discard_standby(item)
+            discard_standby(self, item)
             item.engine.begin_outfit(item.context, change.participant, change)
         end
     end
@@ -519,33 +543,34 @@ function M:enter()
     for _, item in ipairs(self.items) do item.engine.enter(item.context) end
 end
 
-local function restore(items)
+local function restore(host, items, closing)
     local errors = {}
     for index = #items, 1, -1 do
         local item = items[index]
         if not item.restored then
-            local ok, err = pcall(restore_item, item)
+            local ok, err = pcall(restore_item, host, item)
             if ok then item.restored = true else errors[#errors + 1] = tostring(err) end
         end
     end
+    if closing then retry_standby_cleanup(host, errors) end
     if #errors > 0 then error(table.concat(errors, "; ")) end
 end
 
 function M:leave_node()
     local temporary = {}
     for _, item in ipairs(self.items) do
-        discard_standby(item)
+        discard_standby(self, item)
         if item.engine.leave_node then item.engine.leave_node(item.context) end
         if not item.retain_for_session then temporary[#temporary + 1] = item end
     end
-    restore(temporary)
+    restore(self, temporary)
 end
 
 function M:restore()
     local items, seen = {}, {}
     for _, item in ipairs(self.items) do items[#items + 1] = item; seen[item] = true end
     for _, item in pairs(self.retained) do if not seen[item] then items[#items + 1] = item end end
-    restore(items)
+    restore(self, items, true)
 end
 
 function M:tracks(session)

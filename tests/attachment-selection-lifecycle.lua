@@ -193,4 +193,49 @@ ordinary.attachments[region_id]._integration_variant=nil
 local ordinary_session={node=ordinary,duration=3,participants={first,second},bindings={first=first,second=second}}
 local ordinary_host=Host.new(ordinary_session,Host.load(ordinary,3,ordinary_session))
 assert(ordinary_host:prepare(ordinary_session),'A missing authored optional presentation must remain non-fatal')
-print('Attachment selection lifecycle passed: deferred retirement, independent owners, stable reuse, missing assets, retryable replacement cleanup, explicit none, retained props and idempotent Exit.')
+
+-- The hidden spare may become invalid between frames or while its owner changes appearance.
+local attachment_engine=package.loaded['SceneZOI.Attachment']
+local cleanup_ready=false
+local cleanup_attempts=0
+attachment_engine.sample=function(context) assert(not context.invalid,'Lost hidden mesh') end
+attachment_engine.mesh_swap_eligible=function()return true end
+attachment_engine.discard_mesh_swap=function(context)
+ cleanup_attempts=cleanup_attempts+1
+ assert(cleanup_ready,'Transient hidden mesh cleanup failure')
+ context.discarded=true
+end
+local swap_session={node=node,duration=3,participants={first,second},bindings={first=first,second=second}}
+local swap_host=Host.new(swap_session,Host.load(node,3,swap_session))
+assert(swap_host:prepare(swap_session))
+local active=swap_session.retained_subsystems['attachment:test.original.first']
+local active_mesh=active.context.attachment
+active.context.body_region={}
+local spare={item=active, context={invalid=true}, ready=true}
+active.mesh_standby=spare
+assert(swap_host:sample_mesh_standbys(1)==spare)
+swap_host:cancel_mesh_swap(spare)
+assert(not active.mesh_standby and not spare.context.discarded and not active_mesh.destroyed)
+local alternate=V.copy(node)
+alternate.attachments['test.original.first']=nil
+alternate.attachments['test.alternate.first']=spec('first','alternate',true)
+alternate._attachment_slots.first.body_region='test.alternate.first'
+assert(not swap_host:plan_mesh_swap(alternate, first),'Do not allocate another spare until the failed cleanup finishes')
+swap_host:leave_node()
+local next_swap_host=Host.new(swap_session,Host.load(node,3,swap_session))
+assert(next_swap_host:prepare(swap_session) and active.context.attachment==active_mesh)
+for _=1,120 do next_swap_host:guard(.005) end
+assert(cleanup_attempts==1 and not spare.context.discarded and not active_mesh.destroyed)
+next_swap_host:guard(.5)
+assert(cleanup_attempts==2 and not spare.context.discarded)
+cleanup_ready=true
+next_swap_host:guard(1)
+assert(cleanup_attempts==3 and spare.context.discarded and next_swap_host:plan_mesh_swap(alternate,first))
+local last_spare=active.mesh_standby.context
+cleanup_ready=false
+assert(not pcall(next_swap_host.restore,next_swap_host) and active_mesh.destroyed and not last_spare.discarded,
+ 'Exit restores the active component even if it must retry hidden standby cleanup')
+cleanup_ready=true
+next_swap_host:restore()
+assert(last_spare.discarded)
+print('Attachment selection lifecycle passed: deferred retirement, independent owners, stable reuse, missing assets, retained props, and retryable cleanup of active and hidden replacements.')

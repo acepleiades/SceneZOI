@@ -89,7 +89,7 @@
         create: function (options) {
             var container = options.container, bottom = options.bottomContainer, frame = null, reading = null;
             var pending = null, rendered = null, buttons = [];
-            var counter = Date.now() * 1000;
+            var counter = Date.now() * 1000, readSerial = 0;
 
             function bound(frame, state) {
                 return frame && state.active && state.token && frame.client === state.client &&
@@ -105,6 +105,15 @@
                 afterPaint(function () {
                     if (pending === request) { pending = null; render(); }
                 });
+            }
+
+            function recoverPolicy(request) {
+                if (pending !== request || request.settling || request.recoverAfter !== undefined) return;
+                // A write without a receipt may still have reached the host.
+                // Restore the latest known state and reconcile with a new read.
+                request.preview = false;
+                request.recoverAfter = readSerial;
+                poll();
             }
 
             // A receipt can arrive a few frames before an add-on publishes its
@@ -141,19 +150,14 @@
                 options.write('panel_action', packet).then(function () {
                     if (!request.policy) followClick(request);
                 }, function () {
-                    if (request.policy) settlePolicy(request);
+                    if (request.policy) recoverPolicy(request);
                     else if (pending === request) { pending = null; render(); }
                 });
                 if (request.policy) setTimeout(function () { followClick(request); }, 0);
                 setTimeout(function () {
                     if (pending !== request) return;
-                    if (request.policy) {
-                        // Drop the prediction on a lost receipt. Require a new
-                        // authoritative sample before releasing a live button.
-                        request.expired = true;
-                        request.preview = false;
-                        poll();
-                    } else { pending = null; render(); }
+                    if (request.policy) recoverPolicy(request);
+                    else { pending = null; render(); }
                 }, 4000);
             }
             function display(dock, show) {
@@ -244,7 +248,7 @@
                 var now = Date.now();
                 if (!state.active || !state.token || reading && now - reading.started < 2000 &&
                     reading.generation === state.generation) return;
-                var request = {started:now, generation:state.generation};
+                var request = {started:now, generation:state.generation, serial:++readSerial};
                 reading = request;
                 return options.cfg('uimod.cfg_load', 'panel_actions_state').then(function (data) {
                     if (reading !== request) return;
@@ -255,14 +259,19 @@
                         (frame.binding === next.binding && frame.ack > next.ack))) return;
                     frame = next;
                     if (pending && frame.binding !== pending.frame.binding) pending = null;
-                    if (pending && (frame.ack >= pending.count || pending.expired)) {
+                    if (pending && (frame.ack >= pending.count ||
+                        (pending.recoverAfter !== undefined && request.serial > pending.recoverAfter))) {
                         if (pending.policy) {
                             var row = frame.rows.find(function (item) { return item.id === pending.rowId; });
                             if (!row || row.enabled) settlePolicy(pending);
                         } else pending = null;
                     }
                     render();
-                }).catch(function () {}).then(function () { if (reading === request) reading = null; });
+                }).catch(function () {}).then(function () {
+                    if (reading !== request) return;
+                    reading = null;
+                    if (pending && !pending.settling && pending.recoverAfter === request.serial) poll();
+                });
             }
             return {poll:poll, render:render};
         }

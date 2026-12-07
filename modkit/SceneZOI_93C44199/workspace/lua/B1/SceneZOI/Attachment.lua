@@ -448,7 +448,14 @@ function M.commit_mesh_swap(active, staged, position)
 end
 
 function M.discard_mesh_swap(staged)
-    if staged then destroy_component(staged, "attachment") end
+    local attachment = staged and staged.attachment
+    if not attachment then return end
+    local known, valid = pcall(function() return UE.UKismetSystemLibrary.IsValid(attachment.component) end)
+    if known and valid == false then
+        staged.attachment = nil
+        return
+    end
+    destroy_component(staged, "attachment")
 end
 
 local function apply_rotation(session, bone, rotation)

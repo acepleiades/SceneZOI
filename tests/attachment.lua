@@ -373,4 +373,11 @@ standby=anatomy.commit_mesh_swap(old_context,standby,.75)
 assert(old_context.attachment.component==old_mesh and old_mesh.bHiddenInGame and old_mesh.position==.75)
 anatomy.discard_mesh_swap(standby)
 assert(next_mesh.destroyed and not old_mesh.destroyed and old_context.body_region==body)
+
+-- An actor rebuild may have already destroyed the optional component.
+UE.UKismetSystemLibrary = {IsValid=function(value) return value ~= next_mesh end}
+function next_mesh:K2_DestroyComponent() error("Cannot destroy an invalid native component") end
+standby.attachment = {actor=actor, component=next_mesh}
+anatomy.discard_mesh_swap(standby)
+assert(not standby.attachment and not old_mesh.destroyed and old_context.body_region == body)
 print("Live mesh swap passed: exact skeleton, hidden preparation, shared time and body coverage, rollback, standby reuse and cleanup.")

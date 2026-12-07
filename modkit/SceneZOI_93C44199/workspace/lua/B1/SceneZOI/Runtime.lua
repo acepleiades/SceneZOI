@@ -384,11 +384,11 @@ local function publish_plan(current)
     current.plan_state = packet
 end
 
-local function guard_presentation(current)
+local function guard_presentation(current, dt)
     -- Native merging normally omits clothing-covered body regions. Unmerged
     -- bodies need that same mask before region attachments add their own mask.
     local ready = ClothingCoverage.guard(current)
-    current.subsystems:guard()
+    current.subsystems:guard(dt)
     return ready
 end
 
@@ -1524,7 +1524,7 @@ local function advance(current, dt)
         notify(current, 'appearance_changing')
         publish_phase(current, 'preparing', 'ok')
     end
-    local clothing_ready = guard_presentation(current)
+    local clothing_ready = guard_presentation(current, dt)
     if has_panel(current) then
         current.ui_age = current.ui_age + dt
         if current.ui_age > Config.lease_timeout then stop_session(current, "ui_disconnected"); return end
@@ -1803,6 +1803,7 @@ end
 
 local function resolve_appearance(current, selections, candidates, policy_modes)
     local target = Catalog.get(current.node.id, current, true)
+    candidates = candidates or Control.attachment_candidates(current)
     Catalog.resolve_appearance(target, current.participants, selections, candidates, current, policy_modes)
     return target
 end
@@ -1834,7 +1835,7 @@ local function change_appearance_baseline(current,selections)
     local V = require('SceneZOI.DataValidation')
     assert(not current.preparing and not current.stopping, 'session_not_ready')
     if V.equal(current.appearance_selections or {}, selections) then return {accepted=true,unchanged=true,temporary=true} end
-    local target = resolve_appearance(current,selections,Control.attachment_candidates(current))
+    local target = resolve_appearance(current,selections)
     return refresh_appearance(current,target,selections)
 end
 
@@ -1900,8 +1901,7 @@ local function prewarm_policy_mesh(current)
             local ok, plan = pcall(function()
                 local mode = row.on and 'off' or 'on'
                 local modes = require('SceneZOI.ParticipantPolicies').modes(current, id, person.id, mode)
-                local target = resolve_appearance(current, current.appearance_selections,
-                    Control.attachment_candidates(current), modes)
+                local target = resolve_appearance(current, current.appearance_selections, nil, modes)
                 return current.subsystems:plan_mesh_swap(target, person)
             end)
             if ok and plan then return end
@@ -1932,7 +1932,7 @@ function M.api_set_participant_policy(current, policy_id, participant, mode, add
     assert(policy and policy.addon_id == addon_id, 'participant_policy_unavailable')
     local started = host_diagnostic_seconds
     local modes = require('SceneZOI.ParticipantPolicies').modes(current, policy_id, participant.id, mode)
-    local target = resolve_appearance(current,current.appearance_selections,Control.attachment_candidates(current),modes)
+    local target = resolve_appearance(current,current.appearance_selections,nil,modes)
     if not same_attachment_variants(current, target) then
         local plan = current.subsystems:plan_mesh_swap(target, participant)
         if plan then
@@ -1985,11 +1985,15 @@ function M.api_attachment_variant_override(current,key,participant,slot,variant_
 end
 
 function M.reconcile_attachment_variants(current,dt)
-    if not current.attachment_overrides_dirty or current.preparing or current.stopping or current.participant_policy_swap then return end
+    if not current.attachment_overrides_dirty or current.preparing or current.stopping then return end
+    if current.participant_policy_swap then
+        -- Its resolved target can still reference a released attachment lease.
+        fail_policy_swap(current, current.participant_policy_swap, 'attachment_overrides_changed')
+    end
     current.attachment_override_retry = (current.attachment_override_retry or 0) - dt
     if current.attachment_override_retry > 0 then return end
     local ok,err = pcall(function()
-        local target = resolve_appearance(current,current.appearance_selections,Control.attachment_candidates(current))
+        local target = resolve_appearance(current,current.appearance_selections)
         refresh_attachment_variants(current,target)
     end)
     if ok then
@@ -2024,7 +2028,7 @@ function M.reject_attachment_variant_override(current,failure)
         variant_id=row and row.variant_id,attachment_id=failure.attachment_id,attachment_mesh=failure.attachment_mesh,
         body_profile=failure.body_profile,component_mode=failure.component_mode,
         native_wait=failure.native_wait and Diagnostics.detail(failure.native_wait),code=failure.code,detail=detail})
-    local target = resolve_appearance(current,current.appearance_selections,Control.attachment_candidates(current))
+    local target = resolve_appearance(current,current.appearance_selections)
     refresh_appearance(current,target,nil,true)
 end
 
