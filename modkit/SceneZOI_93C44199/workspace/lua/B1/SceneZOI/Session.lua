@@ -96,6 +96,7 @@ function M.snapshot(current)
         session_restrictions=require('SceneZOI.DataValidation').copy(current.session_restrictions),
         content_rating=current.node.content_rating,tags=require('SceneZOI.DataValidation').copy(current.node.tags or {}),
         participant_tags=require('SceneZOI.DataValidation').copy(current.node.participant_tags or {}),
+        participant_policies=require('SceneZOI.ParticipantPolicies').snapshot(current),
         actions=require('SceneZOI.DataValidation').copy(current.node.actions or {}),
         furniture_id=current.furniture and current.furniture.id,
         furniture_pair_id=current.furniture and current.furniture.selected_pair_id,

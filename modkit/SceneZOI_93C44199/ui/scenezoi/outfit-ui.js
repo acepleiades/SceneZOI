@@ -9,7 +9,8 @@
         return decodeURIComponent(value.replace(/../g, function (byte) { return '%' + byte; }));
     }
     window.SceneZOIOutfitUI = {create: function (options) {
-        var root = options.root, actions = options.actions, opened = false, choosing = false, selected = null;
+        var root = options.root, actions = options.actions, bottomActions = options.bottomActions;
+        var opened = false, choosing = false, selected = null;
         var dockMargin = 0, preferredWidth = 0;
         var mode = 'outfit', personality = {}, personalityCount = 0, personalityAck = 0, personalityPending = null, personalityReading = false;
         var sessionKey = '', participants = [], count = 0, pending = null, reading = false, quickOutfitUntil = 0;
@@ -58,15 +59,21 @@
             serverBusy = true; serverRevision = 0; quickOutfitUntil = 0; listMarkup = null; selectorMarkup = null;
             outfitMessage='';personalityMessage='';mode = 'outfit'; personality = Object.create(null); library = {sets:Object.create(null)}; personalityCount = state().counterBase || 0; personalityAck = 0; personalityPending = null; expressionMarkup = null; expressionChoosing = false;
         }
-        function hasActionsDock() {
+        function visibleDocks() {
             var presentation = window.SceneZOIPanel && window.SceneZOIPanel.snapshot();
-            return actions && actions.style.display === 'flex' && (!presentation || !presentation.compact);
+            if (presentation && presentation.compact) return [];
+            return [actions, bottomActions].filter(function (dock) { return dock && dock.style.display === 'flex'; });
         }
-        function fitDock(vw, taskWidth, panelOpen) {
+        function fitDock(vw, taskWidth, panelOpen, docks, bottomLayout) {
             var gap = 10, configGap = panelOpen ? gap : 0;
             var room = Math.max(3, vw - taskWidth - configGap - gap);
-            var actionWidth = Math.min(170, Math.max(72, Math.floor(room * .24)), room - 2);
-            var panelRoom = room - actionWidth;
+            var hasTop = docks.indexOf(actions) !== -1;
+            var bottomWidth = bottomLayout === 'full' ? 136 : bottomLayout === 'solo' ? 80 : 0;
+            var separate = bottomWidth > 0 && hasTop;
+            var sharedRoom = Math.max(3, room - bottomWidth - (separate ? gap : 0));
+            var actionWidth = Math.min(hasTop ? 170 : 144, Math.max(72, Math.floor(sharedRoom * .24)), sharedRoom - 2);
+            var columnsWidth = bottomWidth ? bottomWidth + (separate ? gap + actionWidth : 0) : actionWidth;
+            var panelRoom = Math.max(2, room - columnsWidth);
             if (!preferredWidth) preferredWidth = root.offsetWidth;
             var wanted = parseFloat(root.style.width) || preferredWidth;
             var configurationWidth = 0;
@@ -75,19 +82,22 @@
                     Math.min(wanted, Math.max(1, Math.floor(panelRoom * .45)));
             }
             root.style.maxWidth = Math.min(wanted, panelRoom - configurationWidth) + 'px';
-            var groupWidth = root.offsetWidth + taskWidth + configGap + configurationWidth + gap + actionWidth;
+            var groupWidth = root.offsetWidth + taskWidth + configGap + configurationWidth + gap + columnsWidth;
             // Offset only the rendered group. The scaffold keeps the user's saved position and size.
             var left = root.offsetLeft - dockMargin;
             dockMargin = Math.max(0, Math.min(left, vw - groupWidth)) - left;
             root.style.marginLeft = dockMargin + 'px';
-            return {configurationWidth:configurationWidth, actionWidth:actionWidth, gap:gap};
+            return {configurationWidth:configurationWidth, actionWidth:actionWidth, bottomWidth:bottomWidth,
+                separate:separate, gap:gap};
         }
         function layout() {
             var vw = window.innerWidth || 1920, vh = window.innerHeight || 1080;
             var borderX = root.clientLeft || 0, borderY = root.clientTop || 0;
             var taskWidth = options.tasks ? options.tasks.width() : 0;
             var panelOpen = panel.style.display === 'flex';
-            var dock = hasActionsDock() ? fitDock(vw, taskWidth, panelOpen) : null;
+            var docks = visibleDocks();
+            var bottomLayout = docks.indexOf(bottomActions) !== -1 ? bottomActions.getAttribute('data-panel-layout') : null;
+            var dock = docks.length ? fitDock(vw, taskWidth, panelOpen, docks, bottomLayout) : null;
             if (!dock && preferredWidth) {
                 preferredWidth = 0; dockMargin = 0;
                 root.style.marginLeft = ''; root.style.maxWidth = '';
@@ -102,15 +112,35 @@
             tools.style.left = -borderX + 'px'; tools.style.top = (Math.max(-40, -root.offsetTop) - borderY) + 'px';
             if (dock) {
                 var right = w + taskWidth + (panelOpen ? 10 + configurationWidth : 0);
-                actions.style.left = (right + dock.gap - borderX) + 'px';
-                actions.style.width = dock.actionWidth + 'px';
-                actions.style.maxHeight = Math.min(root.offsetHeight, Math.max(20, vh - 20)) + 'px';
-                actions.style.top = (Math.max(10 - root.offsetTop, Math.min(0, vh - 10 - root.offsetTop - actions.offsetHeight)) - borderY) + 'px';
+                var groupTop = root.offsetTop;
+                var groupBottom = root.offsetTop + root.offsetHeight;
+                if (panelOpen) {
+                    var configTop = root.offsetTop + borderY + parseFloat(panel.style.top);
+                    groupTop = Math.min(groupTop, configTop);
+                    groupBottom = Math.max(groupBottom, configTop + h);
+                }
+                var top = Math.max(10, groupTop);
+                var bottom = Math.min(vh - 10, groupBottom);
+                var availableHeight = bottom - top;
+                // Other add-ons can keep their column beside a full-height roster.
+                var stacked = docks.length === 2 && !dock.separate;
+                var dockHeight = Math.max(1, stacked ? Math.floor((availableHeight - 8) / 2) : availableHeight);
+                docks.forEach(function (item) {
+                    var isBottom = item === bottomActions;
+                    var full = isBottom && bottomLayout === 'full';
+                    var extra = isBottom && dock.separate ? dock.actionWidth + dock.gap : 0;
+                    item.style.left = (right + dock.gap + extra - borderX) + 'px';
+                    item.style.width = (isBottom && dock.bottomWidth ? dock.bottomWidth : dock.actionWidth) + 'px';
+                    item.style.height = full ? root.offsetHeight + 'px' : '';
+                    item.style.maxHeight = isBottom && dock.bottomWidth ? '' : (isBottom ? Math.min(202, dockHeight) : dockHeight) + 'px';
+                    var y = full ? root.offsetTop : isBottom ? bottom - item.offsetHeight : top;
+                    item.style.top = (y - root.offsetTop - borderY) + 'px';
+                });
             }
-            return dock;
+            return docks;
         }
         function bounds() {
-            var dock = layout();
+            var docks = layout();
             var x = root.offsetLeft, y = root.offsetTop, right = x + root.offsetWidth, bottom = y + root.offsetHeight;
             if (options.tasks) {
                 var tb=options.tasks.bounds();
@@ -122,12 +152,12 @@
                 x = Math.min(x, px); y = Math.min(y, py);
                 right = Math.max(right, px + parseFloat(panel.style.width)); bottom = Math.max(bottom, py + parseFloat(panel.style.height));
             }
-            if (dock) {
-                var ax = root.offsetLeft + (root.clientLeft || 0) + parseFloat(actions.style.left);
-                var ay = root.offsetTop + (root.clientTop || 0) + parseFloat(actions.style.top);
+            docks.forEach(function (item) {
+                var ax = root.offsetLeft + (root.clientLeft || 0) + parseFloat(item.style.left);
+                var ay = root.offsetTop + (root.clientTop || 0) + parseFloat(item.style.top);
                 y = Math.min(y, ay);
-                right = Math.max(right, ax + actions.offsetWidth); bottom = Math.max(bottom, ay + actions.offsetHeight);
-            }
+                right = Math.max(right, ax + item.offsetWidth); bottom = Math.max(bottom, ay + item.offsetHeight);
+            });
             return [x, y, right - x, bottom - y];
         }
         // The scaffold reports only its own rectangle while dragging/resizing.

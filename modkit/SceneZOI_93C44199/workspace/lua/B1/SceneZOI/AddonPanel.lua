@@ -6,7 +6,7 @@ local Protocol = require("SceneZOI.Protocol")
 local V = require("SceneZOI.DataValidation")
 
 local M = {}
-local maximum_actions, last_ticket = 8, 0
+local dock_limits, last_ticket = {top = 8, bottom = 128}, 0
 local ratings = {GENERAL = true, SUGGESTIVE = true, EXPLICIT = true}
 
 local function write(key, value)
@@ -40,23 +40,67 @@ local function matches(action, session)
     return not action.content_rating or action.content_rating == session.node.content_rating
 end
 
-function M.set(session, owner, args)
+local function enabled(session, values)
+    return values.enabled and not (values.policy_control and session.participant_policy_swap)
+end
+
+local function label(value)
+    V.name(value)
+    assert(#value <= 120 and not value:find("%c") and not value:find("\226\128[\168\169]") and
+        (not utf8 or utf8.len(value)), "Invalid panel action label")
+    return value
+end
+
+local function presentation(session, action)
+    local control = action.values.policy_control
+    if not control then return true, action.values.pressed end
+    local policy = (session.node._participant_policy_state or {})[control.policy_id]
+    local row = policy and policy.visible and policy.participants[control.participant_id]
+    local pressed
+    if row then
+        local field = control.toggle == "auto" and "auto" or "on"
+        pressed = row[field]
+    end
+    if action.policy_pressed ~= pressed then
+        last_ticket = last_ticket + 1
+        action.policy_pressed, action.ticket = pressed, last_ticket
+    end
+    return pressed ~= nil, pressed
+end
+
+function M.set(session, owner, args, policy_control)
     local id = V.id(args.action_id)
-    local label = V.name(args.label)
-    assert(#label <= 120 and not label:find("%c") and not label:find("\226\128[\168\169]") and
-        (not utf8 or utf8.len(label)), "Invalid panel action label")
+    local title = label(args.label)
+    local dock = args.dock or "top"
+    assert(dock_limits[dock], "Invalid panel action dock")
+    if args.group_id ~= nil then
+        assert(dock == "bottom", "Panel action groups require the bottom dock")
+        V.id(args.group_id)
+    end
+    if args.group_label ~= nil then
+        assert(args.group_id, "Panel action group labels require a group ID")
+        label(args.group_label)
+    end
+    if args.icon ~= nil then assert(dock == "bottom" and args.icon == "condom", "Invalid panel action icon") end
+    if args.show_state ~= nil then V.boolean(args.show_state) end
+    assert(not args.show_state or dock == "bottom" and args.pressed ~= nil, "State labels require a bottom-dock toggle")
     if args.enabled ~= nil then V.boolean(args.enabled) end
     if args.pressed ~= nil then V.boolean(args.pressed) end
     if args.content_rating ~= nil then assert(ratings[args.content_rating], "Invalid panel action rating") end
     local layer = Control.layer(session, owner)
     local actions = layer.panel_actions or {}
-    if not actions[id] then
-        local count = 0
-        visit(session, function() count = count + 1 end)
-        assert(count < maximum_actions, "panel_action_limit")
-    end
-    local values = {label = label, pressed = args.pressed, enabled = args.enabled ~= false, content_rating = args.content_rating}
     local previous = actions[id]
+    if not previous or previous.values.dock ~= dock then
+        local count = 0
+        visit(session, function(_, _, action)
+            if action.values.dock == dock then count = count + 1 end
+        end)
+        assert(count < dock_limits[dock], "panel_action_limit")
+    end
+    local values = {label = title, enabled = args.enabled ~= false, content_rating = args.content_rating,
+        dock = dock, group = args.group_id and (owner .. "|" .. args.group_id), group_label = args.group_label,
+        icon = args.icon, show_state = args.show_state == true or nil, policy_control = policy_control}
+    if not policy_control then values.pressed = args.pressed end
     if not (previous and V.equal(previous.values, values)) then
         last_ticket = last_ticket + 1
         actions[id] = {id = previous and previous.id or last_ticket, ticket = last_ticket, values = values}
@@ -74,16 +118,29 @@ end
 
 function M.rows(session)
     local rows = Json.array({})
-    if not ready(session) then return rows end
+    if not session.started or session.stopping then return rows end
+    local interactive = ready(session)
     visit(session, function(owner, id, action)
-        if matches(action.values, session) then
-            local values = action.values
-            rows[#rows + 1] = {id = action.id, ticket = action.ticket, label = values.label, pressed = values.pressed,
-                enabled = values.enabled, order = owner .. "|" .. id}
+        local values = action.values
+        if (interactive or values.dock == "bottom") and matches(values, session) then
+            local visible, pressed = presentation(session, action)
+            if visible then
+                rows[#rows + 1] = {id = action.id, ticket = action.ticket, label = values.label, pressed = pressed,
+                    enabled = interactive and enabled(session, values), order = owner .. "|" .. id,
+                    dock = values.dock == "bottom" and "bottom" or nil, group = values.group, group_label = values.group_label,
+                    icon = values.icon, show_state = values.show_state, policy_toggle = values.policy_control and true or nil}
+            end
         end
     end)
     table.sort(rows, function(a, b) return a.order < b.order end)
-    for _, row in ipairs(rows) do row.order = nil end
+    local group_ids = {}
+    for _, row in ipairs(rows) do
+        row.order = nil
+        if row.group then
+            group_ids[row.group] = group_ids[row.group] or row.id
+            row.group = group_ids[row.group]
+        end
+    end
     return rows
 end
 
@@ -98,8 +155,12 @@ function M.request(session, raw, allowed, clicked)
     session.panel_action_ack = count
     if revision ~= session.revision or not ready(session) then return end
     visit(session, function(owner, id, action)
-        if action.ticket == ticket and action.values.enabled and matches(action.values, session) and allowed() then
-            clicked(owner, id)
+        if action.ticket == ticket and enabled(session, action.values) and matches(action.values, session) then
+            -- Re-resolve the live toggle before accepting the ticket, even if
+            -- the next panel snapshot has not reached the browser yet.
+            if presentation(session, action) and action.ticket == ticket and allowed() then
+                clicked(owner, id, V.copy(action.values.policy_control))
+            end
         end
     end)
 end

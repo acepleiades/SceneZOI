@@ -12,6 +12,7 @@ local Voices = require("SceneZOI.Voices")
 local Traits = require("SceneZOI.Traits")
 local TaskActions = require("SceneZOI.TaskActions")
 local CompletionEffects = require("SceneZOI.CompletionEffects")
+local V = require("SceneZOI.DataValidation")
 local M = {}
 M.__index = M
 
@@ -207,11 +208,22 @@ local function add(host, session, loaded_item)
     host.items[#host.items + 1] = item
 end
 
+local function discard_standby(item)
+    if not item.mesh_standby then return end
+    Attachment.discard_mesh_swap(item.mesh_standby.context)
+    item.mesh_standby = nil
+end
+
+local function restore_item(item)
+    discard_standby(item)
+    item.engine.restore(item.context)
+end
+
 local function retire(host, retiring)
     local errors = {}
     for key, item in pairs(retiring or {}) do
         local ok, err = true, nil
-        if not item.restored then ok, err = pcall(item.engine.restore, item.context) end
+        if not item.restored then ok, err = pcall(restore_item, item) end
         if ok then
             item.restored = true
             if host.retained[key] == item then host.retained[key] = nil end
@@ -236,7 +248,10 @@ function M:refresh_appearance(loaded)
     self.pending_attachment_override = nil
     local existing, desired, retiring = {}, {}, copy(loaded.retiring or {})
     for _, item in ipairs(self.items) do
-        if item.engine.id == "attachment" then existing[item.key] = item end
+        if item.engine.id == "attachment" then
+            discard_standby(item)
+            existing[item.key] = item
+        end
     end
     for _, entry in ipairs(loaded) do
         if entry.engine.id == "attachment" then
@@ -262,6 +277,88 @@ function M:refresh_appearance(loaded)
         if entry.engine.id == "attachment" then add(self, self.session, entry) end
     end
     return self
+end
+
+local function same_other_attachments(first, second, changed)
+    for id, spec in pairs(first.attachments or {}) do
+        if id ~= changed and selected(first, spec.participant, id, spec) then
+            local other = (second.attachments or {})[id]
+            if not other or not selected(second, other.participant, id, other) or not V.equal(spec, other) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
+function M:mesh_swap_item(participant)
+    local slots = (self.session.node._attachment_slots or {})[participant.role] or {}
+    for _, item in ipairs(self.items) do
+        if item.engine.id == "attachment" and item.id == slots.body_region and item.owner_id == participant.id
+            and item.context.attachment and not item.context.attachment.poseable and item.context.body_region then
+            return item
+        end
+    end
+end
+
+function M:plan_mesh_swap(target, participant)
+    local item = self:mesh_swap_item(participant)
+    local current = self.session.node
+    local slots = (target._attachment_slots or {})[participant.role] or {}
+    local spec = (target.attachments or {})[slots.body_region]
+    if not item or not spec or slots.body_region == item.id or not spec.body_profile or
+        not V.equal(current._body_variants, target._body_variants) or
+        not same_other_attachments(current, target, item.id) or not same_other_attachments(target, current, slots.body_region) then
+        return
+    end
+    local saved = item.mesh_standby
+    if saved and saved.context.node.attachment_id == slots.body_region and V.equal(saved.context.node.attachment, spec) then
+        if Attachment.mesh_swap_eligible(item.context, saved.context) then return saved end
+        discard_standby(item)
+    end
+    local effective = copy(target)
+    effective.attachment, effective.attachment_id = spec, slots.body_region
+    local asset, clip, duration = Attachment.load(effective, self.session.duration)
+    local context = {node=effective, attachment_asset=asset, attachment_animation=clip, attachment_duration=duration}
+    if not Attachment.mesh_swap_eligible(item.context, context) then return end
+    discard_standby(item)
+    local plan = {item=item, context=context}
+    item.mesh_standby = plan
+    return plan
+end
+
+function M:warm_mesh_swap(plan, position)
+    assert(plan.item.mesh_standby == plan, "Attachment standby changed")
+    plan.ready = Attachment.warm_mesh_swap(plan.item.context, plan.context, position)
+    return plan.ready
+end
+
+function M:cancel_mesh_swap(plan)
+    if plan.item.mesh_standby == plan then discard_standby(plan.item) end
+end
+
+function M:commit_mesh_swap(plan, position)
+    local item = plan.item
+    assert(item.mesh_standby == plan and plan.ready, "Attachment standby is not ready")
+    local context = item.context
+    plan.context = Attachment.commit_mesh_swap(context, plan.context, position)
+    if self.retained[item.key] == item then self.retained[item.key] = nil end
+    item.id = context.node.attachment_id
+    item.key = "attachment:" .. item.id
+    item.retain_for_session = context.node.attachment.retain_for_session == true
+    if item.retain_for_session then self.retained[item.key] = item end
+end
+
+function M:sample_mesh_standbys(position)
+    for _, item in ipairs(self.items) do
+        local plan = item.mesh_standby
+        if plan then
+            local ok, err
+            if plan.ready then ok, err = pcall(Attachment.sample, plan.context, position)
+            else ok, err = pcall(self.warm_mesh_swap, self, plan, position) end
+            if not ok then return plan, err end
+        end
+    end
 end
 
 function M:enter_appearance()
@@ -412,6 +509,7 @@ end
 function M:begin_outfit(change)
     for _, item in ipairs(self.items) do
         if item.owner_id == change.participant.id and item.engine.begin_outfit then
+            discard_standby(item)
             item.engine.begin_outfit(item.context, change.participant, change)
         end
     end
@@ -426,7 +524,7 @@ local function restore(items)
     for index = #items, 1, -1 do
         local item = items[index]
         if not item.restored then
-            local ok, err = pcall(item.engine.restore, item.context)
+            local ok, err = pcall(restore_item, item)
             if ok then item.restored = true else errors[#errors + 1] = tostring(err) end
         end
     end
@@ -436,6 +534,7 @@ end
 function M:leave_node()
     local temporary = {}
     for _, item in ipairs(self.items) do
+        discard_standby(item)
         if item.engine.leave_node then item.engine.leave_node(item.context) end
         if not item.retain_for_session then temporary[#temporary + 1] = item end
     end

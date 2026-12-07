@@ -11,6 +11,13 @@ function fixture(options = {}) {
   }
   elements['scene-addon-actions'] = {style:{display:'none'}, offsetHeight:96,
     get offsetWidth(){return this.style.display === 'none' ? 0 : parseFloat(this.style.width);}};
+  elements['scene-addon-bottom-actions'] = {style:{display:'none'}, naturalHeight:270,
+    attributes:{}, getAttribute(name){return this.attributes[name] ?? null;}, setAttribute(name,value){this.attributes[name]=value;},
+    get offsetHeight(){
+      return Math.min(Number.parseFloat(this.style.height) || this.naturalHeight,
+        Number.parseFloat(this.style.maxHeight) || Infinity);
+    },
+    get offsetWidth(){return this.style.display === 'none' ? 0 : parseFloat(this.style.width);}};
   for (const suffix of ['', '-editor', '-person', '-mesh', '-bone', '-X', '-Y', '-Z', '-export', '-status']) {
     elements['attachment-preview'+suffix] = {style: {}, addEventListener(){}};
   }
@@ -639,7 +646,9 @@ async function run(){
     assert(tasksUI.rects.at(-1)[2]>=tasksUI.root.offsetWidth*2+152);
     const dock = tasksUI.elements['scene-addon-actions'];
     const config = tasksUI.elements['outfit-panel'];
+    const bottomDock = tasksUI.elements['scene-addon-bottom-actions'];
     dock.style.display = 'flex';
+    bottomDock.style.display = 'flex';
     for (const tab of ['scene-settings','outfit-toggle','view-options']) {
       tasksUI.elements[tab].listeners.click();
       const configRight = parseFloat(config.style.left) + parseFloat(config.style.width);
@@ -647,12 +656,50 @@ async function run(){
         'The dock goes after the task tray and whichever configuration pane is open');
       assert.equal(tasksUI.rects.at(-1)[2], configRight + 10 + dock.offsetWidth,
         'The native hit rectangle ends at the dock');
+      assert.equal(parseFloat(bottomDock.style.left), configRight + 10);
+      assert.equal(parseFloat(bottomDock.style.top) + bottomDock.offsetHeight, tasksUI.root.offsetHeight,
+        'The lower dock follows the bottom right of all visible panes');
+      assert(parseFloat(bottomDock.style.top) >= parseFloat(dock.style.top) + dock.offsetHeight,
+        'The two independent docks cannot overlap');
+      assert(bottomDock.offsetHeight < bottomDock.naturalHeight, 'The bottom dock caps its height for scrolling');
     }
     tasksUI.elements['outfit-close'].listeners.click();
     assert.equal(parseFloat(dock.style.left), tasksUI.root.offsetWidth + 142 + 10,
       'Closing configuration docks actions after the task tray');
+
+    bottomDock.setAttribute('data-panel-layout','full');
+    tasksUI.elements['scene-settings'].listeners.click();
+    const settingsRight = parseFloat(config.style.left) + parseFloat(config.style.width);
+    const topDockLeft = parseFloat(dock.style.left), groupDockLeft = parseFloat(bottomDock.style.left);
+    assert.equal(Math.min(topDockLeft, groupDockLeft), settingsRight + 10);
+    assert(topDockLeft + dock.offsetWidth <= groupDockLeft || groupDockLeft + bottomDock.offsetWidth <= topDockLeft,
+      'The full-height panel sits beside other add-on controls');
+    assert.equal(bottomDock.offsetWidth,136);
+    assert.equal(bottomDock.offsetHeight,tasksUI.root.offsetHeight);
+    assert.equal(parseFloat(bottomDock.style.top),0,'The multi-wearer list starts at the Scene Mode panel top');
+    assert.equal(tasksUI.rects.at(-1)[2],Math.max(topDockLeft+dock.offsetWidth,groupDockLeft+bottomDock.offsetWidth));
+
     dock.style.display = 'none';
+    tasksUI.root.offsetWidth=360;
+    tasksUI.root.offsetHeight=380;
+    tasksUI.elements['outfit-toggle'].listeners.click();
+    assert.equal(bottomDock.offsetWidth,136,'Resizing Scene Mode keeps the list width fixed');
+    assert.equal(bottomDock.offsetHeight,380,'Resizing Scene Mode resizes the list to match its height');
+    assert.equal(parseFloat(bottomDock.style.left),parseFloat(config.style.left)+parseFloat(config.style.width)+10,
+      'The list stays next to the open customization tab');
+
+    bottomDock.setAttribute('data-panel-layout','solo');
+    bottomDock.naturalHeight=104;
     tasksUI.elements['view-options'].listeners.click();
+    assert.equal(bottomDock.offsetWidth,80);
+    assert.equal(bottomDock.offsetHeight,104,'Standalone controls only occupy their content height');
+    assert.equal(parseFloat(bottomDock.style.top)+bottomDock.offsetHeight,tasksUI.root.offsetHeight,
+      'Standalone controls align to the bottom when customization is open');
+    assert.equal(parseFloat(bottomDock.style.left),parseFloat(config.style.left)+parseFloat(config.style.width)+10);
+
+    dock.style.display = 'none';
+    bottomDock.style.display = 'none';
+    tasksUI.elements['outfit-toggle'].listeners.click();
     tasksUI.root.offsetHeight=510;tasksUI.root.offsetWidth=350;
     tasksUI.timers[150]();await flush();
     assert.equal(tasksUI.elements['scene-tasks'].style.height,'510px');

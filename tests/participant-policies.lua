@@ -1,0 +1,45 @@
+package.path = "modkit/SceneZOI_93C44199/workspace/lua/B1/?.lua;" .. package.path
+local P = require("SceneZOI.ParticipantPolicies")
+local Protocol = require("SceneZOI.Protocol")
+local rule = {schema_version=1,id="test.external",addon_id="test",body="male",rating="EXPLICIT",
+    actions={fellatio="target",vaginal_sex="actor"},variant_id="test.variant"}
+local definitions, warnings = P.compile({by_kind={participant_policy={{source="test",owner="test",data=rule}}}},
+    {actions={fellatio={},vaginal_sex={}}})
+assert(#warnings==0 and definitions[rule.id])
+local people={{id="11",role="first",body="male"},{id="12",role="second",body="male"},
+    {id="13",role="other",body="female"}}
+local session={participants=people}
+local function resolve(rating,actions,modes)
+    local node={id="test.scene",content_rating=rating,actions=actions,participants={}}
+    local candidates=P.resolve(node,people,definitions,nil,session,modes)
+    session.node=node
+    local state=P.snapshot(session)[rule.id]
+    assert(state and not state.participants["13"])
+    return state,candidates
+end
+local state,selected=resolve("GENERAL",{})
+assert(not state.visible and not next(selected))
+assert(state.participants["11"].name=="11")
+people[1].task_name="11"
+people[1].outfit_name=Protocol.encode("Íris Test")
+assert(P.snapshot(session)[rule.id].participants["11"].name=="Íris Test")
+state,selected=resolve("EXPLICIT",{{type="fellatio",actor="other",target="first"}})
+assert(state.visible and state.participants["11"].on and not state.participants["12"].on)
+assert(selected["11"].body_region[1].variant_id==rule.variant_id and not selected["12"])
+P.enter(session)
+state,selected=resolve("EXPLICIT",{{type="vaginal_sex",actor="second",target="other",performer="other"}})
+assert(not state.participants["11"].on and state.participants["12"].on and not selected["11"] and selected["12"])
+session.participant_policy_modes=P.modes(session,rule.id,"11","on")
+state=resolve("GENERAL",{})
+assert(state.visible and state.participants["11"].on and not state.participants["11"].auto)
+session.participant_policy_modes=P.modes(session,rule.id,"11","auto")
+state=resolve("GENERAL",{})
+assert(state.visible and not state.participants["11"].on and state.participants["11"].auto)
+state,selected=resolve("EXPLICIT",{{type="fellatio",actor="other",target="first"}})
+P.reject(session,selected["11"].body_region[1].key,people[1],"injected failure")
+state,selected=resolve("EXPLICIT",{{type="fellatio",actor="other",target="first"}})
+assert(state.participants["11"].visual_status=="preparation_failed" and not selected["11"])
+session={participants=people}
+state=resolve("GENERAL",{})
+assert(not state.visible and state.participants["11"].auto)
+print("Participant policies passed: pre-entry directed actions, independent wearers, session visibility, override reset and cosmetic recovery.")

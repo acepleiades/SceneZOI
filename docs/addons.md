@@ -648,3 +648,36 @@ Source regressions cover registry conflicts,
 one-sided/mutual actions, copied JSON types, restricted API/UI/automatic/task routes,
 startup acknowledgement, ownership, retries and failure isolation. The validation
 report separates those checks from actual separate-package native evidence.
+
+### Participant action policies
+
+An enabled add-on can supply a `participant_policy` declaration to calculate a
+participant-local switch during scene preparation. The host resolves it before
+selecting attachments or dispatching playback and task events. This avoids a
+race between a B2 observer's reaction and another add-on's contact checks.
+
+A schema 1 declaration contains `id` (namespaced to the pack),
+`addon_id` (the SDK client allowed to change it), `body` (`male` or `female`),
+`rating` (a SceneZOI content rating), `actions` (a map of canonical action IDs
+to `actor` or `target`), and `variant_id` (a registered body-region attachment
+variant). Each matched participant starts in Auto, with the switch on when
+they occupy the selected side of a listed action in a scene of that rating.
+The policy becomes visible at the first matching rating and stays visible
+through that session. A selected variant uses the normal replace-only
+skeleton, fit, clothing and fallback rules.
+
+Discover support with `features.participant_policies`. A registered client
+with `attachments` whose add-on matches the declaration can send
+`set_participant_policy {session_id, policy_id, participant_id, mode}`.
+Modes `on` and `off` hold a manual value for that participant's session.
+`auto` recomputes the value from the current scene. A compatible same-scene
+mesh swap can return `phase = "pending"` while its hidden replacement warms
+up. Until `appearance_changed` announces the handoff, the public snapshot
+describes the active attachment and committed policy. The public
+`participant_policies[policy_id]` snapshot contains `visible` and
+`participants[participant_id]` rows with `on`, `auto`, and optional
+`visual_status`. Read that snapshot directly on `node_entered` and
+`task_completed`, or query `get_session` for the current state. Treat an absent
+policy or participant row as an unavailable state. An `on` value describes
+the gameplay switch; `visual_status` describes the attachment selection and
+its fallback separately.

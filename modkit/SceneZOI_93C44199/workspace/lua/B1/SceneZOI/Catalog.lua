@@ -13,6 +13,7 @@ local M = {}
 local Localization=require('SceneZOI.Localization')
 local Meta=require('SceneZOI.Metadata')
 local Search=require('SceneZOI.SceneSearch')
+local Policies=require('SceneZOI.ParticipantPolicies')
 local function load_track(path,duration)
  local asset=assert(UE.UObject.Load(path),"Scene animation is unavailable: "..path)
  local length=asset:GetPlayLength()
@@ -45,6 +46,9 @@ function M.refresh(force)
  end
  local TaskData=require('SceneZOI.TaskData')
  data.tasks=TaskData.compile(source)
+ local policy_warnings
+ data.participant_policies,policy_warnings=Policies.compile(source,data.metadata)
+ for _,warning in ipairs(policy_warnings)do data.warnings[#data.warnings+1]=warning end
  for _,warning in ipairs(data.tasks.warnings)do data.warnings[#data.warnings+1]=warning end
  for _,node in pairs(data.nodes)do
   node._task_keys={}
@@ -124,8 +128,9 @@ end
 
 function M.get_snapshot()return M.value or M.refresh()end
 
-function M.resolve_appearance(node,participants,explicit,overrides)
+function M.resolve_appearance(node,participants,explicit,overrides,current,policy_modes)
     local data=M.get_snapshot()
+    overrides = Policies.resolve(node,participants,data.participant_policies,overrides,current,policy_modes)
     return VariantSelection.resolve(node,participants,explicit,data.profiles,data.variants,overrides)
 end
 
@@ -152,7 +157,7 @@ function M.get(id,current,skip_appearance)
     if current then assert(Search.allowed(M.get_snapshot().nodes,node,current.session_restrictions),'Scene is restricted for this session')end
     if not skip_appearance then
         local overrides = current and require('SceneZOI.AddonControl').attachment_candidates(current,nil,nil,id)
-        M.resolve_appearance(node,current and current.participants,current and current.appearance_selections,overrides)
+        M.resolve_appearance(node,current and current.participants,current and current.appearance_selections,overrides,current)
     end
     for index=#node.navigation,1,-1 do
         local target=M.get_snapshot().nodes[node.navigation[index].target]

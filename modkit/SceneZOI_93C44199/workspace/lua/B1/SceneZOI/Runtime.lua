@@ -45,6 +45,7 @@ local AddonPanel = require("SceneZOI.AddonPanel")
 -- token of a record deferred from an earlier launch. The token keeps its shape (the last field is digits).
 local serial = (os.time() % 100000) * 10000 + math.random(0, 9999)
 local poll_elapsed = 0
+local panel_poll_elapsed, panel_poll_interval = 0, 0.030
 local state_value
 local boot_request, last_save_request
 local direct_serial, focus_serial = 0, 0
@@ -637,6 +638,7 @@ end
 local function start_playback(current)
     Playback.enter(current)
     current.preparing = false
+    require('SceneZOI.ParticipantPolicies').enter(current)
     for _, participant in ipairs(current.participants) do
         local location, rotation = participant.actor:K2_GetActorLocation(), participant.actor:K2_GetActorRotation()
         tell(participant, "SceneZOI.Anchor", Protocol.pack(current.token,
@@ -916,6 +918,7 @@ end
 local function change_node(current, node, assets, duration, loaded_subsystems)
     assert(Search.allowed(Catalog.get_snapshot().nodes,node,current.session_restrictions),"Scene is restricted for this session")
     notify(current, "node_leaving")
+    current.participant_policy_swap = nil
     Playback.leave_node(current)
     local subsystems = Subsystems.new(current, loaded_subsystems)
     Session.change_node(current, node, assets, duration, subsystems)
@@ -1038,7 +1041,17 @@ local function outfit_packet(current)
         keep_body_unmerged(current, change.participant) and 1 or 0)
 end
 
+local function cancel_policy_swap(current)
+    local swap = current.participant_policy_swap
+    if not swap then return end
+    current.subsystems:cancel_mesh_swap(swap.plan)
+    current.participant_policy_modes = swap.previous_modes
+    current.participant_policy_swap = nil
+end
+
 local function begin_outfit(current,change)
+    cancel_policy_swap(current)
+    current.participant_policy_preload = nil
     current.internal_outfit_counter=math.max(current.internal_outfit_counter or 0,change.participant.outfit_counter or 0)+1
     change.counter=current.internal_outfit_counter
     current.outfit_change, current.preparing, current.age, current.appearance_frames = change, true, 0, 0
@@ -1135,11 +1148,57 @@ local function apply_panel_controls(focused)
     navigate(read("navigation"), paused)
     auto_mode_request(read("auto_mode"), paused)
     AttachmentPreview.request(focused, read("attachment_preview"), paused)
-    local has_actions = AddonPanel.active(focused)
-    if has_actions then
-        AddonPanel.request(focused, read("panel_action"), function()
-            return not paused and is_controlling_participant(focused) and ModeGuard.can_restore_input()
-        end, function(owner, action_id)
+    if focused.panel_action_published and not AddonPanel.active(focused) then AddonPanel.publish(focused) end
+end
+
+local function panel_leaving(focused, fields)
+    return focused and fields and fields[1] == focused.client and fields[2] == focused.sequence and
+        (fields[3] == "exit" or fields[3] == "save")
+end
+
+local function apply_policy_button(current, binding)
+    if current.participant_policy_swap then return end
+    local policy = (current.node._participant_policy_state or {})[binding.policy_id]
+    local row = policy and policy.visible and policy.participants[binding.participant_id]
+    if not row then return end
+    for _, participant in ipairs(current.participants) do
+        if participant.id == binding.participant_id then
+            local mode = row.on and 'off' or 'on'
+            if binding.toggle == 'auto' then mode = not row.auto and 'auto' or (row.on and 'on' or 'off') end
+            local ok, result = pcall(M.api_set_participant_policy, current, binding.policy_id, participant, mode, binding.addon_id)
+            if ok then
+                M.api_control_event({addon_id=binding.addon_id, client_id=binding.client_id,
+                    operation='set_participant_policy', arguments={session_id=current.token}})
+            else
+                Diagnostics.record('panel_policy_action_failed', {session_id=current.token, scene_id=current.node.id,
+                    participant_id=participant.id, detail=Diagnostics.detail(tostring(result))})
+            end
+            return
+        end
+    end
+end
+
+local function poll_panel_actions(focused, dt)
+    if not focused or focused.stopping or not AddonPanel.active(focused) then
+        panel_poll_elapsed = 0
+        return
+    end
+    panel_poll_elapsed = panel_poll_elapsed + dt
+    if panel_poll_elapsed < panel_poll_interval then return end
+    panel_poll_elapsed = 0
+
+    -- Active docks get their own short poll. Only a new click needs the extra
+    -- mailbox reads that give an already queued Exit or save first priority.
+    local raw = read("panel_action")
+    if raw and raw ~= focused.last_panel_action_packet then
+        local save_request = read("save_request")
+        if save_request and save_request ~= last_save_request or
+            panel_leaving(focused, Protocol.unpack(read("request"))) then return end
+        focused.last_panel_action_packet = raw
+        AddonPanel.request(focused, raw, function()
+            return Clock.game_scale() ~= 0 and is_controlling_participant(focused) and ModeGuard.can_restore_input()
+        end, function(owner, action_id, policy_control)
+            if policy_control then apply_policy_button(focused, policy_control); return end
             focused.event_index = (focused.event_index or 0) + 1
             local snapshot = Session.snapshot(focused)
             snapshot.event_index = focused.event_index
@@ -1147,7 +1206,7 @@ local function apply_panel_controls(focused)
             Events.emit("panel_action_clicked", snapshot, nil, {client = focused.client, sequence = focused.sequence}, owner)
         end)
     end
-    if has_actions or focused.panel_action_published then AddonPanel.publish(focused) end
+    AddonPanel.publish(focused)
 end
 
 local function poll()
@@ -1190,8 +1249,7 @@ local function poll()
     local raw = read("request")
     local fields = raw ~= boot_request and Protocol.unpack(raw) or nil
     -- An add-on's start never wrote a Start packet, and a switch of control leaves another scene's there.
-    local leaving = focused and fields and fields[1] == focused.client and fields[2] == focused.sequence and
-        (fields[3] == "exit" or fields[3] == "save")
+    local leaving = panel_leaving(focused, fields)
     if focused and not leaving then apply_panel_controls(focused) end
     if not raw or raw == boot_request then return end
     if not fields or #fields < 3 then return end
@@ -1356,6 +1414,7 @@ local function update(dt)
     if mode.editor then
         for _,current in ipairs(Sessions.list())do if not current.stopping then stop_session(current,'character_editor')end end
     end
+    poll_panel_actions(Sessions.focused(), dt)
     if pending_focus then
         pending_focus.age = pending_focus.age + dt
         -- Let the UI click dispatch settle; never steal focus from a newly opened scene.
@@ -1457,6 +1516,8 @@ local function advance(current, dt)
     if current.started and not current.preparing and not TemporaryBody.guard(current) then
         -- A native clothing rebuild can replace FinalBody outside our outfit
         -- request. Hold the existing pose and resume its clock after readiness.
+        cancel_policy_swap(current)
+        current.participant_policy_preload = nil
         current.preparing, current.appearance_refresh, current.age, current.appearance_frames = true, true, 0, 0
         current.appearance_wait, current.preparation_stage = nil, 'temporary_body'
         for _, participant in ipairs(current.participants) do participant.between_nodes = true end
@@ -1564,7 +1625,9 @@ local function advance(current, dt)
         local response_rate, responding = CompletionEffects.multiplier(current.completion_effects, dt, game_scale,
             current.clock:normal_rate(modifier))
         current.clock:advance(dt, game_scale, modifier, responding and response_rate or nil)
-        Playback.sample(current, current.clock:position(current.duration, current.node.kind))
+        local position = current.clock:position(current.duration, current.node.kind)
+        Playback.sample(current, position)
+        M.tick_policy_mesh_swaps(current, position)
         local completion_routes,completion_payloads={},{}
         if current.tasks and auto_allows(current, current.node.id) then Tasks.update(current.tasks, current, dt * game_scale, function(payload)
             completion_payloads[#completion_payloads+1]=payload
@@ -1738,9 +1801,9 @@ function M.api_get_appearance(current)
         phase=current.preparing and 'preparing' or 'ready'}
 end
 
-local function resolve_appearance(current, selections, candidates)
+local function resolve_appearance(current, selections, candidates, policy_modes)
     local target = Catalog.get(current.node.id, current, true)
-    Catalog.resolve_appearance(target, current.participants, selections, candidates)
+    Catalog.resolve_appearance(target, current.participants, selections, candidates, current, policy_modes)
     return target
 end
 
@@ -1749,6 +1812,7 @@ local function refresh_appearance(current, target, selections, recovering)
     local loaded = Subsystems.load(target, current.duration, current)
     assert(Playback.hold(current), 'session_not_ready')
     current.subsystems:refresh_appearance(loaded)
+    current.participant_policy_swap = nil
     if selections then current.appearance_selections = selections end
     if recovering and current.outfit_change then
         current.node = target
@@ -1784,15 +1848,106 @@ local function attachment_variant_inactive_status(node,role,slot,key)
     return slots and slots[slot] and slots[slot][key]
 end
 
-local function refresh_attachment_variants(current,target)
+local function same_attachment_variants(current, target)
     local V = require('SceneZOI.DataValidation')
-    if V.equal(current.node.attachments,target.attachments) and
-        V.equal(current.node._attachment_slots,target._attachment_slots) then
+    return V.equal(current.node.attachments, target.attachments) and
+        V.equal(current.node._attachment_slots, target._attachment_slots)
+end
+
+local function refresh_attachment_variants(current,target)
+    if same_attachment_variants(current, target) then
         current.node._attachment_override_winners = target._attachment_override_winners
         current.node._attachment_override_inactive = target._attachment_override_inactive
+        current.node._participant_policy_state = target._participant_policy_state
         return {accepted=true,unchanged=true,temporary=true}
     end
     return refresh_appearance(current,target)
+end
+
+local function fail_policy_swap(current, swap, detail)
+    cancel_policy_swap(current)
+    Diagnostics.record('attachment_mesh_swap_failed', {session_id=current.token, scene_id=current.node.id,
+        participant_id=swap.participant.id, detail=Diagnostics.detail(tostring(detail))})
+end
+
+local function commit_policy_swap(current, swap, position)
+    local ok, err = pcall(current.subsystems.commit_mesh_swap, current.subsystems, swap.plan, position)
+    if not ok then fail_policy_swap(current, swap, err); return false end
+    current.node, current.participant_policy_swap = swap.target, nil
+    Playback.refresh_subsystem_tracks(current)
+    require('SceneZOI.VariantSelection').report(current)
+    Diagnostics.record('attachment_mesh_swapped', {session_id=current.token, scene_id=current.node.id,
+        revision=current.revision, participant_id=swap.participant.id, prewarmed=swap.prewarmed,
+        elapsed_ms=math.floor((host_diagnostic_seconds-swap.started)*1000+.5), animation_position=position})
+    notify(current, 'appearance_changed')
+    return true
+end
+
+local function prewarm_policy_mesh(current)
+    local preload = current.participant_policy_preload
+    if not preload or preload.revision ~= current.revision then
+        preload = {revision=current.revision, index=1}
+        current.participant_policy_preload = preload
+    end
+    local person = current.participants[preload.index]
+    if not person then return end
+    preload.index = preload.index + 1
+    local item = current.subsystems:mesh_swap_item(person)
+    if not item or item.mesh_standby then return end
+    for id, state in pairs(current.node._participant_policy_state or {}) do
+        local row = state.visible and state.participants[person.id]
+        if row then
+            local ok, plan = pcall(function()
+                local mode = row.on and 'off' or 'on'
+                local modes = require('SceneZOI.ParticipantPolicies').modes(current, id, person.id, mode)
+                local target = resolve_appearance(current, current.appearance_selections,
+                    Control.attachment_candidates(current), modes)
+                return current.subsystems:plan_mesh_swap(target, person)
+            end)
+            if ok and plan then return end
+        end
+    end
+end
+
+function M.tick_policy_mesh_swaps(current, position)
+    if not next(current.node._participant_policy_state or {}) then return end
+    if not current.participant_policy_swap then prewarm_policy_mesh(current) end
+    local failed, err = current.subsystems:sample_mesh_standbys(position)
+    local swap = current.participant_policy_swap
+    if failed then
+        if swap and swap.plan == failed then fail_policy_swap(current, swap, err); return end
+        current.subsystems:cancel_mesh_swap(failed)
+    end
+    if not swap then return end
+    if swap.plan.ready then commit_policy_swap(current, swap, position)
+    elseif host_diagnostic_seconds - swap.started >= Config.prepare_timeout then
+        fail_policy_swap(current, swap, swap.plan.context.attachment_wait or 'attachment_prepare_timeout')
+    end
+end
+
+function M.api_set_participant_policy(current, policy_id, participant, mode, addon_id)
+    assert(current.started and not current.preparing and not current.stopping and
+        not current.participant_policy_swap, 'session_not_ready')
+    local policy = (Catalog.get_snapshot().participant_policies or {})[policy_id]
+    assert(policy and policy.addon_id == addon_id, 'participant_policy_unavailable')
+    local started = host_diagnostic_seconds
+    local modes = require('SceneZOI.ParticipantPolicies').modes(current, policy_id, participant.id, mode)
+    local target = resolve_appearance(current,current.appearance_selections,Control.attachment_candidates(current),modes)
+    if not same_attachment_variants(current, target) then
+        local plan = current.subsystems:plan_mesh_swap(target, participant)
+        if plan then
+            local swap = {plan=plan, target=target, participant=participant, started=started,
+                previous_modes=current.participant_policy_modes, prewarmed=plan.ready == true}
+            current.participant_policy_swap, current.participant_policy_modes = swap, modes
+            if not plan.ready then return {accepted=true,temporary=true,phase='pending'} end
+            local position = current.clock:position(current.duration, current.node.kind)
+            assert(commit_policy_swap(current, swap, position), 'session_not_ready')
+            return {accepted=true,temporary=true}
+        end
+    end
+    local result = refresh_attachment_variants(current,target)
+    current.participant_policy_modes = modes
+    return result
 end
 
 function M.api_attachment_variant_override(current,key,participant,slot,variant_id,replace_existing)
@@ -1802,7 +1957,7 @@ function M.api_attachment_variant_override(current,key,participant,slot,variant_
     local slots = choices[participant.id] or {}
     if variant_id == nil and slots[slot] == nil then return {accepted=true,unchanged=true,temporary=true} end
     if variant_id then
-        assert(current.started and not current.preparing,'session_not_ready')
+        assert(current.started and not current.preparing and not current.participant_policy_swap,'session_not_ready')
         local catalog = Catalog.get_snapshot()
         assert(catalog.variants and catalog.variants.attachments[variant_id],'attachment_variant_not_found')
         local row = {variant_id=variant_id,replace_existing=replace_existing == true or nil}
@@ -1813,7 +1968,7 @@ function M.api_attachment_variant_override(current,key,participant,slot,variant_
     end
     choices[participant.id] = next(slots) and slots or nil
     local result = {accepted=true,temporary=true}
-    if current.preparing then
+    if current.preparing or current.participant_policy_swap then
         current.attachment_overrides_dirty = true
     else
         local candidates,count = Control.attachment_candidates(current,key,choices)
@@ -1830,7 +1985,7 @@ function M.api_attachment_variant_override(current,key,participant,slot,variant_
 end
 
 function M.reconcile_attachment_variants(current,dt)
-    if not current.attachment_overrides_dirty or current.preparing or current.stopping then return end
+    if not current.attachment_overrides_dirty or current.preparing or current.stopping or current.participant_policy_swap then return end
     current.attachment_override_retry = (current.attachment_override_retry or 0) - dt
     if current.attachment_override_retry > 0 then return end
     local ok,err = pcall(function()
@@ -1856,6 +2011,7 @@ function M.reject_attachment_variant_override(current,failure)
     local choices = (layer and layer.attachment_variants or {})[person.id] or {}
     local row = choices[failure.slot]
     local scene_id,detail = current.node.id,Diagnostics.detail(failure.error)
+    if not row then require('SceneZOI.ParticipantPolicies').reject(current,key,person,detail) end
     if row then
         if failure.code == 'coverage_unavailable' then
             -- A different scene can select a compatible body for this same lease.

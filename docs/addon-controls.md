@@ -217,8 +217,8 @@ request(owner, "set_panel_action", {
 ```
 
 Pass a localized, one-line, plain-text `label` of up to 120 UTF-8 bytes.
-SceneZOI allows up to eight registered actions per session. Omit `pressed` for a regular
-button. Supply a boolean for a toggle. `enabled` defaults to `true`, and
+SceneZOI allows up to eight registered actions in the default dock per session.
+Omit `pressed` for a regular button. Supply a boolean for a toggle. `enabled` defaults to `true`, and
 omitting `content_rating` makes the control eligible at any rating. A supplied
 rating must match the active node's declared `GENERAL`, `SUGGESTIVE`, or
 `EXPLICIT` rating. Scene Mode places the actions in a separate dock outside
@@ -228,11 +228,38 @@ and hides with Scene Mode and follows the currently focused session. Actions
 appear during ordinary playback and stay registered as the session navigates.
 Pausing, collapsing the panel or opening a blocking game menu prevents activation.
 
+If `get_version` reports `features.panel_action_layouts`, use `dock = "bottom"`
+to align actions with the bottom right of the full layout. The original
+top-right dock remains available. The bottom dock can hold up to 128 actions
+per session and scrolls independently. These actions stay visible and disabled
+during scene preparation. To put several controls under the same
+Zoi name, give them the same `group_id` and plain-text `group_label`. SceneZOI
+hides the group label when there is only one group. Use two distinct
+`action_id` values inside each group.
+
+With a boolean `pressed`, pass `show_state = true` to show **ON** or **OFF**.
+The active button is pink and the inactive button is gray. A bottom action
+can use the built-in `icon = "condom"` to display a barrier icon. Its `label`
+is used for the tooltip and accessible name. A single standalone barrier
+group appears at the bottom right without a surrounding panel. Multiple
+barrier groups appear in a fixed-width scrolling panel with the same height
+as Scene Mode and one name per group. A stateful companion action in a
+barrier group is rendered as a labeled dial.
+
 The registered client receives clicks for its own actions. Match the event's
 `session_id` and `panel_action.action_id`, apply your gameplay rule, then send
 the new `pressed` value with `set_panel_action`. The add-on owns the checked
 state. Call `clear_panel_action {session_id, action_id}` to remove the control
 early. Session end and integration release or expiry remove it automatically.
+
+With `features.panel_policy_actions`, a client with `panel` and `attachments`
+can bind a bottom-dock control to a participant policy owned by its add-on.
+Pass `policy_control = {policy_id, participant_id, toggle}` with the other
+`set_panel_action` arguments. Use `toggle = "enabled"` to flip the current
+value and select a manual mode, or `toggle = "auto"` to switch automatic
+selection on or pin the current value. The framework applies the click and
+publishes its committed state directly. Regular panel actions continue to
+receive `panel_action_clicked` events.
 
 ## Inert metadata and SDK helpers
 

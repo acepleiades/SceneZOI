@@ -15,7 +15,9 @@ package.loaded['SceneZOI.Runtime'] = {
     is_addon_owner = function() return false end,
     release_integration = function(key) Control.release(session, key) end,
 }
-package.loaded['SceneZOI.Catalog'] = {refresh = function() end, get_snapshot = function() return {} end}
+local policies = {}
+package.loaded['SceneZOI.Catalog'] = {refresh = function() end,
+    get_snapshot = function() return {participant_policies=policies} end}
 package.loaded['SceneZOI.SceneSearch'] = {}
 local events, response, published = {}, nil, nil
 inzoi = {cli = {execute = function(command)
@@ -88,8 +90,126 @@ for index = 1, 8 do
 end
 args.action_id = 'overflow'
 assert(call('set_panel_action', args).code == 'panel_action_limit')
+local group = {session_id = session.token, action_id = 'a_protect.11', label = 'Barrier protection',
+    dock = 'bottom', icon = 'condom', show_state = true, pressed = true,
+    group_id = 'participant.11', group_label = 'First Zoi'}
+assert(call('set_panel_action', group).ok, 'The bottom dock remains available with eight legacy actions')
+local auto = {session_id = session.token, action_id = 'b_auto.11', label = 'AUTO', dock = 'bottom',
+    show_state = true, pressed = false, group_id = group.group_id, group_label = group.group_label}
+assert(call('set_panel_action', auto).ok)
+local second = {session_id = session.token, action_id = 'a_protect.12', label = 'Barrier protection',
+    dock = 'bottom', show_state = true, pressed = false, icon = 'condom',
+    group_id = 'participant.12', group_label = 'Second Zoi'}
+assert(call('set_panel_action', second).ok)
+local grouped = Panel.rows(session)
+assert(#grouped == 11 and grouped[1].icon == 'condom' and grouped[1].dock == 'bottom'
+    and grouped[1].pressed == true and grouped[1].show_state == true)
+assert(grouped[1].group == grouped[3].group and grouped[1].group ~= grouped[2].group,
+    'Actions group by participant independently of action-ID ordering')
+assert(grouped[1].group_label == 'First Zoi' and grouped[2].group_label == 'Second Zoi')
+assert(not grouped[4].dock and not grouped[4].policy_toggle, 'Default actions retain their existing wire format')
+group.icon = '<svg></svg>'
+assert(not call('set_panel_action', group).ok)
+group.icon = 'condom'
+group.dock = 'top'
+assert(not call('set_panel_action', group).ok)
+group.dock = 'bottom'
+group.pressed = nil
+assert(not call('set_panel_action', group).ok)
+assert(Panel.rows(session)[1].ticket == grouped[1].ticket, 'Malformed presentation commands preserve the previous ticket')
+session.preparing = true
+local preparing = Panel.rows(session)
+assert(#preparing == 3 and not preparing[1].enabled, 'Only disabled bottom actions remain during preparation')
+session.stopping = true
+assert(#Panel.rows(session) == 0, 'Stopping the session hides both docks')
+session.preparing, session.stopping = nil, nil
 Control.tick(12, {session})
 assert(#Panel.rows(session) == 0 and not call('set_panel_action', args).ok, 'An expired integration removes all its actions')
 Panel.publish(session)
 assert(#J.decode(Protocol.decode(Protocol.unpack(published)[7])) == 0, 'Clearing the last action publishes an empty tray')
+
+assert(call('get_version').result.features.panel_policy_actions == true)
+policies['test.rule'] = {addon_id='test.panel',body='male'}
+session.participants = {{id='11',role='first',body='male'}, {id='12',role='second',body='female'}}
+local wearer = {on=false,auto=true}
+local state = {visible=false,participants={['11']=wearer}}
+session.node._participant_policy_state = {['test.rule']=state}
+local policy = {session_id=session.token,action_id='a_policy',dock='bottom',label='Protection',show_state=true,
+    pressed=true,policy_control={policy_id='test.rule',participant_id='11',toggle='enabled'}}
+assert(call('register_integration', {capabilities={'panel'}}).ok)
+assert(call('set_panel_action', policy).code == 'capability_not_granted')
+assert(request(listener, 'other.listener', 'register_integration', {capabilities={'panel','attachments'}}).ok)
+assert(request(listener, 'other.listener', 'set_panel_action', policy).code == 'participant_policy_unavailable')
+assert(call('register_integration', {capabilities={'attachments'}}).ok)
+assert(call('set_panel_action', policy).code == 'capability_not_granted')
+assert(call('register_integration', {capabilities={'panel','attachments'}}).ok)
+policy.policy_control.participant_id = '999'
+assert(call('set_panel_action', policy).code == 'participant_not_found')
+policy.policy_control.participant_id = '12'
+assert(call('set_panel_action', policy).code == 'participant_policy_unavailable')
+policy.policy_control.participant_id = '11'
+policy.policy_control.client_id = 'forged'
+assert(call('set_panel_action', policy).code == 'invalid_request')
+policy.policy_control.client_id = nil
+policy.policy_control.toggle = 'invalid'
+assert(call('set_panel_action', policy).code == 'invalid_request')
+policy.policy_control.toggle = 'enabled'
+assert(call('set_panel_action', policy).ok and #Panel.rows(session) == 0,
+    'Register a valid binding before the policy becomes visible')
+local automatic = {session_id=session.token,action_id='b_policy_auto',dock='bottom',label='AUTO',show_state=true,
+    pressed=false,policy_control={policy_id='test.rule',participant_id='11',toggle='auto'}}
+assert(call('set_panel_action', automatic).ok)
+state.visible = true
+local visible = Panel.rows(session)
+local bound, dial = visible[1], visible[2]
+assert(bound.pressed == false and dial.pressed == true, 'Only committed policy state determines both toggle values')
+policy.pressed = false
+assert(call('set_panel_action', policy).ok and Panel.rows(session)[1].ticket == bound.ticket,
+    'Replayed pressed values do not invalidate a live policy ticket')
+Panel.publish(session)
+local wire = J.decode(Protocol.decode(Protocol.unpack(published)[7]))[1]
+assert(wire.policy_toggle == true and not wire.policy_control and not wire.addon_id and not wire.client_id)
+
+local clicked
+local function click_policy(count, ticket)
+    Panel.request(session, Protocol.pack(session.client, session.sequence, 'panel_action', count, session.revision,
+        session.token, ticket, session.panel_action_binding), function() return true end, function(owner,id,control)
+        clicked = {owner=owner,id=id,control=control}
+    end)
+end
+wearer.on = true
+click_policy(100, bound.ticket)
+assert(not clicked and session.panel_action_ack == 100, 'A derived state change immediately invalidates an old ticket')
+local protected = Panel.rows(session)[1]
+assert(protected.ticket ~= bound.ticket and protected.pressed == true)
+click_policy(101, protected.ticket)
+assert(clicked.owner == 'test.panel|sdk|1' and clicked.id == 'a_policy')
+local control = clicked.control
+assert(control.policy_id == 'test.rule' and control.participant_id == '11' and control.toggle == 'enabled' and
+    control.addon_id == 'test.panel' and control.client_id == 'sdk')
+clicked = nil
+wearer.auto = false
+click_policy(102, dial.ticket)
+assert(not clicked)
+click_policy(103, Panel.rows(session)[2].ticket)
+assert(clicked.control.toggle == 'auto')
+clicked = nil
+state.visible = false
+click_policy(104, protected.ticket)
+assert(not clicked and #Panel.rows(session) == 0)
+state.visible = true
+assert(Panel.rows(session)[1].ticket ~= protected.ticket, 'Reappearance issues a new ticket')
+
+local visible_policy = Panel.rows(session)[1]
+assert(call('set_panel_action', {session_id=session.token,action_id='plain',label='Plain'}).ok)
+session.participant_policy_swap = {}
+local waiting = Panel.rows(session)
+assert(not waiting[1].enabled and not waiting[2].enabled and waiting[3].enabled,
+    'Only policy controls lock while the host is applying a policy')
+click_policy(105, visible_policy.ticket)
+assert(not clicked and session.panel_action_ack == 105, 'A ticket cannot activate a second asynchronous swap')
+session.participant_policy_swap = nil
+assert(Panel.rows(session)[1].enabled)
+click_policy(106, visible_policy.ticket)
+assert(clicked and clicked.control.toggle == 'enabled', 'A settled policy control can be used again')
 print('Scene panel actions passed: scoped clicks, rating, idempotent updates, stale input, click ack, slot limit and lease cleanup.')

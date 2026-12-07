@@ -8,7 +8,7 @@ local M={}
 local Tasks=require('SceneZOI.Tasks')
 local function runtime()return require('SceneZOI.Runtime')end
 local operations={register_integration=true,renew_integration=true,release_integration=true,request_stop=true,
- set_panel_action=true,clear_panel_action=true,
+ set_panel_action=true,clear_panel_action=true,set_participant_policy=true,
  get_session_result=true,get_navigation=true,get_task_state=true,set_speed=true,set_speed_multiplier=true,
  modify_task_progress=true,set_task_progress=true,set_task_controls=true,set_voice_mute=true,
  set_expression_override=true,clear_expression_override=true,set_outfit_item=true,get_outfit_state=true,
@@ -37,20 +37,39 @@ function M.execute(actor,req)
   local all={'session_id'};for _,n in ipairs(names)do all[#all+1]=n end
   local need={'session_id'};for _,n in ipairs(required or {})do need[#need+1]=n end;V.fields(args,all,need)
  end
- local function participant()
-  assert(type(args.participant_id)=='string','participant_not_found')
-  for _,p in ipairs(s.participants)do if p.id==args.participant_id then return p end end;error('participant_not_found')
+ local function participant(id)
+  if id==nil then id=args.participant_id end
+  assert(type(id)=='string','participant_not_found')
+  for _,p in ipairs(s.participants)do if p.id==id then return p end end;error('participant_not_found')
  end
  local function ready()assert(not s.preparing and not s.stopping,'session_not_ready')end
  if op=='set_panel_action'then
-  fields({'action_id','label','pressed','enabled','content_rating'},{'action_id','label'})
+  fields({'action_id','label','pressed','enabled','content_rating','dock','group_id','group_label','icon','show_state','policy_control'},{'action_id','label'})
   authorize('panel')
-  return true,Panel.set(s,key,args)
+  local control=args.policy_control
+  if control==nil then return true,Panel.set(s,key,args)end
+  authorize('attachments')
+  V.fields(control,{'policy_id','participant_id','toggle'},{'policy_id','participant_id','toggle'})
+  V.id(control.policy_id)
+  assert(control.toggle=='enabled'or control.toggle=='auto','Invalid policy panel toggle')
+  local policy=(require('SceneZOI.Catalog').get_snapshot().participant_policies or {})[control.policy_id]
+  assert(policy and policy.addon_id==req.addon_id,'participant_policy_unavailable')
+  local person=participant(control.participant_id)
+  local role=(s.node.participants or {})[person.role]
+  local body=person.traits and person.traits.body or person.body or role and role.body
+  assert(body==policy.body,'participant_policy_unavailable')
+  return true,Panel.set(s,key,args,{policy_id=control.policy_id,participant_id=person.id,toggle=control.toggle,
+   addon_id=req.addon_id,client_id=req.client_id})
  end
  if op=='clear_panel_action'then
   fields({'action_id'},{'action_id'})
   authorize('panel')
   return true,Panel.clear(s,key,args.action_id)
+ end
+ if op=='set_participant_policy'then
+  fields({'policy_id','participant_id','mode'},{'policy_id','participant_id','mode'})
+  authorize('attachments');ready();V.id(args.policy_id)
+  return true,runtime().api_set_participant_policy(s,args.policy_id,participant(),args.mode,req.addon_id)
  end
  if op=='get_appearance'then fields({});return true,runtime().api_get_appearance(s)end
  if op=='set_appearance'then

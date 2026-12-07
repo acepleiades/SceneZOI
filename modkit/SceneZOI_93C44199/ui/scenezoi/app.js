@@ -55,13 +55,15 @@
     var speedDots = document.getElementById('speed-dots');
 
     root.insertAdjacentHTML('beforeend', '<div id="scene-addon-actions"></div>');
+    root.insertAdjacentHTML('beforeend', '<div id="scene-addon-bottom-actions"></div>');
     var actionsDock = document.getElementById('scene-addon-actions');
+    var bottomActionsDock = document.getElementById('scene-addon-bottom-actions');
     var panelActions = window.SceneZOIPanelActions && window.SceneZOIPanelActions.create({
-        container:actionsDock, cfg:cfg, write:writePacket, changed:updateHitRect,
+        container:actionsDock, bottomContainer:bottomActionsDock, cfg:cfg, write:writePacket, changed:updateHitRect,
         state:function () {
             var panel = window.SceneZOIPanel && window.SceneZOIPanel.snapshot();
             var playingScene = playing && !exiting && !scopedCatalogRead && currentNode && currentNode.kind !== 'transition';
-            return {active:active, playing:playingScene, client:client, sequence:sequence, revision:revision,
+            return {active:active, playing:playingScene, keepBottom:active && !exiting, client:client, sequence:sequence, revision:revision,
                 token:sessionToken, generation:panelGeneration, interactive:playingScene && !pendingNavigation &&
                     !clockPaused() && root.style.visibility === 'visible' && (!panel || !panel.blocked && !panel.compact)};
         }
@@ -71,7 +73,7 @@
     var tasks = window.SceneZOITaskUI ? window.SceneZOITaskUI.create({root:root,cfg:cfg,
         state:function(){return {active:active,exiting:exiting,client:client,sequence:sequence,revision:revision};},
         changed:function(){updateHitRect();}}) : null;
-    var outfits = window.SceneZOIOutfitUI.create({root:root, cfg:cfg, write:writePacket, tasks:tasks, actions:actionsDock,
+    var outfits = window.SceneZOIOutfitUI.create({root:root, cfg:cfg, write:writePacket, tasks:tasks, actions:actionsDock, bottomActions:bottomActionsDock,
         state:function () { return {active:active, playing:playing, exiting:exiting, client:client, sequence:sequence,
             revision:revision, paused:clockPaused(), pendingNavigation:pendingNavigation, counterBase:counterBase, token:sessionToken}; },
         changed:function () { renderNavigation(); renderPlayback(); }});

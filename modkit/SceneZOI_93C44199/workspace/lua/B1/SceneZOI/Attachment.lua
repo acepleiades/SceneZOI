@@ -319,10 +319,7 @@ function M.change_animation(session, incoming)
     attachment.animation, attachment.position, attachment.ready_frames = animation, 0, 0
 end
 
-function M.ready(session)
-    if not session.node.attachment or session.coverage_unavailable then return true end
-    local attachment = session.pending_attachment or session.attachment
-    if not attachment then session.attachment_wait = "component"; return false end
+local function resources_ready(session, attachment, body)
     local component = attachment.component
     assert(attachment_parent(attachment.actor,session.node.attachment) == attachment.parent, "Participant attachment parent changed during preparation")
     local mesh
@@ -345,11 +342,19 @@ function M.ready(session)
         end
     end
     -- Apply participant colors while hidden, before switching body coverage or playback.
-    if session.node.attachment.material_profile and not Color.ready(attachment, session.body_region, session.node.attachment.material_profile) then
+    if session.node.attachment.material_profile and not Color.ready(attachment, body, session.node.attachment.material_profile) then
         session.attachment_wait = Color.status(attachment)
         attachment.ready_frames = 0
         return false
     end
+    return true
+end
+
+function M.ready(session)
+    if not session.node.attachment or session.coverage_unavailable then return true end
+    local attachment = session.pending_attachment or session.attachment
+    if not attachment then session.attachment_wait = "component"; return false end
+    if not resources_ready(session, attachment, session.body_region) then return false end
     if session.node.attachment.body_profile and not Body.ready(session) then
         session.attachment_wait = "body_ready:" .. Body.status(session)
         return false
@@ -358,10 +363,92 @@ function M.ready(session)
     -- This is a post-load component warm-up, not a guessed delay in place of asset loading.
     -- Framework-managed attachments warm up hidden until the body-track handoff.
     if not session.defer_visibility and not session.pending_attachment and not attachment.poseable then
-        component:SetHiddenInGame(false, true)
+        attachment.component:SetHiddenInGame(false, true)
     end
     attachment.ready_frames = attachment.ready_frames + 1
     return attachment.ready_frames >= 3
+end
+
+local swap_fields = {"participant", "socket", "reference_bone", "body_profile", "material_profile", "animation"}
+
+-- Only replace the surface already protected by this attachment's coverage owner.
+-- An outfit/body/anchor change still needs the ordinary appearance barrier.
+function M.mesh_swap_eligible(active, staged)
+    local outgoing, incoming = active.node.attachment, staged.node.attachment
+    local attachment, body = active.attachment, active.body_region
+    if not outgoing or not incoming or active.node.id ~= staged.node.id or not attachment or attachment.poseable or
+        active.pending_attachment or active.outfit_visibility_hold or active.coverage_unavailable or
+        outgoing.body_profile == nil or not body or not body.mesh or
+        not (body.native_surface or (body.coverage_committed and body.patch)) or
+        (outgoing.component or "body") ~= (incoming.component or "body") or
+        (outgoing.when_undressed == true) ~= (incoming.when_undressed == true) then return false end
+    for _, field in ipairs(swap_fields) do
+        if outgoing[field] ~= incoming[field] then return false end
+    end
+    local ok, eligible = pcall(function()
+        local actor = attachment.actor
+        if body.actor ~= actor or actor.Mesh ~= body.mesh or body.mesh:GetSkeletalMeshAsset() ~= body.asset or
+            attachment_parent(actor, incoming) ~= attachment.parent or
+            attachment.component:GetSkeletalMeshAsset() ~= active.attachment_asset then return false end
+        local standby = staged.attachment
+        if standby and (standby.actor ~= actor or standby.parent ~= attachment.parent or
+            standby.component:GetSkeletalMeshAsset() ~= staged.attachment_asset) then return false end
+        local old_skeleton = active.attachment_asset:GetSkeleton()
+        local new_skeleton = staged.attachment_asset:GetSkeleton()
+        return old_skeleton ~= nil and old_skeleton == new_skeleton
+    end)
+    return ok and eligible
+end
+
+function M.warm_mesh_swap(active, staged, position)
+    assert(M.mesh_swap_eligible(active, staged), "Live attachment layout changed during preparation")
+    staged.removed_slots, staged.participants = active.removed_slots, active.participants
+    staged.scene_session, staged.coverage_owner = active.scene_session, active.coverage_owner
+    staged.scene_revision = active.scene_revision
+    if not staged.attachment then
+        local outgoing = active.attachment
+        create_component(staged, "attachment", outgoing.actor, outgoing.parent, false)
+        M.change_animation(staged)
+    end
+    local incoming = staged.attachment
+    assert(incoming.component.bHiddenInGame, "Staged attachment must stay hidden")
+    M.sample(staged, position)
+    -- Borrow the committed body material for matching. Never re-prepare or
+    -- restore the body patch from this hidden component's context.
+    if not resources_ready(staged, incoming, active.body_region) then return false end
+    staged.attachment_wait = nil
+    incoming.ready_frames = incoming.ready_frames + 1
+    return incoming.ready_frames >= 3
+end
+
+function M.commit_mesh_swap(active, staged, position)
+    assert(M.mesh_swap_eligible(active, staged), "Live attachment layout changed during commit")
+    local outgoing, incoming = active.attachment, staged.attachment
+    assert(incoming and incoming.ready_frames >= 3 and incoming.component.bHiddenInGame,
+        "Staged attachment is not ready")
+    if incoming.position ~= position then M.sample(staged, position) end
+    local hidden = outgoing.component.bHiddenInGame
+    local replaced, error_message = pcall(function()
+        -- Apply both visibility changes in one update. Reveal first so a failed
+        -- replacement cannot expose the underlying body region.
+        incoming.component:SetHiddenInGame(hidden, true)
+        outgoing.component:SetHiddenInGame(true, true)
+    end)
+    if not replaced then
+        pcall(incoming.component.SetHiddenInGame, incoming.component, true, true)
+        pcall(outgoing.component.SetHiddenInGame, outgoing.component, hidden, true)
+        error(error_message, 0)
+    end
+    active.node, staged.node = staged.node, active.node
+    active.attachment_asset, staged.attachment_asset = staged.attachment_asset, active.attachment_asset
+    active.attachment_animation, staged.attachment_animation = staged.attachment_animation, active.attachment_animation
+    active.attachment_duration, staged.attachment_duration = staged.attachment_duration, active.attachment_duration
+    active.attachment, staged.attachment = incoming, outgoing
+    return staged
+end
+
+function M.discard_mesh_swap(staged)
+    if staged then destroy_component(staged, "attachment") end
 end
 
 local function apply_rotation(session, bone, rotation)

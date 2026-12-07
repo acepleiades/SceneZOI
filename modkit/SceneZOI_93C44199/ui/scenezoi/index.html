@@ -54,9 +54,9 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 #scene-auto-mode[aria-pressed="true"] { background: #3185c3; color: #ffffff; }
 #scene-navigation { flex: 1 1 auto; min-height: 0; overflow-y: scroll; overflow-x: hidden;
     margin: 0 8px 10px 12px; padding-right: 8px; overscroll-behavior: contain; }
-#scene-navigation::-webkit-scrollbar, #scene-addon-actions::-webkit-scrollbar { width: 5px; }
-#scene-navigation::-webkit-scrollbar-track, #scene-addon-actions::-webkit-scrollbar-track { background: #eeeeee; border-radius: 3px; }
-#scene-navigation::-webkit-scrollbar-thumb, #scene-addon-actions::-webkit-scrollbar-thumb { background: #b5b5b5; border-radius: 3px; }
+#scene-navigation::-webkit-scrollbar, #scene-addon-actions::-webkit-scrollbar, #scene-addon-bottom-actions::-webkit-scrollbar { width: 5px; }
+#scene-navigation::-webkit-scrollbar-track, #scene-addon-actions::-webkit-scrollbar-track, #scene-addon-bottom-actions::-webkit-scrollbar-track { background: #eeeeee; border-radius: 3px; }
+#scene-navigation::-webkit-scrollbar-thumb, #scene-addon-actions::-webkit-scrollbar-thumb, #scene-addon-bottom-actions::-webkit-scrollbar-thumb { background: #b5b5b5; border-radius: 3px; }
 #scene-navigation button { display: block; width: 100%; cursor: pointer; margin-bottom: 7px;
     padding: 8px 10px; text-align: center; font-size: 16px; line-height: 1.25;
     border: 0; border-radius: 3px; color: #222222; background: #f5f5f5; word-break: normal; word-wrap: break-word; overflow-wrap: break-word; white-space: normal; }
@@ -87,6 +87,69 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
     border: 1px solid #bfbfbf; border-radius: 4px; color: #222222; background: #f5f5f5; }
 #scene-addon-actions button:hover { background: #a1d4fd; }
 #scene-addon-actions button[aria-pressed="true"] { background: #3185c3; color: #ffffff; }
+#scene-addon-bottom-actions { position: absolute; display: none; flex-direction: column; gap: 5px;
+    width: 144px; padding: 6px; overflow-y: auto; overflow-x: hidden; box-sizing: border-box;
+    overscroll-behavior: contain; background: #d9d9d9; border: 1px solid #bfbfbf;
+    border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+#scene-addon-bottom-actions[data-panel-layout="solo"] { padding: 0; overflow: visible;
+    background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+#scene-addon-bottom-actions[data-panel-layout="full"] { padding: 9px 6px; }
+.addon-action-group { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.addon-action-group + .addon-action-group { border-top: 1px solid #bfbfbf; padding-top: 5px; }
+.addon-action-group[data-panel-group="barrier"] { align-items: center; gap: 5px; }
+#scene-addon-bottom-actions[data-panel-layout="full"] .addon-action-group + .addon-action-group {
+    margin-top: 4px; padding-top: 9px; }
+.addon-action-group-label { color: #333; font-family: var(--inzoi-font-ui); font-size: 12px;
+    font-weight: 600; white-space: normal; overflow-wrap: break-word; }
+.addon-action-group[data-panel-group="barrier"] .addon-action-group-label {
+    max-width: 100%; text-align: center; }
+#scene-addon-bottom-actions button { flex: 0 0 auto; width: 100%; min-height: 31px; padding: 4px 7px;
+    cursor: pointer; font-family: var(--inzoi-font-ui); font-size: 13px; line-height: 1.2;
+    border: 1px solid #b6b6b6; border-radius: 5px; color: #282528; background: #eeeeee;
+    word-wrap: break-word; overflow-wrap: break-word; white-space: normal; }
+#scene-addon-bottom-actions button[data-panel-state="true"] { display: flex; align-items: center;
+    justify-content: center; gap: 6px; background: #dedcde; color: #423c40; font-weight: 600; }
+.addon-action-caption { min-width: 0; }
+.addon-action-caption svg { display: block; width: 23px; height: 23px; }
+.addon-action-state { flex: 0 0 auto; font-size: 12px; padding: 1px 4px; border-radius: 4px;
+    border: 1px solid #aaa3a8; }
+#scene-addon-bottom-actions button[data-panel-state="true"]:not([data-panel-icon]) .addon-action-state {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 39px;
+    border-radius: 9px; background: #c9c6c9; font-size: 11px; }
+#scene-addon-bottom-actions button[data-panel-state="true"]:not([data-panel-icon]) .addon-action-state::before {
+    content: ''; display: block; width: 7px; height: 7px; border-radius: 50%; background: #5b5157; }
+#scene-addon-bottom-actions button[data-panel-state="true"]:not([data-panel-icon])[aria-pressed="true"] .addon-action-state {
+    flex-direction: row-reverse; background: #ffe2ef; }
+#scene-addon-bottom-actions button[data-panel-state="true"]:not([data-panel-icon])[aria-pressed="true"] .addon-action-state::before {
+    background: #954d70; }
+#scene-addon-bottom-actions button[aria-pressed="true"] { background: #f6c7da; border-color: #c08ca4; color: #3f2632; }
+#scene-addon-bottom-actions button:hover { border-color: #675261; }
+#scene-addon-bottom-actions button:focus-visible { outline: 2px solid #945774; outline-offset: -2px; }
+#scene-addon-bottom-actions button[data-panel-icon="condom"] {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; width: 74px; height: 74px; padding: 4px; border: 1px solid #fff;
+    border-radius: 8px; color: #fff; background: #686a71; box-shadow: 0 2px 6px rgba(0,0,0,.32); }
+#scene-addon-bottom-actions button[data-panel-icon="condom"][aria-pressed="true"] { background: #bd3f71; }
+#scene-addon-bottom-actions button[data-panel-icon="condom"]:hover { box-shadow: 0 0 0 2px rgba(255,255,255,.42); }
+#scene-addon-bottom-actions button[data-panel-icon="condom"] .addon-action-caption svg { width: 56px; height: 42px; }
+#scene-addon-bottom-actions button[data-panel-icon="condom"] .addon-action-state {
+    border: 0; padding: 0; font-size: 13px; font-weight: 700; color: #fff; }
+#scene-addon-bottom-actions .addon-action-group[data-panel-group="barrier"] button[data-panel-dial="true"] {
+    justify-content: center; gap: 5px; width: 76px; min-height: 21px; padding: 2px 3px;
+    border: 0; border-radius: 5px; color: #fff; font-size: 11px; font-weight: 700;
+    background: transparent url("icons/auto-backdrop.png") center no-repeat;
+    background-size: 100% 100%; }
+#scene-addon-bottom-actions button[data-panel-dial="true"] .addon-action-caption {
+    text-shadow: -1px 0 #000, 1px 0 #000, 0 -1px #000, 0 1px #000, 0 1px 3px #000; }
+.addon-action-dial { flex: 0 0 30px; display: flex; align-items: center; justify-content: flex-start;
+    width: 30px; height: 16px; padding: 0 2px;
+    border: 1px solid #eee; border-radius: 8px; background: #494a51; }
+[data-panel-dial="true"][aria-pressed="true"] .addon-action-dial { justify-content: flex-end; background: #bd3f71; }
+.addon-action-dial-thumb { display: block; flex: 0 0 10px; width: 10px; height: 10px;
+    border-radius: 50%; background: #fff; }
+#scene-addon-bottom-actions button[data-panel-icon="condom"]:focus-visible,
+#scene-addon-bottom-actions button[data-panel-dial="true"]:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+#scene-addon-bottom-actions button[data-policy-feedback="true"]:disabled { opacity: 1; }
 #scene-footer { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto;
     gap: 12px; min-height: 62px; padding: 10px 12px; background: #d0d0d0; }
 #scene-exit { cursor: pointer; flex: 0 0 auto; min-width: 78px; padding: 8px 14px;
@@ -118,6 +181,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 #app-root.scene-compact > #title-bar, #app-root.scene-compact > #content,
 #app-root.scene-compact > #resize-handle, #app-root.scene-compact > #scene-tools,
 #app-root.scene-compact > #outfit-panel, #app-root.scene-compact > #scene-tasks,
+#app-root.scene-compact > #scene-addon-bottom-actions,
 #app-root.scene-compact > #scene-addon-actions { display: none !important; }
 /* Cohtml views sit above native UMG. Hide the rendered panel over Options
    while leaving its receiver and heartbeat running. */
@@ -127,17 +191,20 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
    separately to match the scrim over #bfbfbf. */
 #app-root.scene-menu-blocked, #app-root.scene-menu-blocked #outfit-panel,
 #app-root.scene-menu-blocked #scene-tasks, #app-root.scene-menu-blocked #scene-addon-actions,
+#app-root.scene-menu-blocked #scene-addon-bottom-actions,
 #app-root.scene-menu-blocked #scene-tools > button {
     border-color: #434343;
 }
 #app-root.scene-menu-blocked #scene-tools > button { position: relative; }
 #app-root.scene-menu-blocked::after, #app-root.scene-menu-blocked #scene-tools > button::after,
 #app-root.scene-menu-blocked #outfit-panel::after, #app-root.scene-menu-blocked #scene-tasks::after,
-#app-root.scene-menu-blocked #scene-addon-actions::after {
+#app-root.scene-menu-blocked #scene-addon-actions::after,
+#app-root.scene-menu-blocked #scene-addon-bottom-actions::after {
     content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
     background: rgba(0,0,0,.65); border-radius: 7px; z-index: 100; pointer-events: none;
 }
 #app-root.scene-menu-blocked #scene-tools > button::after { border-radius: 3px; }
+#app-root.scene-menu-blocked #scene-addon-bottom-actions[data-panel-layout="solo"]::after { display: none; }
 button:disabled { cursor: default; opacity: .45; }
 button:focus-visible { outline: 2px solid #3185c3; outline-offset: 2px; }
 /* Attached scene tools and outfit window share the native inZOI palette. */

@@ -2,36 +2,35 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const base = 'modkit/SceneZOI_93C44199/ui/scenezoi/';
-const context = {window: {}, setTimeout() {}};
+const timers = [];
+const paints = [];
+const context = {window: {requestAnimationFrame(callback) { paints.push(callback); }},
+    setTimeout(callback, delay) { timers.push({callback, delay}); }};
 vm.runInNewContext(fs.readFileSync(base + 'panel-actions.js', 'utf8'), context);
 
-const document = {
-    activeElement: null,
-    createElement() {
-        return {
-            attributes: {},
-            getAttribute(name) { return this.attributes[name]; },
-            setAttribute(name, value) { this.attributes[name] = value; },
-            addEventListener(name, callback) { this[name] = callback; },
-            focus() { document.activeElement = this; },
-        };
-    },
-};
+function element() {
+    return {
+        attributes: {}, children: [], style: {},
+        getAttribute(name) { return this.attributes[name]; },
+        setAttribute(name, value) { this.attributes[name] = value; },
+        removeAttribute(name) { delete this.attributes[name]; },
+        addEventListener(name, callback) { this[name] = callback; },
+        focus() { document.activeElement = this; },
+        set textContent(value) { this.text = value; this.children = []; },
+        get textContent() { return this.text; },
+        appendChild(child) { this.children.push(child); },
+    };
+}
+const document = {activeElement: null, createElement: element};
 context.document = document;
-const container = {
-    style: {},
-    children: [],
-    set textContent(value) {
-        assert.equal(value, '');
-        this.children = [];
-    },
-    appendChild(button) { this.children.push(button); },
-};
+const container = element();
+const bottom = element();
 const state = {active: true, playing: true, interactive: true, client: 'ui.1', sequence: 6,
     token: 'scene.1', revision: 4, generation: 1};
 const requests = [];
 let response;
 let layoutChanges = 0;
+let reads = 0;
 function frame(rows, ack = 0, overrides = {}) {
     const s = {...state, binding: 0, ...overrides};
     return ['SZ2', s.client, s.sequence, s.revision, s.token, ack, s.binding,
@@ -40,11 +39,13 @@ function frame(rows, ack = 0, overrides = {}) {
 const action = {id: 1, ticket: 4, label: '<Protection> 🎵', pressed: false, enabled: true};
 const panel = context.window.SceneZOIPanelActions.create({
     container,
+    bottomContainer: bottom,
     state: () => ({...state}),
     changed() { layoutChanges++; },
     cfg(command, key) {
         assert.equal(command, 'uimod.cfg_load');
         assert.equal(key, 'panel_actions_state');
+        reads++;
         return Promise.resolve(response);
     },
     write(key, packet) {
@@ -53,9 +54,12 @@ const panel = context.window.SceneZOIPanelActions.create({
         return Promise.resolve();
     },
 });
+async function settle() {
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+}
 async function poll() {
     panel.poll();
-    for (let i = 0; i < 5; i++) await Promise.resolve();
+    await settle();
 }
 async function verify() {
     response = {value: frame([action], 0, {token: 'other.scene'})};
@@ -94,10 +98,84 @@ async function verify() {
     response = {value: frame([{...action, id: 3, ticket: 8, enabled: false}])};
     await poll();
     assert(container.children[0].disabled);
+    const guarded = {dock:'bottom', show_state:true, enabled:true, group:101, group_label:'Test <Zoi>'};
+    const barrier = {...guarded, id:101, ticket:102, icon:'condom', label:'Barrier protection', pressed:true};
+    const auto = {...guarded, id:103, ticket:104, label:'AUTO', pressed:false};
+    const generic = {...action, dock:'bottom', show_state:true};
+    response = {value: frame([generic])};
+    await poll();
+    assert.equal(bottom.getAttribute('data-panel-layout'), 'default', 'A generic action uses the regular bottom dock');
+    response = {value: frame([barrier, auto])};
+    await poll();
+    assert.equal(container.style.display, 'none');
+    assert.equal(bottom.style.display, 'flex');
+    assert.equal(bottom.getAttribute('data-panel-layout'), 'solo');
+    const one = bottom.children[0];
+    assert.equal(one.getAttribute('data-panel-group'), 'barrier');
+    assert.equal(one.children.length, 2, 'One participant needs no name header');
+    assert.equal(one.children[0].getAttribute('aria-label'), 'Barrier protection — Test <Zoi>');
+    assert.equal(one.children[0].getAttribute('data-panel-icon'), 'condom');
+    const approvedIcon = one.children[0].children[0].innerHTML;
+    assert.match(approvedIcon, /^<svg/);
+    const iconContours = approvedIcon.match(/<path\b[^>]*>/g);
+    assert.equal(iconContours.length, 1, 'The rim and reservoir use a single tilted silhouette');
+    assert.match(iconContours[0], /transform="rotate\(-[1-9]\d* /);
+    assert.equal(one.children[0].children[1].textContent, 'ON');
+    assert.equal(one.children[1].getAttribute('data-panel-dial'), 'true');
+    assert.equal(one.children[1].children[0].textContent, 'AUTO');
+    assert.equal(one.children[1].getAttribute('aria-pressed'), 'false');
+    assert.equal(one.children[1].children[1].className, 'addon-action-dial');
+    assert.equal(one.children[1].children[1].children[0].className, 'addon-action-dial-thumb');
+    const ungrouped = {...action, id:3, ticket:8, enabled:true};
+    const second = {...barrier, id:201, ticket:202, group:201, group_label:'Partner', pressed:false};
+    const secondAuto = {...auto, id:203, ticket:204, group:201, group_label:'Partner', pressed:true};
+    response = {value: frame([ungrouped, barrier, auto, second, secondAuto])};
+    await poll();
+    assert.equal(container.style.display, 'flex', 'Legacy controls coexist with the bottom dock');
+    assert.equal(bottom.getAttribute('data-panel-layout'), 'full');
+    assert.equal(bottom.children.length, 2);
+    assert.equal(bottom.children[0].children[0].textContent, 'Test <Zoi>', 'Group captions are plain text');
+    assert.equal(bottom.children[1].children[0].textContent, 'Partner');
+    assert.equal(bottom.children[1].children[1].children[0].innerHTML, approvedIcon,
+      'Protection states share the same approved silhouette');
+    assert.equal(bottom.children[1].children[1].children[1].textContent, 'OFF');
+    assert.equal(bottom.children[1].children[2].getAttribute('data-panel-dial'), 'true');
+    assert.equal(bottom.children[1].children[2].getAttribute('aria-pressed'), 'true');
+    bottom.scrollTop = 48;
+    bottom.children[1].children[1].click();
+    const secondRequest = requests.at(-1);
+    assert.deepEqual(secondRequest.slice(5), [String(state.revision), state.token, '202', '0']);
+    response = {value: frame([barrier, auto, {...second, ticket:205, pressed:true}, secondAuto], Number(secondRequest[4]))};
+    await poll();
+    assert.equal(bottom.scrollTop, 48, 'Acknowledging the toggle preserves the dock scroll position');
+    assert.equal(bottom.children[1].children[1].children[1].textContent, 'ON');
+    state.keepBottom = true;
+    state.playing = false;
+    state.revision++;
+    panel.render();
+    assert.equal(bottom.style.display, 'flex', 'The same session keeps its bottom dock during preparation');
+    assert.equal(bottom.getAttribute('data-panel-layout'), 'full');
+    assert.equal(bottom.children[1].children[1].disabled, true);
+    const countBeforePrepare = requests.length;
+    bottom.children[1].children[1].click();
+    assert.equal(requests.length, countBeforePrepare, 'The prior revision cannot send a click during preparation');
+    state.playing = true;
+    const beforeSwitch = layoutChanges;
+    state.generation++;
+    state.token = 'other.focus';
+    await poll();
+    assert.equal(bottom.style.display, 'none', 'Other sessions do not inherit the toggle groups');
+    assert.equal(layoutChanges, beforeSwitch + 1);
+    response = {value: frame([barrier, auto])};
+    await poll();
+    assert.equal(bottom.style.display, 'flex');
+    assert.equal(bottom.getAttribute('data-panel-layout'), 'solo', 'A fresh single-wearer session uses standalone controls');
     const beforeHide = layoutChanges;
+    state.keepBottom = false;
     state.playing = false;
     panel.render();
     assert.equal(container.style.display, 'none', 'Exit and preparation hide the action tray');
+    assert.equal(bottom.style.display, 'none');
     assert.equal(layoutChanges, beforeHide + 1, 'Removing the dock immediately releases its external input bounds');
     const html = fs.readFileSync(base + 'index.html', 'utf8');
     const app = fs.readFileSync(base + 'app.js', 'utf8');
@@ -110,9 +188,75 @@ async function verify() {
     assert.match(app, /root\.insertAdjacentHTML\('beforeend', '<div id="scene-addon-actions"><\/div>'\)/);
     assert.match(html, /#scene-addon-actions\s*\{[^}]*position:\s*absolute/);
     assert.match(html, /#app-root\.scene-compact\s*>\s*#scene-addon-actions\s*\{\s*display:\s*none !important/);
-    for (const id of ['scene-navigation', 'scene-addon-actions']) {
+    for (const id of ['scene-navigation', 'scene-addon-actions', 'scene-addon-bottom-actions']) {
         assert.match(html, new RegExp('#' + id + '\\s*\\{[^}]*overflow-y:\\s*(auto|scroll)'));
     }
+
+    state.playing = true;
+    state.generation++;
+    response = {value: frame([action])};
+    await poll();
+    timers.length = 0;
+    const readsBeforeClick = reads;
+    container.children[0].click();
+    const receipt = Number(requests.at(-1)[4]);
+    response = {value: frame([action], receipt)};
+    await settle();
+    assert.equal(reads, readsBeforeClick + 1, 'A written click starts a state read without an idle poll');
+    assert.equal(container.children[0].getAttribute('aria-pressed'), 'false', 'The receipt cannot announce an uncommitted toggle');
+    const next = timers.find(timer => timer.delay === 25);
+    assert(next, 'Follow the confirmed receipt while waiting for the add-on state');
+    timers.splice(timers.indexOf(next), 1);
+    response = {value: frame([{...action, ticket:9, pressed:true}], receipt)};
+    next.callback();
+    await settle();
+    assert.equal(container.children[0].getAttribute('aria-pressed'), 'true');
+    const afterToggle = reads;
+    timers.find(timer => timer.delay === 25)?.callback();
+    await settle();
+    assert.equal(reads, afterToggle, 'Stop the extra reads after the confirmed toggle');
+
+    state.generation++;
+    const policy = {...barrier, policy_toggle:true};
+    response = {value: frame([policy])};
+    await poll();
+    const displayedPolicy = () => bottom.children[0].children[0];
+    const original = displayedPolicy();
+    original.click();
+    const previewRequest = requests.at(-1);
+    const previewAck = Number(previewRequest[4]);
+    const countAfterPreview = requests.length;
+    assert.equal(displayedPolicy(), original, 'Preview updates the existing button');
+    assert.equal(original.children[1].textContent, 'OFF');
+    assert.equal(original.getAttribute('aria-pressed'), 'false');
+    assert.equal(original.getAttribute('aria-busy'), 'true');
+    assert(original.disabled, 'Immediate display does not allow a second action');
+
+    response = {value: frame([{...policy, enabled:false}], previewAck)};
+    await poll();
+    displayedPolicy().click();
+    assert.equal(requests.length, countAfterPreview, 'A received click is still locked while the host prepares');
+    assert.equal(paints.length, 0);
+    const committed = {...policy, ticket:110, pressed:false};
+    response = {value: frame([committed], previewAck)};
+    await poll();
+    assert(displayedPolicy().disabled, 'Host confirmation waits for a render opportunity');
+    paints.shift()();
+    displayedPolicy().click();
+    assert.equal(requests.length, countAfterPreview, 'The first animation-frame callback precedes paint');
+    paints.shift()();
+    assert(!displayedPolicy().disabled);
+    assert.equal(displayedPolicy().getAttribute('aria-busy'), undefined);
+    displayedPolicy().click();
+    assert.equal(requests.at(-1)[7], '110', 'The next click uses the newly committed ticket');
+    assert.equal(displayedPolicy().children[1].textContent, 'ON');
+    response = {value: frame([committed], Number(requests.at(-1)[4]))};
+    await poll();
+    assert.equal(displayedPolicy().children[1].textContent, 'OFF', 'A refused click restores the authoritative label');
+    assert(displayedPolicy().disabled, 'Rollback paints before releasing the button');
+    paints.shift()();
+    paints.shift()();
+    assert(!displayedPolicy().disabled);
     console.log('Panel actions UI passed: independent attached dock, literal labels, guarded clicks, acknowledgements and session isolation.');
 }
 verify().catch(error => { console.error(error); process.exitCode = 1; });

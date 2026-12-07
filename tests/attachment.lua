@@ -298,3 +298,79 @@ actor.head=head2;component.expected_parent=head2
 assert(anatomy.prepare(session,actor)and session.attachment.parent==head2 and removed_parent==head1,'Head replacement did not detach the old tick prerequisite')
 anatomy.restore(session)
 print('Head-component attachment: independent skeleton, replacement-head rebind and cleanup passed.')
+
+-- A live replacement owns a second component while preserving the active body
+-- patch and the current clock sample. The same two components can swap back.
+local shared_skeleton, foreign_skeleton, body_asset = {}, {}, {}
+function asset:GetSkeleton() return shared_skeleton end
+local replacement = {GetSkeleton=function() return shared_skeleton end}
+local foreign = {GetSkeleton=function() return foreign_skeleton end}
+function refreshed_parent:GetSkeletalMeshAsset() return body_asset end
+local body = {actor=actor, mesh=refreshed_parent, asset=body_asset, coverage_committed=true, patch={}}
+local visibility = {}
+function actor:AddComponentByClass(_, manual, _, deferred)
+    assert(manual and not deferred)
+    local child = setmetatable({expected_parent=refreshed_parent}, {__index=component})
+    function child:SetHiddenInGame(value)
+        if value and self.fail_hide then error("injected visibility error") end
+        self.bHiddenInGame=value
+        visibility[#visibility + 1] = {self, value}
+    end
+    function child:K2_DestroyComponent() self.destroyed=true end
+    return child
+end
+local function swap_node(mesh, id)
+    return {id="test.live",attachment_id=id,attachment={mesh=mesh,animation="inZOI_paired_motion_test_Anatomy",
+        participant="male",socket="pelvis",reference_bone="pelvis",body_profile="test.region",
+        material_profile="test.colors",when_undressed=true}}
+end
+local old_context = {node=swap_node("base", "old"),attachment_asset=asset,attachment_animation=animation,
+    attachment_duration=2,body_region=body}
+local old_mesh = actor:AddComponentByClass(nil,true,nil,false)
+old_mesh:SetSkeletalMeshAsset(asset);old_mesh:SetHiddenInGame(false);old_mesh:SetPlayRate(0)
+old_context.attachment = {actor=actor,parent=refreshed_parent,component=old_mesh,ready_frames=3,
+    animation=animation,poseable=false}
+local next_context = {node=swap_node("replacement", "new"),attachment_asset=replacement,
+    attachment_animation=animation,attachment_duration=2}
+local error_body = function() error("Mesh-only swaps must not prepare or restore the body's coverage") end
+local body_adapter = require("SceneZOI.BodyRegion")
+body_adapter.prepare, body_adapter.ready, body_adapter.restore = error_body, error_body, error_body
+require("SceneZOI.MaterialMatch").ready = function(_, matched_body) return matched_body == body end
+assert(anatomy.mesh_swap_eligible(old_context,next_context))
+next_context.attachment_asset=foreign
+assert(not anatomy.mesh_swap_eligible(old_context,next_context),"A different skeleton must use ordinary preparation")
+next_context.attachment_asset=replacement
+materials_ready=false
+assert(not anatomy.warm_mesh_swap(old_context,next_context,.32))
+local next_mesh = next_context.attachment.component
+assert(next_mesh.bHiddenInGame and not old_mesh.bHiddenInGame and next_mesh.position==.32)
+assert(next_mesh.animation==animation and not next_context.body_region)
+materials_ready=true
+assert(not anatomy.warm_mesh_swap(old_context,next_context,.41))
+assert(not anatomy.warm_mesh_swap(old_context,next_context,.5))
+assert(anatomy.warm_mesh_swap(old_context,next_context,.58))
+next_context.attachment.parent = parent
+assert(not anatomy.mesh_swap_eligible(old_context,next_context),"A standby cannot keep its old parent after a rebuild")
+next_context.attachment.parent = refreshed_parent
+next_context.attachment.actor = {}
+assert(not anatomy.mesh_swap_eligible(old_context,next_context),"A standby must retain its original owner")
+next_context.attachment.actor = actor
+next_mesh:SetSkeletalMeshAsset(foreign)
+assert(not anatomy.mesh_swap_eligible(old_context,next_context),"The native standby mesh must match its declaration")
+next_mesh:SetSkeletalMeshAsset(replacement)
+old_mesh.fail_hide=true
+assert(not pcall(anatomy.commit_mesh_swap,old_context,next_context,.6))
+assert(old_context.attachment.component==old_mesh and not old_mesh.bHiddenInGame and next_mesh.bHiddenInGame)
+old_mesh.fail_hide=false
+local standby=anatomy.commit_mesh_swap(old_context,next_context,.61)
+assert(next_mesh.position==.61 and not next_mesh.bHiddenInGame and old_mesh.bHiddenInGame)
+assert(old_context.attachment.component==next_mesh and old_context.body_region==body and not body.patch.destroyed)
+assert(visibility[#visibility-1][1]==next_mesh and visibility[#visibility-1][2]==false)
+assert(visibility[#visibility][1]==old_mesh and visibility[#visibility][2]==true)
+assert(anatomy.warm_mesh_swap(old_context,standby,.73),"A ready standby can swap back without another warm-up")
+next_mesh:SetHiddenInGame(true)
+standby=anatomy.commit_mesh_swap(old_context,standby,.75)
+assert(old_context.attachment.component==old_mesh and old_mesh.bHiddenInGame and old_mesh.position==.75)
+anatomy.discard_mesh_swap(standby)
+assert(next_mesh.destroyed and not old_mesh.destroyed and old_context.body_region==body)
+print("Live mesh swap passed: exact skeleton, hidden preparation, shared time and body coverage, rollback, standby reuse and cleanup.")
