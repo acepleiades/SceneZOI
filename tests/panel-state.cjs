@@ -35,7 +35,12 @@ vm.runInNewContext(fs.readFileSync(base+'panel-state.js','utf8'),ctx);
  state={blocked:true,primary_kind:'modal_ui',input_block_ui_type:'GameMenu'};timers[125]();await flush();
  assert(classes.has('scene-menu-blocked'));assert.deepEqual(reports.at(-1),[-10000,-10000,1,1]);
  assert.equal(root['aria-disabled'],'true');ctx.inzoi.view.hover(true);assert.equal(hovers.at(-1),false);
- for(const name of ['mousedown','mouseup','click','wheel','keydown','keyup','contextmenu'])assert(emit(name,{id:'scene-exit',parentNode:root}),name);
+ assert.equal(ctx.window.SceneZOIPanel.snapshot().menu_mode,'blocked');
+ assert(!classes.has('scene-menu-hidden'),'Game Menu leaves the panel visible');
+ for(const id of ['scene-exit','resize-handle','outfit-toggle','scene-tasks','scene-addon-actions','scene-addon-bottom-actions']){
+   const control={id,parentNode:root};
+   for(const name of ['mousedown','mouseup','click','wheel','keydown','keyup','contextmenu'])assert(emit(name,control),id+' '+name);
+ }
  emit('click',icon);assert(!classes.has('scene-compact'),'Native hide cannot run behind a menu');
  // The native Game Menu remains visible and owns pause under both confirmations.
  for(const primary_detail of ['GameMenu_LobbyButton','GameMenu_QuitButton']){
@@ -58,9 +63,9 @@ vm.runInNewContext(fs.readFileSync(base+'panel-state.js','utf8'),ctx);
  assert.equal(root.style.visibility,'visible','Options presentation must not overwrite session visibility');
  state={blocked:true,primary_kind:'modal_ui',input_block_ui_type:'GameMenu',pause_reasons:['GameMenu']};
  timers[125]();await flush();
- assert(classes.has('scene-menu-blocked')&&!classes.has('scene-menu-hidden'),'Options Back restores the dimmed panel');
+ assert(classes.has('scene-menu-blocked')&&!classes.has('scene-menu-hidden'),'Options Back restores the visible, input-blocked panel');
  state={blocked:false,pause_reasons:['UserPause']};timers[125]();await flush();
- assert(!classes.has('scene-menu-blocked'),'Time-control pause does not use Game Menu dimming');
+ assert(!classes.has('scene-menu-blocked'),'Time-control pause does not use the native menu input gate');
  assert(!emit('click',{id:'scene-exit',parentNode:root}));
  assert.equal(root['aria-disabled'],'false');ctx.inzoi.view.hover(true);assert.equal(hovers.at(-1),true);
  ctx.window.SceneZOIPanel.setClockPaused(true);
@@ -117,7 +122,7 @@ vm.runInNewContext(fs.readFileSync(base+'panel-state.js','utf8'),ctx);
    {primary_kind:'coach_mark'}
  ]) {
    state={blocked:true,...overlay};timers[125]();await flush();
-   assert(!classes.has('scene-menu-blocked'),'SceneZOI dimmed for '+(overlay.primary_detail||overlay.input_block_ui_type||overlay.primary_kind));
+   assert(!classes.has('scene-menu-blocked'),'SceneZOI blocked input for '+(overlay.primary_detail||overlay.input_block_ui_type||overlay.primary_kind));
    assert(!emit('click',{id:'scene-exit',parentNode:root}));
    assert.deepEqual(reports.at(-1),[100,200,320,410]);
  }
@@ -146,7 +151,7 @@ vm.runInNewContext(fs.readFileSync(base+'panel-state.js','utf8'),ctx);
  root.style.visibility='hidden';ctx.inzoi.view.setContentRect(100,200,320,410);assert.deepEqual(reports.at(-1),[-10000,-10000,1,1]);
  resolvePoll=true;timers[125]();await flush();const count=requests;timers[125]();await flush();assert.equal(requests,count,'Only one native modal query may be in flight');
  resolvePoll({success:true,data:state});await flush();
- // A lost bridge reply while blocked must not leave the dark/input-blocked panel permanent.
+ // A lost bridge reply while blocked must not leave the panel input-blocked permanently.
  root.style.visibility='visible';state={blocked:true,primary_kind:'modal_ui',input_block_ui_type:'GameMenu'};
  timers[125]();await flush();assert(classes.has('scene-menu-blocked'));
  resolvePoll=true;timers[125]();await flush();const delayed=resolvePoll;
@@ -165,9 +170,8 @@ vm.runInNewContext(fs.readFileSync(base+'panel-state.js','utf8'),ctx);
  assert.match(css,/#scene-navigation button, #scene-exit, #scene-restore \{ font-family: var\(--inzoi-font-ui\);/);
  assert(css.indexOf('src="window.js"')<css.indexOf('src="panel-state.js"'));
  assert(css.indexOf('src="panel-state.js"')<css.indexOf('src="outfit-ui.js"'));
- for(const selector of ['#app-root.scene-menu-blocked','#app-root.scene-menu-blocked #scene-tools > button',
-   '#app-root.scene-menu-blocked #scene-tasks','#app-root.scene-menu-blocked #outfit-panel'])assert(css.includes(selector+'::after'));
- assert.match(css, /#app-root\.scene-menu-blocked #scene-tools > button \{\s*border-color: #434343;/);
+ assert.match(css, /#app-root\.scene-menu-blocked \{ pointer-events: none; \}/);
+ assert.equal(css.match(/\.scene-menu-blocked\b/g)?.length,1,'The Game Menu class only blocks pointer input');
  assert.match(css, /#app-root\.scene-menu-hidden \* \{ visibility: hidden !important;/);
  assert(!fs.readFileSync(base+'panel-state.js','utf8').includes("action: 'hide'"));
  console.log('Panel state passed: hide, restore, layout-only Photo Mode controls, paused scene controls, Game Menu and Options handling, viewport bounds and serialized polling.');

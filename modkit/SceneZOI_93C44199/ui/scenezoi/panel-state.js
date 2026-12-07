@@ -38,7 +38,7 @@
     function layoutLocked() { return blocked || (clockPaused && !photoMode); }
     function refresh() {
         root.classList.toggle('scene-compact', compact);
-        root.classList.toggle('scene-menu-blocked', menuMode === 'dimmed');
+        root.classList.toggle('scene-menu-blocked', menuMode === 'blocked');
         root.classList.toggle('scene-menu-hidden', menuMode === 'hidden');
         root.setAttribute('aria-disabled', layoutLocked() ? 'true' : 'false');
         // inZOI also injects a direct-to-native rect watcher. Its measurement does
@@ -184,7 +184,7 @@
         // Options pushes onto the Esc stack while GameMenu still owns native input.
         if (state.input_block_ui_type === 'GameOption' || reasons.indexOf('GameOption') >= 0) return 'hidden';
         var menuPopup = state.primary_kind === 'popup' && state.esc_stack_remains && reasons.indexOf('GameMenu') >= 0;
-        if (state.input_block_ui_type === 'GameMenu' && (state.primary_kind === 'modal_ui' || menuPopup)) return 'dimmed';
+        if (state.input_block_ui_type === 'GameMenu' && (state.primary_kind === 'modal_ui' || menuPopup)) return 'blocked';
         return 'normal';
     }
     function replyData(response) {
