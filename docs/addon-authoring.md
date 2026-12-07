@@ -456,6 +456,12 @@ want to swap the attachment only when a scene would use one already.
 [Scene Mode panel actions](addon-controls.md#scene-mode-panel-actions) ·
 [Temporary attachment variants](appearance-variants.md#temporary-attachment-variants-from-integrations)
 
+SceneZOI Barrier Protection combines these features through a participant
+policy. Its ON/OFF button swaps the selected male genital attachment and its
+AUTO dial restores the action-based defaults. Follow its shipped Lua and
+pack declarations to adapt the same pattern for your add-on.
+[Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection)
+
 ## Read the outcome before applying consequences
 
 On `session_ended`, inspect `result_facts.stop_reason`,

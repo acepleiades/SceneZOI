@@ -521,8 +521,8 @@ The public stream follows the existing deferred runtime dispatcher:
 ID/code/message rather than a session snapshot. Starters are subscribed by default
 if they have not already registered a subscription.
 
-`panel_action_clicked` goes only to the client that registered the action and
-subscribed to that event. Read `session_id` and
+For an add-on-managed action, `panel_action_clicked` goes only to the client
+that registered the action and subscribed to that event. Read `session_id` and
 `panel_action.action_id` from the event. Use `set_panel_action` to publish a
 new toggle state after handling the click.
 [Scene Mode panel actions](addon-controls.md#scene-mode-panel-actions)
@@ -653,32 +653,48 @@ report separates those checks from actual separate-package native evidence.
 ### Participant action policies
 
 An enabled add-on can supply a `participant_policy` declaration to calculate a
-participant-local switch during scene preparation. The host resolves it before
-selecting attachments or dispatching playback and task events. This avoids a
-race between a B2 observer's reaction and another add-on's contact checks.
+participant-local switch during scene preparation. Register the declaration
+with `kind = "participant_policy"` in the pack manifest's `data_files`. The
+host resolves it before selecting attachments or dispatching playback and
+task events. This avoids a race between a B2 observer's reaction and another
+add-on's contact checks.
 
 A schema 1 declaration contains `id` (namespaced to the pack),
-`addon_id` (the SDK client allowed to change it), `body` (`male` or `female`),
+`addon_id` (the add-on ID authorized to change it), `body` (`male` or `female`),
 `rating` (a SceneZOI content rating), `actions` (a map of canonical action IDs
 to `actor` or `target`), and `variant_id` (a registered body-region attachment
-variant). Each matched participant starts in Auto, with the switch on when
-they occupy the selected side of a listed action in a scene of that rating.
+variant). Use the directed action roles to choose who wears the attachment.
+Each matched participant starts in Auto, with the switch on when they occupy
+the selected side of a listed action in a scene of that rating.
 The policy becomes visible at the first matching rating and stays visible
 through that session. A selected variant uses the normal replace-only
 skeleton, fit, clothing and fallback rules.
 
-SceneZOI 1.8.5 introduced this API. Discover support with `features.participant_policies`. A registered client
-with `attachments` whose add-on matches the declaration can send
+SceneZOI 1.8.5 introduced this API. Discover support with
+`features.participant_policies`. A registered client with `attachments`
+whose add-on ID matches the declaration can send
 `set_participant_policy {session_id, policy_id, participant_id, mode}`.
 Modes `on` and `off` hold a manual value for that participant's session.
 `auto` recomputes the value from the current scene. A compatible same-scene
 mesh swap can return `phase = "pending"` while its hidden replacement warms
-up. Until `appearance_changed` announces the handoff, the public snapshot
-describes the active attachment and committed policy. The public
-`participant_policies[policy_id]` snapshot contains `visible` and
-`participants[participant_id]` rows with `on`, `auto`, and optional
-`visual_status`. Read that snapshot directly on `node_entered` and
-`task_completed`, or query `get_session` for the current state. Treat an absent
-policy or participant row as an unavailable state. An `on` value describes
-the gameplay switch; `visual_status` describes the attachment selection and
-its fallback separately.
+up. `addon_control_changed` can arrive while the prior value is still committed.
+A successful handoff emits `appearance_changed`. A warm-up that fails or is
+canceled keeps the prior state. Compare the copied policy value across events
+to learn when it changed.
+
+The public `participant_policies[policy_id]` snapshot contains `visible` and
+`participants[participant_id]` rows with `on`, `auto`, `name` and optional
+`visual_status`. `visible` gates control display. Read `on` from the event
+that describes the activity or completion, such as `node_entered` or
+`task_completed`. Use `get_session` for the latest state. A missing policy or
+participant row means the state is unavailable.
+
+`on` is the simulated gameplay state. If the replacement skeleton differs,
+the participant can still have `on = true`, with
+`visual_status = "skeleton_mismatch"`. SceneZOI keeps the next compatible
+attachment. `"selected"` means the policy's variant won selection. Clothing
+and native component readiness still determine whether it renders.
+
+**SceneZOI Barrier Protection** is a working example of this contract.
+Start with the policy and pack manifest, then follow the variant and Lua
+controls that use it. [Released source tour](../examples/addon/README.md#scenezoi-barrier-protection)

@@ -128,15 +128,17 @@ state through the SceneZOI 1.8.5 event API. On the same `task_completed` event
 you used to identify the action, read `event.participant_policies` and find
 `barrier_protection.external`. In that policy's `participants` table, use the
 completing Zoi's ID to find their `on` value. Skip the conception roll when
-`on` is `true`, and treat a missing policy or participant as unknown. The
-same policy state works for gameplay even if the scene could not show the
-protected mesh.
+`on` is `true`. A known `false` lets you consider a roll if the completion
+and target are eligible. A missing policy or participant means protection is
+unknown. The same gameplay state applies if a skeleton mismatch leaves the
+scene playing with the original mesh.
+[Barrier Protection integration guide](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/README.md#integration) ·
 [Participant action policies](addons.md#participant-action-policies)
 
-If you're making a different kind of barrier, declare its own participant
-policy and bind a Scene Mode action to it. SceneZOI resolves the automatic
-setting before the scene plays and publishes the committed state on its events.
-[Scene Mode panel actions](addon-controls.md#scene-mode-panel-actions)
+If you're making a barrier with its own body-region replacement, declare its
+participant policy and bind a Scene Mode action to it. SceneZOI resolves the
+automatic setting before the scene plays and publishes the committed state
+on its events. [Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection)
 
 A partner could ask to use a condom, ask to remove it, object to a change,
 or end the encounter. A risk-taking Zoi could get a thrill and a cautious
@@ -181,11 +183,13 @@ an entered scene from a sampled one. For example, compare
 interval. It advances during gameplay playback, so a pause doesn't add
 exposure. With Barrier Protection installed, read the `barrier_protection.external`
 policy from the event. Use the vaginal or anal action's actor as the wearer,
-or the target for fellatio, deep-throating and penile licking. Watch committed
-policy changes through `addon_control_changed` and `appearance_changed`.
-When the wearer's `on` value changes, keep the earlier interval and start a
-new one. The final `played_scenes` list helps check whether an action played,
-but it can't reconstruct every protection change.
+or the target for fellatio, deep-throating and penile licking. Add
+`addon_control_changed` and `appearance_changed` to your subscription and
+compare the wearer's `on` value in each event. An accepted toggle may still
+show the previous value while SceneZOI prepares the swap. When the committed
+value changes, keep the earlier interval and start a new one. The final
+`played_scenes` list helps check whether an action played.
+[Barrier Protection integration guide](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/README.md#integration) ·
 [Playback and history fields](addon-controls.md#observation-and-outcomes)
 
 ### Make testing and disclosure part of the gameplay
@@ -345,9 +349,17 @@ would already have a compatible attachment. This works with scenes you start
 yourself and scenes started by other mods. The choice follows the Zoi as you
 switch scenes. SceneZOI swaps in your model when it can use the skeleton
 required by the scene's attachment. If the skeleton differs, the scene
-plays with the pack's model and the add-on's choice takes effect again in
-a compatible scene. Empty slots stay empty, and clothing can still cover
-the model.
+plays with the next compatible choice, usually the pack's model. The add-on's
+choice takes effect again in a compatible scene. Empty slots stay empty, and
+clothing can still cover the model.
+
+**SceneZOI Barrier Protection** already swaps a male genital attachment this
+way when its switch is ON. Start with its mesh variant and policy to see how
+it selects a replacement and preserves the scene's existing animation. For
+a cosmetic override that follows a Zoi through every compatible scene, use
+the same kind of variant with a replace-only lease.
+[Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection) ·
+[Set up one attachment across packs](appearance-variants.md#use-one-male-attachment-across-packs)
 
 Once that works, you could let players pick from the compatible models they
 have installed and save their choice. Give them a **Use the pack's model**
@@ -361,5 +373,3 @@ with a different skeleton and check that it keeps playing with the pack's
 model. Visit a scene without an attachment, then return to a compatible one
 to see your choice again. Finally, turn off the override and check that the
 current pack's own model comes back.
-
-[Set up one attachment across packs](appearance-variants.md#use-one-male-attachment-across-packs)

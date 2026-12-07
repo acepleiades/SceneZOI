@@ -130,8 +130,11 @@ Separate session-scoped mailboxes carry navigation, speed, outfits, personality,
 The add-on action dock is positioned after the rightmost visible pane in Scene
 Mode. It shares focus, visibility and input gating with the layout while
 scrolling independently. Clicks are checked against the current session, node
-revision, action ticket, rating and input state, then routed to the owning
-integration. Clearing or releasing the owner removes its actions.
+revision, action ticket, rating and input state. SceneZOI handles policy-bound
+actions and dispatches click events for add-on-managed actions to the owning
+integration. Clearing or releasing the owner removes its actions. Successful
+compatible in-place swaps commit the policy and presentation together. Events
+published while the swap is pending carry the previously committed value.
 [Scene Mode panel actions](addon-controls.md#scene-mode-panel-actions)
 
 ## Add-on sessions and restrictions

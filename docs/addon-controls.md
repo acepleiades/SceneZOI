@@ -3,7 +3,8 @@
 These controls extend the version-1 native-message contract. Negotiate `get_version.features`: `explicit_bindings`, `preflight`,
 `furniture_discovery`, `exact_furniture_search`, `furniture_pairs`, `session_results`, `integration_leases`, `live_controls`,
 `presentation_overrides`, `facial_poses`, `head_attachments`, `appearance_variants`,
-`attachment_variant_overrides`, `panel_actions`, `addon_data`, and `events: 2`.
+`attachment_variant_overrides`, `panel_actions`, `panel_action_layouts`,
+`panel_policy_actions`, `participant_policies`, `addon_data`, and `events: 2`.
 For background starts and automatic navigation, see the
 [session and plan API](addons.md#concurrent-and-background-sessions).
 
@@ -240,13 +241,14 @@ hides the group label when there is only one group. Use two distinct
 With a boolean `pressed`, pass `show_state = true` to show **ON** or **OFF**.
 The active button is pink and the inactive button is gray. A bottom action
 can use the built-in `icon = "condom"` to display a barrier icon. Its `label`
-is used for the tooltip and accessible name. A single standalone barrier
-group appears at the bottom right without a surrounding panel. Multiple
+is used for the tooltip and accessible name. When all bottom-dock actions
+belong to a single barrier group, it appears at the bottom right without a
+surrounding panel. Multiple
 barrier groups appear in a fixed-width scrolling panel with the same height
-as Scene Mode and one name per group. A stateful companion action in a
-barrier group is rendered as a labeled dial.
+as Scene Mode and one name per group. A companion toggle with
+`show_state = true` in a barrier group is rendered as a labeled dial.
 
-The registered client receives clicks for its own actions. Match the event's
+For an add-on-managed action, the registered client receives its clicks. Match the event's
 `session_id` and `panel_action.action_id`, apply your gameplay rule, then send
 the new `pressed` value with `set_panel_action`. The add-on owns the checked
 state. Call `clear_panel_action {session_id, action_id}` to remove the control
@@ -255,11 +257,25 @@ early. Session end and integration release or expiry remove it automatically.
 With `features.panel_policy_actions`, a client with `panel` and `attachments`
 can bind a bottom-dock control to a participant policy owned by its add-on.
 Pass `policy_control = {policy_id, participant_id, toggle}` with the other
-`set_panel_action` arguments. Use `toggle = "enabled"` to flip the current
-value and select a manual mode, or `toggle = "auto"` to switch automatic
-selection on or pin the current value. The framework applies the click and
-publishes its committed state directly. Regular panel actions continue to
-receive `panel_action_clicked` events.
+`set_panel_action` arguments. Supply a boolean `pressed` when using
+`show_state = true`. SceneZOI displays the checked state from the bound policy.
+Use `toggle = "enabled"` to flip the current value and pin it in manual mode.
+With `toggle = "auto"`, turning Auto off pins the current value, and turning
+it back on recomputes the value from the current scene.
+
+SceneZOI handles the bound click and publishes the committed policy state.
+The button can show immediate feedback while it waits for confirmation and
+blocks another click until the result settles. Subscribe to policy snapshots
+for gameplay decisions. The `panel_action_clicked` callback applies to
+add-on-managed actions.
+[Participant action policies](addons.md#participant-action-policies)
+
+For a released example, see how **SceneZOI Barrier Protection** gives each
+wearer a button and an AUTO dial with shared group IDs. It leaves
+`content_rating` out of the button registration and uses the policy's
+`visible` field to register the controls after the first explicit scene.
+This keeps them available during later scenes of any rating in that session.
+[Barrier Protection button code](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L56)
 
 ## Inert metadata and SDK helpers
 

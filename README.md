@@ -36,6 +36,9 @@ SceneZOI runs on its own. Animation packs can add new scenes to its built-in idl
 - **Bodies and skeletal attachments.** Offer alternative bodies, male genitals, tongues or props. Choose a mesh for each Zoi and keep it through clothing changes without making it their permanent saved body. [Body and attachment choices](docs/appearance-variants.md)
 - **Gameplay mods.** Find compatible scenes, start one for the player or NPCs, and react to what happens in it. Add controls beside Scene Mode or temporarily swap compatible attachments in sessions from other mods. [Make your first gameplay add-on](docs/first-gameplay-addon.md) · [Authoring guide](docs/addon-authoring.md) · [API reference](docs/addons.md) · [HZoi Gameplay example](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/gameplay-authoring.md)
 
+For a working example of both Scene Mode controls and a compatible male
+genital attachment swap, follow the [SceneZOI Barrier Protection source tour](examples/addon/README.md#scenezoi-barrier-protection).
+
 Each Zoi can have their own voice and expression choices, which carry over across scenes and save files. [Personality Management](docs/playing.md#voice-and-expression-choices)
 
 For male genitals, I recommend using the same mesh as HZoi and the supplied

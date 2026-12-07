@@ -12,6 +12,7 @@ PR or release notes.
 | Update | Install the same ZIP over a previous release and verify that user preferences carry over. |
 | Native changes | Check the affected result in game. For lifecycle changes, try movement or reusing the furniture after Exit. For presentation, check what the player sees or hears. |
 | Add-on actions and attachment leases | Verify that the dock stays outside open Scene Mode panes and follows hide, restore and focus. In two installed packs, inspect an exposed replacement, try covering clothing and an empty slot, then check navigation, lease clearing and Exit. |
+| Participant policies | Use [Barrier Protection](../../examples/addon/README.md#scenezoi-barrier-protection) to check one wearer and a group, Auto and manual modes, and a rapid second click. Try a matching skeleton, a mismatch and a return to a compatible scene. Compare the committed value in events with the visible attachment and confirm the original appearance returns on Exit. |
 
 A test fixture can confirm logic, and native diagnostics can confirm a game
 state or acknowledgement. Use a live check for timing, mesh fit, sound and

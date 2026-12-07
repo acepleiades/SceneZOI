@@ -34,10 +34,17 @@ inspect reply before choosing an ID. The same `client:request` method also
 supports [temporary attachment overrides in other sessions](../docs/appearance-variants.md#temporary-attachment-variants-from-integrations)
 and [buttons and toggles in the exterior Scene Mode dock](../docs/addon-controls.md#scene-mode-panel-actions).
 
-Call `get_version` to discover `features.panel_actions` and
-`features.attachment_variant_replace_existing`. Register `panel` or
-`attachments` before sending these mutations. Pass `replace_existing = true`
-to keep the chosen attachment dormant on scenes with an empty base slot.
-Subscribe to `panel_action_clicked` for action callbacks on the same client.
+Call `get_version` to discover the capabilities you use. Register `panel`
+for exterior controls and `attachments` for temporary variants. Pass
+`replace_existing = true` to keep the chosen attachment dormant on scenes
+with an empty base slot. Subscribe to `panel_action_clicked` for actions
+that your add-on handles on the same client.
+
+With `features.participant_policies` and `features.panel_policy_actions`,
+register both capabilities to bind controls to a policy provided by your
+add-on. The host handles the toggle and publishes the committed state in
+events. Barrier Protection 1.0.0 shows the SDK registration, grouped button
+and dial, and the policy that swaps a compatible male genital attachment.
+[Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection)
 
 The SDK uses the [SceneZOI license](../LICENSE).

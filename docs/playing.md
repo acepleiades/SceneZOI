@@ -28,6 +28,11 @@ If an installed gameplay add-on supplies a Scene Mode button or toggle, look
 to the right of the full panel, including any open task meters, customization
 or settings. These controls hide and return with the panel.
 
+For example, SceneZOI Barrier Protection adds a switch and an **AUTO** dial in
+the bottom-right dock after the session's first explicit scene. If there are
+multiple eligible wearers, scroll the dock to find each Zoi's controls.
+[Barrier Protection download and requirements](https://github.com/acepleiades/SceneZOI-Barrier-Protection/releases/tag/v1.0.0)
+
 The icon to the left of each rated scene choice shows its content rating. A
 couple means GENERAL, two hearts mean SUGGESTIVE, and a heart with flames means
 EXPLICIT. If the button plays a transition before the next scene, the icon shows

@@ -36,7 +36,7 @@ to build SceneZOI. Consult the reference's rights notices before reuse.
 | --- | --- |
 | SceneZOI | Runtime, UI, manual starter, neutral hubs and their body tracks, furniture support, shared metadata, the bundled fixed facial pose and neutral crotch coverage meshes/profile. |
 | Content pack | Its animations, meshes, audio, expression/voice sets, compatibility profiles, scene JSON and navigation extensions. No executable content-pack registration. |
-| Gameplay add-on | Its own Lua, gameplay decisions, persistence and consequences, using the public API/SDK. |
+| Gameplay add-on | Its own Lua, gameplay decisions, persistence and consequences, using the public API/SDK. It can also register declarations and supply assets for its own features. |
 
 Do not put pack-specific asset paths, scene IDs, expression defaults or genital
 attachments into the framework. Shared neutral coverage belongs in SceneZOI;
@@ -52,9 +52,10 @@ executable pack script, author list or generated runtime catalog is required.
 
 An envelope contains `schema_version`, `kind`, `owner` and inert `data`. Consumers
 include `scene_pack`, `expression_set`, `facial_pose`, `body_profile`,
-`material_profile`, `coverage_attachment`, `body_variant`, `attachment_variant`, `voice_archetype`, `voice_context`,
-`voice_set`, `scene_task`, `furniture_profile`, `tag_dictionary` and
-`action_dictionary` and `localization`. Unknown kinds remain inert. Executable add-ons use the
+`material_profile`, `coverage_attachment`, `body_variant`, `attachment_variant`,
+`participant_policy`, `voice_archetype`, `voice_context`, `voice_set`,
+`scene_task`, `furniture_profile`, `tag_dictionary`, `action_dictionary` and
+`localization`. Unknown kinds remain inert. Executable add-ons use the
 [versioned API](addons.md) instead of private runtime modules.
 
 Create one scene JSON object per file. A pack manifest names a child
@@ -62,6 +63,11 @@ Create one scene JSON object per file. A pack manifest names a child
 native scene-pack declaration. `expression_files` and `data_files` list other
 authoring inputs relative to the manifest; these lists are not runtime loose-file
 manifests. Each `data_files` entry has a `kind` and relative JSON `file`.
+The Barrier Protection add-on's manifest uses `data_files` to register a
+`participant_policy` and an `attachment_variant`. Its Lua uses those IDs to
+bind controls and can observe scenes supplied by other packages.
+[Barrier Protection pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/packs/barrier.json) ·
+[Participant action policies](addons.md#participant-action-policies)
 
 From the SceneZOI checkout, stage the framework or an independent author's pack:
 

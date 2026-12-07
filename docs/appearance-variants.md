@@ -312,6 +312,17 @@ takes effect when the participant reaches a compatible scene. If the
 skeleton getter is unavailable, the exact authored attachment and clip can
 still be selected.
 
+For a replace-only example driven by a gameplay toggle, see how
+**SceneZOI Barrier Protection** registers a male genital attachment and
+selects it through a participant policy. Its replacement shares HZoi's
+skeleton and reuses the active scene's compatible attachment track. The
+policy takes priority over compatible cosmetic leases when its replacement
+can be selected. If the skeleton differs, the resolver chooses the next
+compatible attachment and the policy can still report `on = true` for
+gameplay observers.
+[Variant JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/packs/barrier/latex.json) ·
+[Participant policy JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/packs/barrier/external.json)
+
 The request returns `attachment_variant_not_found` for an unregistered ID
 and `attachment_variant_incompatible` for other selection failures, such as the
 variant's declared requirements for the participant's body or attachment
@@ -359,7 +370,8 @@ body profile supplied by the pack. If a pack also uses this slot for a purpose
 other than anatomy, use its declared metadata to limit your mod to eligible
 scenes. Convert ordinary props used as anatomy to profiled region selections
 so they participate in that replacement.
-[Crotch coverage patches](coverage-patches.md)
+[Crotch coverage patches](coverage-patches.md) ·
+[Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection)
 
 ## Check the result
 

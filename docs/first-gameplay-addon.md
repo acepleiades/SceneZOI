@@ -151,3 +151,6 @@ missing, check the original request's status before trying another start.
   of starting playback. For example, add a consequence when one Zoi finishes
   a task or when someone witnesses the encounter.
   [Observe any SceneZOI session](gameplay-mod-ideas.md#listen-to-sessions-from-any-add-on)
+- **Add a control to Scene Mode.** Follow the working Barrier Protection
+  example to group two controls per Zoi and use a toggle to swap a compatible
+  attachment. [Source tour](../examples/addon/README.md#scenezoi-barrier-protection)

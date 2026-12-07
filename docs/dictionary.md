@@ -240,6 +240,11 @@ pauses or fast-forwards the session with the game. Slowing an animation to
 - **Scene Mode panel action.** A button or toggle supplied by a gameplay
   add-on. It appears in a dock outside the full panel's right edge and moves
   and hides with it. [Panel actions](addon-controls.md#scene-mode-panel-actions)
+- **Participant policy.** A switch that SceneZOI evaluates for each eligible
+  Zoi from the current scene's actions. An add-on can bind UI controls to it
+  and automatically select a compatible body-region replacement.
+  [Policy API](addons.md#participant-action-policies) ·
+  [Barrier Protection example](../examples/addon/README.md#scenezoi-barrier-protection)
 - **Preflight and reservation.** A preflight (`validate_start`) checks
   whether the session can start with the current roster, content and venue.
   SceneZOI rechecks availability during preparation and makes the actual

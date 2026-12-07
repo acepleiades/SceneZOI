@@ -84,6 +84,7 @@ during an outfit change in an idle scene. [Compatibility profiles](package-split
 | Gaze and expressions | `gaze` on the [standing idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/01_standing_idle.json). The [kneeling scene](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/03_male_standing_female_kneeling_fellatio.json) selects an expression context and a fixed facial pose separately. |
 | Translated labels | The [localization catalog](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/localization/text.json) uses scene and navigation IDs as keys. Reword the labels without changing those IDs. [Localization](localization.md) |
 | Generated game data | Compare the authored files with the [native patch](https://github.com/acepleiades/HZoi-Reference/blob/main/modkit/HZoi_660649D8/Content/JsonPatch/Text_UI_patch.json). Edit the inputs in `packs/` and rebuild. |
+| A gameplay add-on that swaps the male genital attachment | [Barrier Protection](../examples/addon/README.md#scenezoi-barrier-protection) registers a replacement variant and a policy driven by an ON/OFF button and an AUTO dial. Follow its variant JSON to see how it keeps a compatible scene track. |
 
 ## Adapt and verify
 

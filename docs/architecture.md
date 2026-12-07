@@ -17,6 +17,7 @@ Links below point to the Lua or UI source in the ModKit overlay.
 | Zois prepare and furniture is reserved | [Runtime](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/Runtime.lua) coordinates [Session](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/Session.lua), [SaveBridge](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/SaveBridge.lua), B2 participants and [Furniture](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/Furniture.lua). The session waits for the save journal before changing gameplay state. |
 | Tracks play or change | [Clock](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/Clock.lua) drives [Playback](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/Playback.lua). [Subsystems](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/Subsystems.lua) manages optional presentation. |
 | A body or attachment is selected | [VariantData](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/VariantData.lua) validates declarations. [VariantSelection](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/VariantSelection.lua) resolves per-Zoi choices; [TemporaryBody](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/TemporaryBody.lua) owns rendered bodies and native restoration. |
+| An add-on applies a participant policy | [ParticipantPolicies](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/ParticipantPolicies.lua) calculates a switch per participant and adds the replace-only variant candidate. [Session](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/Session.lua) includes the committed policy state in public snapshots. [Policy swap tests](../tests/runtime-policy-swap.lua) cover in-place swaps and failure recovery. |
 | An add-on adds a Scene Mode control | [AddonPanel](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/AddonPanel.lua) owns eligible actions and validates clicks. [The panel renderer](../modkit/SceneZOI_93C44199/ui/scenezoi/panel-actions.js) draws them in the exterior dock. |
 | Clothing covers an unmerged body | [ClothingCoverage](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/ClothingCoverage.lua) applies the resolved native body-region mask before optional attachment masks. |
 | A session ends | Runtime coordinates cleanup. Each owner releases its resources, and the save journal keeps any restoration still outstanding. |
@@ -41,6 +42,10 @@ changes and remains unchanged by this later wardrobe capture.
   messages. The rest of the Lua runtime and UI mailboxes are internal. The
   player picker and add-on starts share role, furniture and resource checks.
   [Public API](addons.md)
+
+[Barrier Protection](../examples/addon/README.md#scenezoi-barrier-protection)
+shows how a separate package uses the public API for both controls and
+attachment replacement.
 
 For changes to ownership, read the [runtime contracts](tier1-contracts.md).
 For a bug report, use [runtime troubleshooting](investigations/runtime-and-ui-issues.md)
