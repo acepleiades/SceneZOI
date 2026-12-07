@@ -1779,8 +1779,8 @@ local function attachment_variant_winner(node,role,slot)
     return winners and winners[slot]
 end
 
-local function attachment_variant_without_base(node,role,slot,key)
-    local slots = (node._attachment_override_without_base or {})[role]
+local function attachment_variant_inactive_status(node,role,slot,key)
+    local slots = (node._attachment_override_inactive or {})[role]
     return slots and slots[slot] and slots[slot][key]
 end
 
@@ -1789,7 +1789,7 @@ local function refresh_attachment_variants(current,target)
     if V.equal(current.node.attachments,target.attachments) and
         V.equal(current.node._attachment_slots,target._attachment_slots) then
         current.node._attachment_override_winners = target._attachment_override_winners
-        current.node._attachment_override_without_base = target._attachment_override_without_base
+        current.node._attachment_override_inactive = target._attachment_override_inactive
         return {accepted=true,unchanged=true,temporary=true}
     end
     return refresh_appearance(current,target)
@@ -1821,7 +1821,7 @@ function M.api_attachment_variant_override(current,key,participant,slot,variant_
         local target = resolve_appearance(current,current.appearance_selections,candidates)
         if variant_id then
             assert(attachment_variant_winner(target,participant.role,slot) == key or
-                attachment_variant_without_base(target,participant.role,slot,key),'attachment_variant_incompatible')
+                attachment_variant_inactive_status(target,participant.role,slot,key),'attachment_variant_incompatible')
         end
         result = refresh_attachment_variants(current,target)
     end
@@ -1889,8 +1889,8 @@ function M.api_attachment_variant_overrides(current,key)
                     local id = current.node._attachment_slots[person.role][slot]
                     row.visual_ready,row.visual_status = current.subsystems:attachment_presentation(id)
                 end
-            elseif attachment_variant_without_base(current.node,person.role,slot,key) then
-                row.visual_status = 'no_base_attachment'
+            else
+                row.visual_status = attachment_variant_inactive_status(current.node,person.role,slot,key)
             end
             rows[#rows+1] = row
         end

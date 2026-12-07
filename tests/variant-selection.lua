@@ -216,6 +216,7 @@ local second_pack=scene()
 second_pack.id='second_pack.loop'
 second_pack.attachments.inline=V.copy(variants.attachments['pack.large'].attachment)
 second_pack.attachments.inline.participant='lead'
+second_pack.attachments.inline.animation=clip
 chosen_variant.node_animations[first_pack.id]=clip
 local uniform={['11']={body_region={{key='uniform',variant_id=chosen_variant.id,replace_existing=true}}}}
 local no_coverage_defaults={body=profiles.body,material=profiles.material,rules={}}
@@ -223,7 +224,7 @@ local blank=scene()
 blank.id='blank.scene'
 local function assert_dormant(node, selected)
  assert(node._attachment_slots.lead.body_region==selected and not node.attachments['uniform.anatomy.lead'])
- assert(node._attachment_override_without_base.lead.body_region.uniform)
+ assert(node._attachment_override_inactive.lead.body_region.uniform=='no_base_attachment')
 end
 Selection.resolve(blank,actors,nil,no_coverage_defaults,variants,uniform)
 assert_dormant(blank,false)
@@ -241,11 +242,11 @@ assert(blank._attachment_override_winners.lead.body_region=='other_lease',
 local wrong_body=V.copy(uniform)
 wrong_body['11'].body_region[1].variant_id='pack.teen'
 Selection.resolve(blank,actors,nil,no_coverage_defaults,variants,wrong_body)
-assert(not blank._attachment_override_without_base.lead and not blank._attachment_slots.lead.body_region,
+assert(not blank._attachment_override_inactive.lead and not blank._attachment_slots.lead.body_region,
  'An incompatible preference must not be accepted as dormant')
 local wrong_slot={['11']={prop={{key='uniform',variant_id=chosen_variant.id,replace_existing=true}}}}
 Selection.resolve(blank,actors,nil,no_coverage_defaults,variants,wrong_slot)
-assert(not blank._attachment_override_without_base.lead and not blank._attachment_slots.lead.prop,
+assert(not blank._attachment_override_inactive.lead and not blank._attachment_slots.lead.prop,
  'An incompatible slot must not be accepted as dormant')
 local unavailable_inline=scene()
 unavailable_inline.attachments.inline=V.copy(second_pack.attachments.inline)
@@ -261,7 +262,7 @@ assert(blank._attachment_slots.lead.body_region=='uniform.anatomy.lead',
  'A compatible registered coverage default is a valid baseline')
 for _,entry in ipairs({
  {node=first_pack,default='pack.small.lead',track=clip},
- {node=second_pack,default='inline'},
+ {node=second_pack,default='inline',track=clip},
 }) do
  local target,default=entry.node,entry.default
  Selection.resolve(target,actors,nil,profiles,variants,uniform)
@@ -271,9 +272,53 @@ for _,entry in ipairs({
  local spec=target.attachments[target._attachment_slots.lead.body_region]
  assert(spec.mesh==chosen_variant.attachment.mesh and spec.body_profile=='region'
   and spec.animation==entry.track and spec.when_undressed,
-  'One registered replacement uses its own compatible track or rest pose on another pack')
+  "One registered replacement uses its own compatible track or inherits the pack's track")
  Selection.resolve(target,actors,nil,profiles,variants)
  assert(target._attachment_slots.lead.body_region==default and not target.attachments['uniform.anatomy.lead'],
   'Releasing the lease restores this pack’s own anatomical mesh')
 end
+local replacement_mesh=assets[chosen_variant.attachment.mesh]
+local different_skeleton={}
+replacement_mesh.GetSkeleton=function()return different_skeleton end
+local mapped=track('/Test/Retargeted.Retargeted',3)
+assets[mapped].GetSkeleton=function()return different_skeleton end
+chosen_variant.node_animations[second_pack.id]=mapped
+Selection.resolve(second_pack,actors,nil,profiles,variants,uniform)
+assert(second_pack._attachment_slots.lead.body_region=='inline' and second_pack.attachments.inline.animation==clip)
+assert(second_pack._attachment_override_inactive.lead.body_region.uniform=='skeleton_mismatch')
+assert(warnings[#warnings].scene_id==second_pack.id and warnings[#warnings].code=='skeleton_mismatch',
+ 'The scene keeps its original mesh and track and logs the mismatch even if the replacement has its own retargeted track')
+chosen_variant.node_animations[second_pack.id]=nil
+Selection.resolve(second_pack,actors,nil,profiles,variants,uniform)
+assert(second_pack._attachment_override_inactive.lead.body_region.uniform=='skeleton_mismatch' and
+ second_pack._attachment_slots.lead.body_region=='inline','Missing mapping must not silently replace the authored track with a rest pose')
+Selection.resolve(blank,actors,nil,profiles,variants,uniform)
+assert(blank._attachment_override_inactive.lead.body_region.uniform=='skeleton_mismatch' and
+ blank._attachment_slots.lead.body_region=='a.rule.lead','A static original must still require the original mesh skeleton')
+
+replacement_mesh.GetSkeleton=nil
+Selection.resolve(second_pack,actors,nil,profiles,variants,uniform)
+assert(second_pack._attachment_override_inactive.lead.body_region.uniform=='skeleton_unverified' and
+ second_pack._attachment_slots.lead.body_region=='inline' and warnings[#warnings].code=='skeleton_unverified')
+replacement_mesh.GetSkeleton=function()return skeleton end
+Selection.resolve(second_pack,actors,nil,profiles,variants,uniform)
+assert(second_pack._attachment_override_winners.lead.body_region=='uniform' and
+ second_pack.attachments['uniform.anatomy.lead'].animation==clip,
+ 'The same preference must resume with the original clip when the skeleton can be verified')
+Selection.resolve(blank,actors,nil,profiles,variants,uniform)
+assert(blank._attachment_override_winners.lead.body_region=='uniform' and not blank.attachments['uniform.anatomy.lead'].animation,
+ 'A matching static attachment keeps its rest pose')
+
+chosen_variant.attachment.mesh=second_pack._variant_source_attachments.inline.mesh
+assets[clip].GetSkeleton=nil
+Selection.resolve(second_pack,actors,nil,profiles,variants,uniform)
+assert(second_pack._attachment_override_winners.lead.body_region=='uniform' and
+ second_pack.attachments['uniform.anatomy.lead'].animation==clip,
+ 'When the animation binding cannot expose the skeleton, the exact authored mesh and track remain valid')
+assets[clip].Skeleton=different_skeleton
+Selection.resolve(second_pack,actors,nil,profiles,variants,uniform)
+assert(second_pack._attachment_override_inactive.lead.body_region.uniform=='skeleton_mismatch' and
+ second_pack._attachment_slots.lead.body_region=='inline',
+ 'Matching asset paths must never override a confirmed skeleton mismatch')
+
 print('Appearance selection passed: API/scene/fallback order, independent owners, native/none choices, inline defaults, optional missing assets, life stages, supported clothing layouts, stable IDs, tracks, reserved mask ownership, repeat resolution and warnings.')

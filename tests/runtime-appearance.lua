@@ -13,10 +13,11 @@ node.participants={first={body='male'},second={body='female'}}
 node.appearance={second={body_variant='example.default'}}
 Catalog.get=function()return V.copy(node)end
 local resolve_calls=0
+local skeleton_problem
 Catalog.resolve_appearance=function(target,people,selections,candidates)
     resolve_calls=resolve_calls+1
     target._body_variants,target._attachment_slots,target.attachments,target._attachment_override_winners={},{},{},{}
-    target._attachment_override_without_base={}
+    target._attachment_override_inactive={}
     for _,person in ipairs(people)do
         assert(person.id,'Resolve appearance must see stable IDs before Session.new')
         local requested=selections[person.id]or{}
@@ -24,15 +25,16 @@ Catalog.resolve_appearance=function(target,people,selections,candidates)
         if id==nil then id=(target.appearance[person.role]or{}).body_variant end
         if id then target._body_variants[person.role]={id=id,mesh='/Example/Body.Body',_owner='example'}end
         local slots={body_region=false}
-        local without_base={}
+        local inactive={}
         for slot,variant in pairs(requested.attachment_variants or{})do
             slots[slot]=variant~=false and variant..'.'..person.role or false
         end
         for slot,stack in pairs((candidates or {})[person.id] or {})do
             for _,selection in ipairs(stack) do
-                if selection.replace_existing and not slots[slot] then
-                    without_base[slot]=without_base[slot] or {}
-                    without_base[slot][selection.key]=true
+                local reason=selection.replace_existing and (not slots[slot] and 'no_base_attachment' or skeleton_problem)
+                if reason then
+                    inactive[slot]=inactive[slot] or {}
+                    inactive[slot][selection.key]=reason
                 else
                     target._attachment_override_winners[person.role] = target._attachment_override_winners[person.role] or {}
                     target._attachment_override_winners[person.role][slot] = selection.key
@@ -41,7 +43,7 @@ Catalog.resolve_appearance=function(target,people,selections,candidates)
                 end
             end
         end
-        target._attachment_override_without_base[person.role]=without_base
+        target._attachment_override_inactive[person.role]=inactive
         target._attachment_slots[person.role]=slots
     end
     return target
@@ -270,6 +272,25 @@ finish()
 assert(current.node._attachment_slots.second.body_region==false and uniform_status().visual_status=='no_base_attachment')
 assert(R.api_attachment_variant_override(current,'uniform',pid,'body_region',nil).unchanged)
 assert(not status('uniform') and not current.preparing)
+
+body_region['2'].attachment_variants.body_region='example.baseline'
+assert(R.api_set_appearance(current,body_region).accepted)
+finish()
+skeleton_problem='skeleton_mismatch'
+local before_mismatch=current.revision
+local mismatch=R.api_attachment_variant_override(current,'uniform',pid,'body_region','example.first',true)
+assert(mismatch.accepted and mismatch.unchanged and current.revision==before_mismatch and not current.preparing,
+    'A skeleton mismatch must keep the base attachment without interrupting playback')
+assert(uniform_status().phase=='inactive' and uniform_status().visual_status=='skeleton_mismatch' and
+    not uniform_status().visual_ready and current.node._attachment_slots.second.body_region=='example.baseline.second')
+skeleton_problem=nil
+current.attachment_overrides_dirty=true
+R.reconcile_attachment_variants(current,.05)
+finish()
+assert(uniform_status().visual_ready and current.node._attachment_slots.second.body_region=='example.first.second',
+    'A dormant skeleton mismatch must not discard the preference')
+assert(R.api_attachment_variant_override(current,'uniform',pid,'body_region',nil).accepted)
+finish()
 
 restore_fail=true
 R.stop('ok',token)

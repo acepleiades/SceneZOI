@@ -289,6 +289,13 @@ there and resumes when that participant enters a compatible scene with a base
 attachment. Omit `replace_existing` or pass `false` to allow the lease to add
 an attachment to an empty slot.
 
+For a replace-only `body_region` lease, SceneZOI checks the replacement mesh
+against the base attachment's animation skeleton. When the base attachment
+has no animation for the scene, SceneZOI checks its mesh skeleton. If you
+supply a mapped clip for the scene, it must use that same skeleton and match
+the scene's duration. Without a mapped clip, the replacement plays the base
+clip if the scene has one, or uses its rest pose.
+
 Check `get_overrides.attachment_variant_overrides` on the client that set the
 override, and use `get_appearance` for the resolved variant. A selected
 override is `pending` during preparation and `active` once playback resumes.
@@ -297,12 +304,20 @@ A shadowed or incompatible choice is `inactive`. For an active choice,
 while the selection remains active. A lease waiting for a qualifying base
 attachment reports `phase = "inactive"`, `visual_ready = false` and
 `visual_status = "no_base_attachment"`. Its row includes `replace_existing = true`.
+A replacement skipped because the skeleton differs or cannot be verified
+reports `visual_status = "skeleton_mismatch"` or `"skeleton_unverified"`.
+SceneZOI logs an `appearance_variant_warning` in `scene_history.cfg` and uses
+the next compatible choice. The lease can be registered in that scene and
+takes effect when the participant reaches a compatible scene. If the
+skeleton getter is unavailable, the exact authored attachment and clip can
+still be selected.
 
 The request returns `attachment_variant_not_found` for an unregistered ID
-and `attachment_variant_incompatible` when it cannot select the variant for
-the current participant and scene. A declared animation must match both the
-attachment skeleton and scene duration. If the override fails or blocks native
-readiness after acceptance, it becomes inactive with
+and `attachment_variant_incompatible` for other selection failures, such as the
+variant's declared requirements for the participant's body or attachment
+slot. A declared animation must match the attachment skeleton and scene
+duration. If the override fails or blocks native readiness after acceptance,
+it becomes inactive with
 `visual_status = "preparation_failed"` and an `error` detail. The scene
 returns to the next compatible attachment or its base appearance.
 
@@ -329,10 +344,11 @@ navigation without another request. If the initial request is refused as
 incompatible, reconsider it on `node_entered`. To stop applying your choice,
 clear that slot for the participant. Session end also drops the lease.
 
-Use a body profile fitted to the participant's native body and supply any
-mapped animation tracks for the selected mesh's skeleton. Scenes without a
-mapped track use its rest pose. Verify the fit and animation before offering a
-variant for a different body layout.
+Use a body profile fitted to the participant's native body. Pick a mesh that
+uses the same skeleton as the scenes you want to cover. SceneZOI can reuse
+the scene's attachment animation, so you only need to supply a mapped clip
+when you want to play a different animation on that skeleton. Verify how
+the mesh fits and animates on each supported body layout.
 
 Only one declared region replacement owns the crotch mask. Clothing still
 controls its visibility. An incompatible body or a failed readiness check
@@ -378,6 +394,8 @@ for that scene. A missing mapped clip or a duration mismatch also logs a warning
 and uses the selected mesh's rest pose. Required body tracks and authored inline
 attachments follow the scene's ordinary asset checks. An unavailable clip from
 an unselected coverage provider does not hide an otherwise valid scene.
+A [replace-only body-region lease](#temporary-attachment-variants-from-integrations)
+reuses a compatible base clip if its replacement has no mapped clip.
 
 To find a useful angle, open **Attachment pose preview** in Scene Settings. Try
 the bone rotations, export `attachment_pose_reference.cfg`, and add the values

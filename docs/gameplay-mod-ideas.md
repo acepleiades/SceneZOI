@@ -352,8 +352,11 @@ Pick one compatible model for the first version. When a scene starts, use
 SceneZOI's attachment override to swap in that model for each male Zoi who
 would already have a compatible attachment. This works with scenes you start
 yourself and scenes started by other mods. The choice follows the Zoi as you
-switch scenes. Scenes that leave the attachment slot empty keep it empty,
-and clothing can still cover the model.
+switch scenes. SceneZOI swaps in your model when it can use the skeleton
+required by the scene's attachment. If the skeleton differs, the scene
+plays with the pack's model and the add-on's choice takes effect again in
+a compatible scene. Empty slots stay empty, and clothing can still cover
+the model.
 
 Once that works, you could let players pick from the compatible models they
 have installed and save their choice. Give them a **Use the pack's model**
@@ -361,9 +364,11 @@ option so they can switch back during a scene.
 
 ### Try it with two packs
 
-Play scenes from two packs that normally use different models and check that
-the same Zoi keeps the model you picked. Visit a scene without an attachment
-and then return to one that uses it. Finally, turn off the override and
-check that the current pack's own model comes back.
+Play scenes from two packs whose models use the same skeleton. Check that
+your chosen model keeps moving with each scene's animation. Try a scene
+with a different skeleton and check that it keeps playing with the pack's
+model. Visit a scene without an attachment, then return to a compatible one
+to see your choice again. Finally, turn off the override and check that the
+current pack's own model comes back.
 
 [Set up one attachment across packs](appearance-variants.md#use-one-male-attachment-across-packs)

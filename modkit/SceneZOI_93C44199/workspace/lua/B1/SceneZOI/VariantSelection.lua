@@ -14,9 +14,9 @@ local function sorted(value)
     return keys
 end
 
-local function warning(node, owner, role, slot, id, reason)
+local function warning(node, owner, role, slot, id, reason, code)
     local fields = {scene_id=node.id, participant_id=owner and owner.id,
-        participant_role=role, slot=slot, variant_id=id, detail=reason}
+        participant_role=role, slot=slot, variant_id=id, detail=reason, code=code}
     for _, previous in ipairs(recent_warnings) do if V.equal(previous, fields) then return end end
     recent_warnings[#recent_warnings + 1] = fields
     if #recent_warnings > 256 then table.remove(recent_warnings, 1) end
@@ -64,21 +64,23 @@ local function attachment_valid(value, slot, traits, profiles, node)
     return true, nil, mesh
 end
 
+local function load_animation(node, path)
+    local ok, clip = asset(path)
+    if not ok then return nil, "The attachment animation is unavailable." end
+    local read, length = pcall(function() return clip:GetPlayLength() end)
+    if not read or type(length) ~= "number" or length <= 0 or
+        math.abs(length - node.duration) > Config.max_duration_difference then
+        return nil, "The attachment animation duration does not match this scene."
+    end
+    return clip
+end
+
 function M.animation(node, tracks, role, slot, id, owner)
     local path = (tracks or {})[node.id]
     if not path then return nil end
-    local ok, animation = asset(path)
-    if not ok then
-        warning(node, owner, role, slot, id, "The selected attachment's mapped animation is unavailable; keeping this mesh in its rest pose for this scene.")
-        return nil
-    end
-    local read, length = pcall(function()return animation:GetPlayLength()end)
-    if not read or type(length) ~= "number" or length <= 0 or
-        math.abs(length - node.duration) > Config.max_duration_difference then
-        warning(node, owner, role, slot, id, "The selected attachment's mapped animation duration does not match this scene; keeping this mesh in its rest pose.")
-        return nil
-    end
-    return path
+    local clip, reason = load_animation(node, path)
+    if clip then return path end
+    warning(node, owner, role, slot, id, reason .. " Keeping this mesh in its rest pose for this scene.")
 end
 
 local function selected_body(node, owner, role, explicit, scene, variants, traits)
@@ -135,12 +137,12 @@ local function inject(node, role, id, value, slot, owner, overriding)
     return attachment_id
 end
 
-local function skeleton(asset)
-    local ok, value = pcall(function() return asset:GetSkeleton() end)
+local function skeleton(object)
+    local ok, value = pcall(function() return object:GetSkeleton() end)
     if ok and value then return value end
     -- The retail animation binding can expose the reflected property without
     -- exposing the native getter. A missing binding is not a skeleton mismatch.
-    ok, value = pcall(function() return asset.Skeleton end)
+    ok, value = pcall(function() return object.Skeleton end)
     if ok and value then return value end
 end
 
@@ -151,7 +153,30 @@ local function authored_track_matches(spec, animation, baseline)
         and baseline.body_profile == spec.body_profile and baseline.material_profile == spec.material_profile
 end
 
-local function override_track(node, owner, role, slot, value, mesh, baseline)
+local function baseline_skeleton_problem(spec, mesh_skeleton, base, animation, clip)
+    -- An explicit clip still has to preserve the original attachment's skeleton.
+    local reference = base.animation or base.mesh
+    local reference_asset = animation == reference and clip
+    if not reference_asset then
+        local found, loaded = asset(reference)
+        if found then reference_asset = loaded end
+    end
+    local required = reference_asset and skeleton(reference_asset)
+    if mesh_skeleton and required then
+        if mesh_skeleton ~= required then return "skeleton_mismatch" end
+    elseif base.animation then
+        if not authored_track_matches(spec, base.animation, base) then return "skeleton_unverified" end
+    elseif spec.mesh ~= base.mesh then
+        return "skeleton_unverified"
+    end
+end
+
+local skeleton_warning = {
+    skeleton_mismatch="The override mesh uses a different skeleton from the scene's attachment.",
+    skeleton_unverified="Could not verify that the override mesh uses the scene attachment's skeleton.",
+}
+
+local function override_track(node, owner, role, slot, value, mesh, baseline, preserve_track)
     local spec = value.attachment
     local checked, compatible_mesh = pcall(function()
         if UE.USkeletalMesh and not mesh:IsA(UE.USkeletalMesh:StaticClass()) then return false end
@@ -165,19 +190,30 @@ local function override_track(node, owner, role, slot, value, mesh, baseline)
     if not checked or not compatible_mesh then
         return nil, "The override mesh or its attachment anchor is incompatible."
     end
-    local declared = (value.node_animations or {})[node.id]
-    if not declared then return {} end
-    local animation = M.animation(node, value.node_animations, role, slot, value.id, owner)
-    if not animation then return nil, "The override animation cannot be played on this mesh for this scene." end
-    local found, clip = asset(animation)
-    if not found then return nil, "The override animation became unavailable." end
-    local mesh_skeleton, clip_skeleton = skeleton(mesh), skeleton(clip)
+    local base = preserve_track and baseline(role, slot) or nil
+    local animation = (value.node_animations or {})[node.id] or (base and base.animation)
+    if not animation and not base then return {} end
+
+    local clip
+    if animation then
+        local reason
+        clip, reason = load_animation(node, animation)
+        if not clip then return nil, reason end
+    end
+    local mesh_skeleton = skeleton(mesh)
+    if base then
+        local problem = baseline_skeleton_problem(spec, mesh_skeleton, base, animation, clip)
+        if problem then return nil, skeleton_warning[problem], problem end
+        if animation == base.animation then return {animation=animation} end
+    end
+
+    local clip_skeleton = skeleton(clip)
     if mesh_skeleton and clip_skeleton then
         if mesh_skeleton == clip_skeleton then return {animation=animation} end
-        return nil, "The override animation cannot be played on this mesh because their skeletons differ."
+        return nil, "The override animation cannot be played on this mesh because their skeletons differ.", "skeleton_mismatch"
     end
     if authored_track_matches(spec, animation, baseline(role,slot)) then return {animation=animation} end
-    return nil, "The override animation's skeleton could not be verified for this mesh."
+    return nil, "The override animation's skeleton could not be verified for this mesh.", "skeleton_unverified"
 end
 
 local function available_baseline(spec, profiles)
@@ -191,32 +227,34 @@ local function available_baseline(spec, profiles)
 end
 
 local function select_override(node, owner, role, slot, candidates, profiles, variants, traits, baseline)
-    local without_base
+    local inactive = {}
     for _, candidate in ipairs(candidates or {}) do
         local id = candidate.variant_id
         local value = variants.attachments[id]
         local reason = "The override attachment variant is not registered."
+        local code
         if value then
             local valid, mesh
             valid, reason, mesh = attachment_valid(value, slot, traits, profiles, node)
             if valid then
                 if candidate.replace_existing and not available_baseline(baseline(role, slot), profiles) then
-                    without_base = without_base or {}
-                    without_base[candidate.key] = true
+                    inactive[candidate.key] = "no_base_attachment"
                 else
                     local overriding
-                    overriding, reason = override_track(node, owner, role, slot, value, mesh, baseline)
+                    local preserve_track = candidate.replace_existing and slot == "body_region"
+                    overriding, reason, code = override_track(node, owner, role, slot, value, mesh, baseline, preserve_track)
+                    if preserve_track and code then inactive[candidate.key] = code end
                     if overriding then
                         local attachment_id
                         attachment_id, reason = inject(node, role, id, value, slot, owner, overriding)
-                        if attachment_id then return attachment_id, candidate.key, without_base end
+                        if attachment_id then return attachment_id, candidate.key, inactive end
                     end
                 end
             end
         end
-        if reason then warning(node, owner, role, slot, id, reason .. " Trying the next attachment choice.") end
+        if reason then warning(node, owner, role, slot, id, reason .. " Trying the next attachment choice.", code) end
     end
-    return nil, nil, without_base
+    return nil, nil, inactive
 end
 
 local function scene_inline(node, role)
@@ -256,7 +294,7 @@ function M.resolve(node, participants, explicit, profiles, variants, overrides)
     node._variant_source_attachments = node._variant_source_attachments or V.copy(node.attachments or {})
     node.attachments = V.copy(node._variant_source_attachments)
     node._body_variants, node._attachment_slots, node._appearance_fallbacks = {}, {}, {}
-    node._attachment_override_winners, node._attachment_override_without_base = {}, {}
+    node._attachment_override_winners, node._attachment_override_inactive = {}, {}
     local base
     local function baseline(role, slot)
         -- Resolve once without leases so only the authored or session owner's
@@ -285,11 +323,11 @@ function M.resolve(node, participants, explicit, profiles, variants, overrides)
         for slot in pairs(override_slots) do slots[slot] = false end
         node._attachment_slots[role] = slots
         for _, slot in ipairs(sorted(slots)) do
-            local selected, key, without_base = select_override(node, owner, role, slot, override_slots[slot],
+            local selected, key, inactive = select_override(node, owner, role, slot, override_slots[slot],
                 profiles, variants, traits, baseline)
-            if without_base then
-                node._attachment_override_without_base[role] = node._attachment_override_without_base[role] or {}
-                node._attachment_override_without_base[role][slot] = without_base
+            if next(inactive) then
+                node._attachment_override_inactive[role] = node._attachment_override_inactive[role] or {}
+                node._attachment_override_inactive[role][slot] = inactive
             end
             local requested = false
             if key then
