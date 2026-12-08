@@ -149,4 +149,11 @@ assert(request('test.delegate','requested_on',arguments('on')).result.phase=='pe
 Runtime.tick_policy_mesh_swaps(current, 3)
 assert(not row().on and not row().change and row().policy_revision==before.policy_revision+2)
 assert(current.participant_policy_modes[policy]['1']=='off', 'A failed delegate cannot leave a pending pin')
+plan.ready, fail = false, false
+assert(request('test.delegate','pending_owner_choice',arguments('on')).result.phase=='pending')
+local canceled_before = canceled
+assert(Runtime.api_set_participant_policy(current, policy, wearer, 'off', 'test').accepted)
+Runtime.tick_policy_mesh_swaps(current, 3.1)
+assert(canceled==canceled_before+1 and not row().on and not row().change,
+    'The policy owner supersedes an in-flight delegated swap')
 print('Participant policy delegates passed: registration, opt-in, exact guards, commit attribution, owner takeover and swap failure.')

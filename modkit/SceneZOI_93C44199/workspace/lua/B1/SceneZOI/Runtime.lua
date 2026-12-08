@@ -909,6 +909,10 @@ function M.reply(actor, content)
                     body=body, control=control, elapsed=current.age, wait=Diagnostics.wait_status(current, participant)})
             end
             participant.body, participant.control, participant.node_ready = body, control, true
+            if current.revision == 1 and participant.autonomy_at_entry == nil then
+                if fields[5] == "autonomy_entry:on" then participant.autonomy_at_entry = true end
+                if fields[5] == "autonomy_entry:off" then participant.autonomy_at_entry = false end
+            end
         end
     end
     if Session.all(current, "node_ready") then
@@ -1166,7 +1170,6 @@ local function panel_leaving(focused, fields)
 end
 
 local function apply_policy_button(current, binding)
-    if current.participant_policy_swap then return end
     local policy = (current.node._participant_policy_state or {})[binding.policy_id]
     local row = policy and policy.visible and policy.participants[binding.participant_id]
     if not row then return end
@@ -1937,19 +1940,28 @@ function M.tick_policy_mesh_swaps(current, position)
 end
 
 function M.api_set_participant_policy(current, policy_id, participant, mode, addon_id, request)
-    assert(current.started and not current.preparing and not current.stopping and
-        not current.participant_policy_swap, 'session_not_ready')
+    assert(current.started and not current.preparing and not current.stopping, 'session_not_ready')
     local policy = (Catalog.get_snapshot().participant_policies or {})[policy_id]
     assert(policy, 'participant_policy_unavailable')
-    local change
+    local swap = current.participant_policy_swap
+    if swap then
+        assert(policy.addon_id == addon_id and swap.change and swap.id == policy_id
+            and swap.participant.id == participant.id, 'session_not_ready')
+        cancel_policy_swap(current)
+    end
+    local change, scope
+    local args = request and request.arguments
     if policy.addon_id ~= addon_id then
         assert(request and ParticipantPolicies.can_delegate(policy, addon_id), 'participant_policy_unavailable')
         assert(mode == 'on' or mode == 'off', 'Invalid delegated participant policy mode')
-        ParticipantPolicies.check_expected(current, policy_id, participant.id, request.arguments)
+        ParticipantPolicies.check_expected(current, policy_id, participant.id, args)
+        if args.scope ~= nil then scope = ParticipantPolicies.scope(current, policy, participant.id, args.scope) end
         change = {addon_id=addon_id, request_id=request.request_id}
+    elseif args then
+        assert(args.scope == nil, 'Only a delegate can scope a participant policy change')
     end
     local started = host_diagnostic_seconds
-    local modes = ParticipantPolicies.modes(current, policy_id, participant.id, mode)
+    local modes = ParticipantPolicies.modes(current, policy_id, participant.id, mode, scope)
     local target = resolve_appearance(current,current.appearance_selections,nil,modes)
     if not same_attachment_variants(current, target) then
         local plan = current.subsystems:plan_mesh_swap(target, participant)

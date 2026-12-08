@@ -63,7 +63,7 @@ end
 local function record(session, id, participant, row, revision, change)
     session.participant_policy_revisions = session.participant_policy_revisions or {}
     session.participant_policy_revisions[failure_key(id, participant)] = {
-        revision=revision, on=row.on, auto=row.auto, change=change,
+        revision=revision, on=row.on, auto=row.auto, scope=V.copy(row.scope), change=change,
     }
 end
 
@@ -87,6 +87,39 @@ function M.check_expected(session, id, participant, expected)
         'participant_policy_conflict')
 end
 
+function M.scope(session, rule, participant, scope)
+    V.fields(scope, {"action","other_id"}, {"action","other_id"})
+    V.id(scope.action)
+    assert(rule.actions[scope.action], "Unsupported participant policy action")
+    for _, person in ipairs(session.participants) do
+        if person.id == scope.other_id and person.id ~= participant then return V.copy(scope) end
+    end
+    error('participant_not_found')
+end
+
+local function scoped_mode(node, person, people, rule, choice)
+    local scope = choice.scope
+    if node.content_rating ~= rule.rating then return nil end
+    local role
+    for _, other in ipairs(people) do
+        if other.id == scope.other_id then role = other.role; break end
+    end
+    if not role then return nil end
+    local side = rule.actions[scope.action]
+    local otherSide = side == "actor" and "target" or "actor"
+    local matches = false
+    for _, action in ipairs(node.actions or {}) do
+        if action.type == scope.action and action[side] == person.role then
+            -- One wearer's attachment cannot represent two conflicting partners.
+            if action[otherSide] ~= role then return nil end
+            matches = true
+        elseif rule.actions[action.type] and action[rule.actions[action.type]] == person.role then
+            return nil
+        end
+    end
+    return matches and choice.mode or nil
+end
+
 function M.resolve(node, participants, definitions, candidates, session, modes)
     node._participant_policy_state = {}
     if not next(definitions or {}) then return candidates end
@@ -108,8 +141,13 @@ function M.resolve(node, participants, definitions, candidates, session, modes)
             local body = person.traits and person.traits.body or person.body or node.participants[person.role].body
             if body == rule.body then
                 local mode = (modes[id] or {})[person.id]
+                local scope
+                if type(mode) == "table" then
+                    scope = V.copy(mode.scope)
+                    mode = scoped_mode(node, person, participants, rule, mode)
+                end
                 local on = mode == "on" or not mode and desired[person.role] == true
-                rows[person.id] = {on=on,auto=mode==nil,name=person.task_name}
+                rows[person.id] = {on=on,auto=mode==nil,name=person.task_name,scope=scope}
                 local failed = (failures[node.id] or {})[failure_key(id, person.id)]
                 if on and not failed then
                     local slots = candidates[person.id] or {}
@@ -141,8 +179,9 @@ function M.enter(session)
             local previous = policy_record(session, id, participant)
             if not previous then
                 record(session, id, participant, row, 0)
-            elseif row.auto and (row.on ~= previous.on or not previous.auto) then
-                M.commit(session, id, participant)
+            elseif row.on ~= previous.on or row.auto ~= previous.auto then
+                local sameScope = row.scope and V.equal(row.scope,previous.scope)
+                M.commit(session, id, participant, sameScope and previous.change or nil)
             end
         end
     end
@@ -175,13 +214,13 @@ function M.snapshot(session)
     return result
 end
 
-function M.modes(session, id, participant, mode)
+function M.modes(session, id, participant, mode, scope)
     assert(mode=="auto" or mode=="on" or mode=="off", "Invalid participant policy mode")
     local state = (session.node._participant_policy_state or {})[id]
     assert(state and state.visible and state.participants[participant], "participant_policy_unavailable")
     local all = V.copy(session.participant_policy_modes or {})
     all[id] = all[id] or {}
-    all[id][participant] = mode ~= "auto" and mode or nil
+    all[id][participant] = scope and {mode=mode,scope=scope} or (mode ~= "auto" and mode or nil)
     return all
 end
 

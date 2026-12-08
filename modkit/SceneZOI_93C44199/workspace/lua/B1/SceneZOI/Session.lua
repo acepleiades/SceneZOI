@@ -77,6 +77,7 @@ function M.snapshot(current)
     local participants, tracks = {}, {}
     local function row(participant)
         return {id = participant.id, control = participant.control,
+            autonomy_at_entry = participant.autonomy_at_entry,
             body = participant.body, role = participant.role,expression_error=participant.expression_error,facial_pose_error=participant.facial_pose_error,voice_error=participant.voice_error,
             restoration=participant.restoration}
     end

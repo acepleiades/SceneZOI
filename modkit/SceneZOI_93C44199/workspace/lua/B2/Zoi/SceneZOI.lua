@@ -47,6 +47,10 @@ local function reply(owner, token, kind, detail, revision, diagnostic)
     send_reply(owner:GetEntityId(), Protocol.pack(token, kind, detail or "ok", revision or 0), diagnostic)
 end
 
+local function reply_ready(owner, lease)
+    reply(owner, lease.token, "ready", lease.body .. ":" .. lease.control, lease.revision, lease.autonomy_entry_tag)
+end
+
 local function reply_released(owner, token, stay_refused, cause, diagnostic)
     send_reply(owner:GetEntityId(), Protocol.pack(token, "released", "ok", stay_refused and 1 or 0, cause), diagnostic)
 end
@@ -513,7 +517,7 @@ local function advance_prepare(self, owner, first_commit, paused, source)
     local directive = lease.node.outfits and lease.node.outfits[lease.role]
     Outfit.apply(owner, lease, directive and directive.remove_slots or {})
     lease.ready = true
-    reply(owner, lease.token, "ready", lease.body .. ":" .. lease.control, lease.revision)
+    reply_ready(owner, lease)
     inzoi.message.send_to_client(owner:GetEntityId(), "SceneZOI.Reply", Wardrobe.inventory(owner, lease))
 end
 
@@ -547,7 +551,7 @@ local function prepare(self, owner, token, initiator, node_id, revision, unmerge
                 lease.ready = false
                 advance_prepare(self, owner, false, false, "prepare_retry")
             elseif lease.ready then
-                reply(owner, token, "ready", lease.body .. ":" .. lease.control, lease.revision)
+                reply_ready(owner, lease)
                 inzoi.message.send_to_client(owner:GetEntityId(), "SceneZOI.Reply", Wardrobe.inventory(owner, lease))
             else
                 -- Host retries must also progress a committed participant whose
@@ -577,10 +581,13 @@ local function prepare(self, owner, token, initiator, node_id, revision, unmerge
     local ok,_,data=inzoi.cli.execute("entity.get_possessed")
     local controlled=ok and data and data:match('"entity_id"%s*:%s*"?(%d+)')
     local option = owner:GetAutonomyOption().AutonomyEnable
+    local inspected, autonomy_before_scene = pcall(resolved_autonomy, owner)
     local location, rotation = owner:GetLocation(), owner:GetRotation()
     self.lease = {
         token = token, role = role, body = body, control = controlled==Protocol.id(owner:GetEntityId()) and "controlled" or "npc", node = node, revision = revision, keep_unmerged = requested_unmerged, restored = {}, idle_ticks = 0,
         collision = owner:IsCollisionEnabled(), local_value = option.Value, follow_parent = option.bFollowParent,
+        autonomy_entry_tag = inspected and type(autonomy_before_scene) == "boolean"
+            and (autonomy_before_scene and "autonomy_entry:on" or "autonomy_entry:off") or nil,
         entry_location = UE.FVector(location.X, location.Y, location.Z),
         entry_rotation = UE.FRotator(rotation.Pitch, rotation.Yaw, rotation.Roll),
     }

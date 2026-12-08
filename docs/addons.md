@@ -743,7 +743,9 @@ and mode, plus these values from the same playing snapshot.
 
 `participant_policy_conflict` means one of those values has changed since the
 snapshot. Read the fresh state and reevaluate before sending a new request. A
-pending swap or appearance refresh blocks another change with `session_not_ready`.
+pending swap or appearance refresh blocks another delegate change with
+`session_not_ready`. The policy owner's control for the same wearer can
+replace an in-flight delegated mesh swap before it commits.
 
 A successful request can return `phase = "pending"` until the attachment is
 ready. Wait for the playing snapshot of the same session and node to show the
@@ -752,6 +754,24 @@ request ID unique within your integration. The receipt identifies a committed
 delegate change. An owner change clears it, including an owner reasserting the
 same value. An automatic policy change also clears it and advances the
 wearer's revision. Discard pending requests on navigation or session end.
+
+If `features.participant_policy_action_scope == 1`, a delegate can add
+`scope = {action = "<registered policy action>", other_id = "<participant ID>"}`.
+The same scope is visible on the wearer's row after commit. The decision
+applies only when the wearer and the named participant match the policy
+action's directed roles. If the current node lacks that action, uses a
+different partner, or has a competing action for the same wearer, the
+policy resolves normally for that node. This lets an add-on agree on a
+change during a lead-in while preserving the current action's policy.
+Check the exact receipt and scope for that agreement, then read `auto`
+and `on` on the destination's playing snapshot for the effective state.
+The owner can replace the scope with its ordinary controls.
+
+Each participant can also carry `autonomy_at_entry` on session snapshots.
+This is the native resolved autonomy toggle sampled before SceneZOI
+suspends native interactions for playback. It is fixed for that session.
+Use the participant's current native options for other eligibility checks.
+If the field is absent, there is no pre-scene reading for that participant.
 
 **SceneZOI Barrier Protection** is a working example of this contract.
 Start with the policy and pack manifest, then follow the variant and Lua
