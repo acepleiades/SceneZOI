@@ -21,7 +21,9 @@ assert(send('first','release')=='released'and not held and not M.blocked(s));ass
 assert(send('next','acquire')=='held');now=109;M.tick();assert(not held and not M.blocked(s),'Lease expires without a UI heartbeat, including paused native time')
 throws=true;assert(not pcall(send,'partial','acquire')and M.leases['50'].acquired and held);throws=false
 M.release('50',M.leases['50']);assert(not held)
-assert(send('after','acquire')=='held');M.release_owner(owner);assert(not held);assert(send('clear','acquire')=='held');M.clear();assert(not held)
+assert(send('after','acquire')=='held')
+M.release_owner(nil);assert(held,'A save callback without an owner cannot release another Zoi’s lease')
+M.release_owner(owner);assert(not held);assert(send('clear','acquire')=='held');M.clear();assert(not held)
 print('Furniture lease passed: occupied rejection, exclusive whole-bed use, duplicate/stale/foreign requests, partial acquisition ownership, retryable release, watchdog and repeat use.')
 
 -- A loaded native reservation has no Lua lease. Restore only its saved owner/reason.

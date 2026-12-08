@@ -474,6 +474,7 @@ function M.tick()
 end
 ---@param owner FB2Character
 function M.release_owner(owner)
+ if not owner then return end
  local who=id(owner:GetEntityId());for _,l in pairs(M.leases)do if l.owner==who then M.release(l.bed,l)end end
 end
 ---@param owner FB2Character
