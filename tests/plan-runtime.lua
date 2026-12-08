@@ -27,7 +27,7 @@ local function plan_row(a,b,policy,household)
  serial=serial+1
  local token='plan.'..serial
  return {token=token,has_household=household,lifetime={deadline_seconds=600},placement={max_start_distance_cm=1500,exit='restore'},
-  req={addon_id='test.addon',client_id='test.client',request_id='p'..serial},restrictions={},
+  req={addon_id='test.addon',client_id='test.client',request_id='p'..serial,operation='start_autonomous_scene'},restrictions={},
   entry={initiator=tostring(a),node='test.node',bindings={first=tostring(a),second=tostring(b)}},
   plan={goals=J.array({}),end_policy=policy,task_progress_multiplier=1}}
 end
@@ -42,12 +42,16 @@ place(3,1000);place(4,1000)
 local token=start(1,2,{type='duration',seconds=2,clock='real'})
 ready(token,{1,2})
 local snap=R.snapshot(token);assert(snap.phase=='playing'and snap.plan.auto_mode and snap.plan.end_policy.clock=='real')
+local origin=snap.start_origin
+assert(origin.source=='addon' and origin.operation=='start_autonomous_scene' and origin.initiator_id=='1'
+ and origin.background==true and origin.planned==true)
 -- Manual and add-on navigation are refused while it drives.
 local ok,err=pcall(R.navigate_to,token,'test.node');assert(not ok and tostring(err):find('navigation_locked',1,true))
 for _=1,5 do R.tick(.25)end;assert(R.snapshot(token).phase=='playing','Not yet')
 for _=1,5 do R.tick(.25)end
 assert(R.snapshot(token).phase=='exiting');F.reply(token,1,'released');F.reply(token,2,'released');R.flush_notifications()
 assert(ended[token].code=='ok'and ended[token].plan.outcome=='duration_elapsed')
+assert(ended[token].start_origin.source=='addon' and ended[token].start_origin.planned==true)
 assert(Sessions.holder('1')==nil,'Its roster is free again')
 -- The owner can stop an add-on plan at any time; a plan never blocks that.
 local held=start(3,4,{type='addon'},true);ready(held,{3,4})

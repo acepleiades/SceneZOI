@@ -13,6 +13,8 @@ local function scene(id,rating,destination)
 end
 local idle=scene('test.solo','GENERAL')
 local general=scene('test.general','GENERAL')
+idle._scene_identity={owner='test',fingerprint='fnv1a64:0000000000000001'}
+general._scene_identity={owner='test',fingerprint='fnv1a64:0000000000000002'}
 local suggestive=scene('test.suggestive','SUGGESTIVE')
 local explicit=scene('test.explicit','EXPLICIT')
 local unrated=scene('test.unrated')
@@ -43,6 +45,12 @@ assert(not R.any_active(),'The solo launcher validates the initial scene before 
 start('2',idle,'solo')
 local snapshot=assert(R.snapshot(),'A GENERAL solo scene can open Settings')
 assert(snapshot.session_restrictions and table.concat(snapshot.session_restrictions.allowed_content_ratings)== 'GENERAL')
+local origin=snapshot.start_origin
+assert(origin.source=='solo_launcher' and origin.operation=='start' and origin.initiator_id=='1'
+    and origin.background==false and origin.planned==false)
+assert(snapshot.scene_identity.fingerprint==idle._scene_identity.fingerprint)
+origin.source='addon';snapshot.scene_identity.owner='other'
+assert(R.snapshot().start_origin.source=='solo_launcher' and R.snapshot().scene_identity.owner=='test','Views are copied')
 local token=snapshot.id
 local snapshotRecord=P.encode(Json.encode({token=token,collision=true}))
 R.save_reply(F.actors[1],P.pack(token,'snapshot',snapshotRecord))
@@ -66,6 +74,8 @@ end
 cfg.navigation=P.pack('ui','2','navigate',5,general.id,current.revision,token)
 R.tick(.25)
 assert(current.node.id==general.id,'GENERAL navigation still works')
+assert(R.snapshot().start_origin.source=='solo_launcher' and R.snapshot().scene_identity.fingerprint==general._scene_identity.fingerprint,
+    'Start origin remains fixed while the fingerprint follows the current node')
 
 R.stop('ok',token)
 F.reply(token,1,'released')
@@ -74,5 +84,6 @@ assert(not R.any_active())
 start('3',explicit)
 snapshot=assert(R.snapshot(),'A separate debug picker session can still start compatible non-GENERAL solo content')
 assert(snapshot.content_rating=='EXPLICIT' and not snapshot.session_restrictions)
+assert(snapshot.start_origin.source=='manual_picker' and snapshot.start_origin.background==false)
 
 print('Solo launcher passed: GENERAL-only start and navigation, transition closure, and separate debug entry.')

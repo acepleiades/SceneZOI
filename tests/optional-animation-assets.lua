@@ -66,10 +66,15 @@ local function request(operation, arguments)
     return assert(response)
 end
 local Catalog = require('SceneZOI.Catalog')
+local hub_fingerprint = 'fnv1a64:0e4f33d2dcfaa5ad'
 local function check(expected)
     source = V.copy(source)
     local data = Catalog.refresh()
     local origin = assert(data.nodes[hub.id])
+    local hub_lookup = request('get_scene', {scene_id = hub.id})
+    assert(hub_lookup.ok and hub_lookup.result.scene_identity.owner == 'test')
+    local fingerprint = hub_lookup.result.scene_identity.fingerprint
+    assert(fingerprint == hub_fingerprint, 'Optional assets and extension availability cannot change authored identity')
     assert((data.nodes[target.id] ~= nil) == expected)
     assert((data.nodes[transition.id] ~= nil) == expected)
     assert(#Catalog.public_node(origin).navigation == (expected and 2 or 0))
@@ -78,6 +83,7 @@ local function check(expected)
 
     local lookup = request('get_scene', {scene_id = target.id})
     assert(lookup.ok == expected)
+    if expected then assert(V.equal(lookup.result.scene_identity, data.nodes[target.id]._scene_identity)) end
     local discovery = {participants = {'1', '2'}, search = {starting_hub_only = true}}
     local found = request('find_scenes', discovery)
     assert(found.ok and found.result.count == (expected and 1 or 0))
@@ -137,6 +143,17 @@ assert(trackless and not trackless.animation)
 assert(V.equal(resolved_hub.attachment_rest_rotations.lead['test.rule.lead'].joint_1, {0, -20, 5}))
 assert(resolved_target.attachments['test.rule.lead'].animation == accessory)
 local SceneData = require('SceneZOI.SceneData')
+local function authored_fingerprint(node)
+    local authored = {schema_version = 3, id = 'test', nodes = {node}, extensions = {}}
+    local compiled = SceneData.compile({{source = 'test', owner = 'test', data = authored}})
+    return assert(compiled.nodes[node.id])._scene_identity.fingerprint
+end
+local canonical = J.encode(hub)
+local respaced = J.decode((canonical:gsub('"label":"hub"', '"label" : "hub"')))
+assert(authored_fingerprint(respaced) == hub_fingerprint)
+local edited = V.copy(respaced)
+edited.label = 'Edited hub'
+assert(authored_fingerprint(edited) ~= hub_fingerprint, 'An authored node change must change its fingerprint')
 for _,rotation in ipairs({{0, 0}, {0, 0, 0, 0}, {0, math.huge, 0}, {0, 0/0, 0}, {false, 0, 0},
                            {0, 0, -181}, {x = 0, y = 0, z = 0}}) do
     local invalid = V.copy(hub)

@@ -230,7 +230,7 @@ local function execute(actor,req,row)
   return result
  end
  -- Backward compatibility with add-ons that read maximum_sessions as the single focused session limit.
- if op=='get_version'then return {api_version=1,runtime_build=C.build,instance_id=instance,maximum_sessions=1,maximum_npc_sessions=C.max_npc_sessions,features={panel_actions=1,panel_action_layouts=1,panel_policy_actions=true,participant_policies=1,stop_session_display_reason=1,partner_picker=1,partner_picker_candidate_filter=1,preflight_start_distance=1,autonomous_scenes=1,autonomous_stages=1,autonomous_stage_progress=1,autonomous_post_completion_stay=1,autonomous_stage_priorities=1,autonomous_auto_restrictions=1,autonomous_joint_goal_routes=1,autonomous_manual_completion_exit=1,autonomous_auto_speed_minimum=1,session_registry=1,event_scopes=1,background_sessions=1,placement=1,session_lifetimes=1,scene_metadata=1,scene_search=1,session_restrictions=1,events=2,explicit_bindings=1,preflight=1,furniture_discovery=1,exact_furniture_search=1,furniture_pairs=1,shared_interaction_menu=1,session_results=1,integration_leases=1,live_controls=1,presentation_overrides=1,facial_poses=1,head_attachments=1,appearance_variants=1,attachment_variant_overrides=1,attachment_variant_replace_existing=1,addon_data=1}}end
+ if op=='get_version'then return {api_version=1,runtime_build=C.build,instance_id=instance,maximum_sessions=1,maximum_npc_sessions=C.max_npc_sessions,features={panel_actions=1,panel_action_layouts=1,panel_policy_actions=true,participant_policies=1,stop_session_display_reason=1,partner_picker=1,partner_picker_candidate_filter=1,preflight_start_distance=1,autonomous_scenes=1,autonomous_stages=1,autonomous_stage_progress=1,autonomous_post_completion_stay=1,autonomous_stage_priorities=1,autonomous_auto_restrictions=1,autonomous_joint_goal_routes=1,autonomous_manual_completion_exit=1,autonomous_auto_speed_minimum=1,session_registry=1,event_scopes=1,background_sessions=1,placement=1,session_lifetimes=1,scene_metadata=1,scene_search=1,session_restrictions=1,events=2,explicit_bindings=1,preflight=1,furniture_discovery=1,exact_furniture_search=1,furniture_pairs=1,shared_interaction_menu=1,session_results=1,integration_leases=1,live_controls=1,presentation_overrides=1,facial_poses=1,head_attachments=1,appearance_variants=1,attachment_variant_overrides=1,attachment_variant_replace_existing=1,addon_data=1,session_start_origin=1,scene_identity=1}}end
  if op=='open_partner_picker'then
   V.fields(args,{'candidate_ids'})
   local candidates
@@ -310,7 +310,10 @@ local function execute(actor,req,row)
   return {valid=false,code=known[code]and code or 'invalid_request',message=message,reservation=false}
  end
  if op=='get_definitions'then V.fields(args,{});return {tags=V.copy(data.metadata.tags),actions=V.copy(data.metadata.actions),tasks=V.copy(data.tasks.definitions),content_ratings={'GENERAL','SUGGESTIVE','EXPLICIT'}}end
- if op=='get_scene'then V.fields(args,{'scene_id'},{'scene_id'});return Catalog.public_node(Catalog.get(args.scene_id))end
+ if op=='get_scene'then
+  V.fields(args,{'scene_id'},{'scene_id'});local node=Catalog.get(args.scene_id)
+  local view=Catalog.public_node(node);view.scene_identity=V.copy(node._scene_identity);return view
+ end
  if op=='find_scenes'or op=='choose_random_scene'then
   V.fields(args,{'participants','furniture_id','furniture_pair_id','search','bindings'});local rows=find(args,data)
   if op=='find_scenes'then return {scenes=rows,count=#rows}end
@@ -372,7 +375,7 @@ end
 function M.start_from_picker(actor,ids,chosen,furniture,pair_id)
  local req={api_version=1,addon_id='scenezoi.picker',client_id='picker',request_id='picker.'..os.time()..'.'..math.random(1,1073741823),operation='start_scene',
   arguments={participants=J.array(ids),initiator=ids[1],background=true,scene_id=chosen.node,furniture_id=furniture,furniture_pair_id=pair_id,placement={max_start_distance_m=100}}}
- return start(actor,req,{req=req,actor=actor,origin_id=ids[1]},Catalog.get_snapshot())
+ return start(actor,req,{req=req,actor=actor,origin_id=ids[1],from_picker=true},Catalog.get_snapshot())
 end
 function M.placement(value)
  local out={max_start_distance_cm=C.background_max_start_distance_cm,exit='restore'}

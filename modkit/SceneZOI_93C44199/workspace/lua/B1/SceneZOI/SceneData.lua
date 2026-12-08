@@ -1,7 +1,15 @@
 -- Validate contributions before linking the graph. Bad files never execute code.
 local V=require('SceneZOI.DataValidation')
 local Keys=require('SceneZOI.ExpressionKeys')
+local Json=require('SceneZOI.Json')
 local M={}
+
+local function declaration_fingerprint(node)
+ local canonical=Json.encode(node)
+ local hash=0xcbf29ce484222325
+ for index=1,#canonical do hash=(hash~canonical:byte(index))*0x100000001b3 end
+ return ('fnv1a64:%016x'):format(hash)
+end
 local function group(v)
  V.fields(v,{'clips'},{'clips'});V.array(v.clips,512);assert(#v.clips>0,'Empty sound clip group')
  local seen={};for _,path in ipairs(v.clips)do V.asset(path);assert(not seen[path],'Duplicate sound clip');seen[path]=true end
@@ -136,7 +144,13 @@ function M.compile(documents,check_tracks)
    for id,spec in pairs(value.sound_sets)do if result.sound_sets[id]and not V.equal(result.sound_sets[id],spec)then conflict='Conflicting sound ID: '..id end end
    if conflict then result.warnings[#result.warnings+1]=doc.source..': '..conflict
    else
-    for id,node in pairs(value.nodes)do node._owner=doc.owner or value.id;result.nodes[id]=node end
+    for id,node in pairs(value.nodes)do
+     -- Hash the authored node before linking extensions or resolving metadata.
+     local owner=doc.owner or value.id
+     node._scene_identity={owner=owner,fingerprint=declaration_fingerprint(node)}
+     node._owner=owner
+     result.nodes[id]=node
+    end
     for id,spec in pairs(value.sound_sets)do result.sound_sets[id]=spec end
     for _,link in ipairs(value.extensions)do links[#links+1]=link end
    end

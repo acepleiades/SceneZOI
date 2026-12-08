@@ -415,7 +415,7 @@ local function auto_allows(current, node_id)
     return not (current.plan and current.plan.auto_mode) or plan_allows(current.plan, node_id)
 end
 
-local function create_session(client, sequence, initiator, node_id, roster, furniture_id, addon, furniture_pair_id, solo_launcher)
+local function create_session(client, sequence, initiator, node_id, roster, furniture_id, addon, furniture_pair_id, solo_launcher, background)
     local node = Catalog.get(node_id)
     local restrictions = addon and addon.restrictions or solo_launcher and Config.solo_restrictions
     if addon or restrictions then
@@ -445,9 +445,13 @@ local function create_session(client, sequence, initiator, node_id, roster, furn
     local assets, duration = Catalog.load(node)
     local loaded_subsystems = Subsystems.load(node, duration)
     serial = serial + 1
+    local from_picker = not addon or addon.from_picker == true
     local current = Session.new({
         token = client .. "." .. sequence .. "." .. serial, client = client, sequence = sequence,
         initiator = initiator, participant_ids = participant_ids, participants = participants,
+        start_origin = {source = solo_launcher and 'solo_launcher' or from_picker and 'manual_picker' or 'addon',
+            operation = from_picker and 'start' or addon.req.operation, initiator_id = initiator,
+            background = background == true, planned = addon ~= nil and addon.plan ~= nil},
         assets = assets, node = node, duration = duration, require_resolved_outfit = true,furniture=furniture,anchor=furniture and furniture.anchor,
         appearance_selections = require('SceneZOI.DataValidation').copy(addon and addon.appearance or {}),
         session_restrictions = require('SceneZOI.DataValidation').copy(restrictions),
@@ -567,7 +571,7 @@ function M.start_background(row)
     table.sort(assignments)
     direct_serial = direct_serial + 1
     local current = create_session(background_client, tostring(direct_serial), entry.initiator, entry.node,
-        table.concat(assignments, "+"), entry.furniture, row,entry.furniture_pair_id)
+        table.concat(assignments, "+"), entry.furniture, row,entry.furniture_pair_id,nil,true)
     current.npc_only, current.lifetime, current.exit_policy = npc_only, row.lifetime, row.placement.exit
     current.origin_id = row.origin_id
     if row.plan then current.plan = Plan.new(row.plan) end

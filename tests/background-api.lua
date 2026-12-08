@@ -174,6 +174,12 @@ Sessions.release('background.'..count);started['background.'..count]=nil
 -- The NPC-only picker uses the same background deadline and allows longer placement distance.
 local picked=API.start_from_picker({GetEntityId=function()return {Value=5}end},{'5','6'},{node='test.hub'},nil);assert(picked.accepted);API.tick(.5);depart();API.tick(.05)
 assert(started['background.'..count].lifetime.deadline_seconds==600 and started['background.'..count].placement.max_start_distance_cm==10000)
+assert(started['background.'..count].from_picker==true)
+Sessions.release('background.'..count);started['background.'..count]=nil
+local named_picker=request('start_scene',{initiator='5',participants={'5','6'},scene_id='test.hub',background=true,
+ context={source='manual_picker'}},'scenezoi.picker','picker')
+assert(named_picker.ok);API.tick(.5);depart();API.tick(.05)
+assert(started['background.'..count].from_picker==nil,'An add-on ID and context cannot impersonate the picker route')
 Sessions.release('background.'..count);started['background.'..count]=nil
 local distance_check={initiator='5',participants={'5','6'},start_mode='start_autonomous_scene',goals=goal}
 too_far=true

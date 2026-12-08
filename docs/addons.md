@@ -71,7 +71,7 @@ recent 256 responses per runtime; the SDK retries each second and times out afte
 | `get_version` | Returns API version, runtime build, host instance, features, the single focused-session limit (`maximum_sessions: 1`) and the NPC-only session limit (`maximum_npc_sessions`). |
 | `open_partner_picker` | Optional `candidate_ids`. Opens the game's Zoi picker for the controlled Zoi and one partner. See [Choosing a partner](#choosing-a-partner). |
 | `get_definitions` | Returns registered tags and actions, aliases, role descriptions, optional action `sexual_activity` metadata, task definitions and the rating enum. |
-| `get_scene` | `scene_id`; returns library metadata, role requirements, furniture and authored navigation. |
+| `get_scene` | `scene_id`; returns library metadata, role requirements, furniture, authored navigation and `scene_identity` when supported. |
 | `find_scenes` | Optional `search`, `participants`, `bindings`, `furniture_id`, `furniture_pair_id`; returns all matches and count. |
 | `choose_random_scene` | Same inputs; returns one uniformly chosen match or JSON null, plus count. |
 | `start_scene` | Required `scene_id`, `participants`, `initiator`; optional bindings, search, restrictions, furniture and context. |
@@ -510,6 +510,32 @@ details, resolved tags/actions and calculated `content_rating`. Add-on starts al
 include `addon_id`, originating `request_id`, copied context and restrictions.
 No mutable session/native objects cross the interface. JSON empty arrays and null
 values retain their types through copied notifications.
+
+On hosts with `features.session_start_origin`, `start_origin` describes how the
+session started and stays fixed when control, navigation or Auto-mode changes.
+
+| Field | Meaning |
+| --- | --- |
+| `source` | `manual_picker` for the built-in debug picker, `solo_launcher` for the built-in Solo launcher, or `addon` for a public API start. The picker remains `manual_picker` when the player picked only other Zois and the scene starts in the background. |
+| `operation` | `start` for either built-in launcher. Add-on starts retain the public operation, such as `start_scene` or `start_autonomous_scene`. |
+| `initiator_id` | The validated initiator's entity ID as a string. |
+| `background` | Whether startup used the background route. |
+| `planned` | Whether startup created a SceneZOI playback plan. An add-on can use a plan for a player-directed encounter. |
+
+`addon_context` remains caller-supplied. An add-on that starts both player and
+autonomous encounters can use its own context to identify those paths. The
+framework can identify the start route and the plan, while the originating add-on
+knows why the encounter began. Add-on identifiers are not an authentication boundary.
+
+On hosts with `features.scene_identity`, `get_scene` and session snapshots report
+`scene_identity.owner` and `scene_identity.fingerprint` for the current declaration.
+The owner comes from the loaded pack envelope. The fingerprint is
+`fnv1a64:` followed by 16 lowercase hex digits. It covers the authored node
+serialized as UTF-8 with sorted object keys, original array order, no optional
+whitespace, and `%.17g` numbers. It is computed before resolving metadata,
+localization, attachment choices and hub extensions. Use it to compare the loaded
+declaration with a reviewed version. It is a non-cryptographic content check and
+does not cover the packaged animation or other binary assets.
 
 The public stream follows the existing deferred runtime dispatcher:
 `session_preparing`, `session_started`, `node_entered`, `node_leaving`,

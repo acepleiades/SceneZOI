@@ -93,6 +93,8 @@ function M.snapshot(current)
         addon_data=require('SceneZOI.DataValidation').copy(current.node.addon_data or {}),
         participant_addon_data=require('SceneZOI.DataValidation').copy(current.node.participant_addon_data or {}),
         addon_id=current.addon_id,request_id=current.request_id,addon_context=require('SceneZOI.DataValidation').copy(current.addon_context),
+        start_origin=require('SceneZOI.DataValidation').copy(current.start_origin),
+        scene_identity=require('SceneZOI.DataValidation').copy(current.node._scene_identity),
         session_restrictions=require('SceneZOI.DataValidation').copy(current.session_restrictions),
         content_rating=current.node.content_rating,tags=require('SceneZOI.DataValidation').copy(current.node.tags or {}),
         participant_tags=require('SceneZOI.DataValidation').copy(current.node.participant_tags or {}),
