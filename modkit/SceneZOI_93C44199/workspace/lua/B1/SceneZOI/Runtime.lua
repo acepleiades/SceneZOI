@@ -40,6 +40,7 @@ local ModeGuard=require('SceneZOI.ModeGuard')
 local Sessions=require('SceneZOI.Sessions')
 local Plan = require("SceneZOI.Plan")
 local AddonPanel = require("SceneZOI.AddonPanel")
+local ParticipantPolicies = require("SceneZOI.ParticipantPolicies")
 -- Session tokens (client.sequence.serial) key the save journal's recovery records, which outlive this Lua state.
 -- The serial starts at a number of this launch's own (time and chance), not at 0: a new session can never reuse the
 -- token of a record deferred from an earlier launch. The token keeps its shape (the last field is digits).
@@ -642,7 +643,7 @@ end
 local function start_playback(current)
     Playback.enter(current)
     current.preparing = false
-    require('SceneZOI.ParticipantPolicies').enter(current)
+    ParticipantPolicies.enter(current)
     for _, participant in ipairs(current.participants) do
         local location, rotation = participant.actor:K2_GetActorLocation(), participant.actor:K2_GetActorRotation()
         tell(participant, "SceneZOI.Anchor", Protocol.pack(current.token,
@@ -1049,7 +1050,6 @@ local function cancel_policy_swap(current)
     local swap = current.participant_policy_swap
     if not swap then return end
     current.subsystems:cancel_mesh_swap(swap.plan)
-    current.participant_policy_modes = swap.previous_modes
     current.participant_policy_swap = nil
 end
 
@@ -1103,6 +1103,11 @@ local function finish_appearance(current)
     Playback.refresh_subsystem_tracks(current)
     current.preparing, current.appearance_refresh, current.age = false, nil, 0
     for _, participant in ipairs(current.participants) do participant.between_nodes = false end
+    local policy = current.participant_policy_refresh
+    if policy then
+        ParticipantPolicies.commit(current, policy.id, policy.participant_id, policy.change)
+        current.participant_policy_refresh = nil
+    end
     notify(current, 'appearance_changed')
     publish_node(current)
     publish_phase(current, 'playing', 'ok')
@@ -1879,6 +1884,8 @@ local function commit_policy_swap(current, swap, position)
     local ok, err = pcall(current.subsystems.commit_mesh_swap, current.subsystems, swap.plan, position)
     if not ok then fail_policy_swap(current, swap, err); return false end
     current.node, current.participant_policy_swap = swap.target, nil
+    current.participant_policy_modes = swap.modes
+    ParticipantPolicies.commit(current, swap.id, swap.participant.id, swap.change)
     Playback.refresh_subsystem_tracks(current)
     require('SceneZOI.VariantSelection').report(current)
     Diagnostics.record('attachment_mesh_swapped', {session_id=current.token, scene_id=current.node.id,
@@ -1904,7 +1911,7 @@ local function prewarm_policy_mesh(current)
         if row then
             local ok, plan = pcall(function()
                 local mode = row.on and 'off' or 'on'
-                local modes = require('SceneZOI.ParticipantPolicies').modes(current, id, person.id, mode)
+                local modes = ParticipantPolicies.modes(current, id, person.id, mode)
                 local target = resolve_appearance(current, current.appearance_selections, nil, modes)
                 return current.subsystems:plan_mesh_swap(target, person)
             end)
@@ -1929,20 +1936,27 @@ function M.tick_policy_mesh_swaps(current, position)
     end
 end
 
-function M.api_set_participant_policy(current, policy_id, participant, mode, addon_id)
+function M.api_set_participant_policy(current, policy_id, participant, mode, addon_id, request)
     assert(current.started and not current.preparing and not current.stopping and
         not current.participant_policy_swap, 'session_not_ready')
     local policy = (Catalog.get_snapshot().participant_policies or {})[policy_id]
-    assert(policy and policy.addon_id == addon_id, 'participant_policy_unavailable')
+    assert(policy, 'participant_policy_unavailable')
+    local change
+    if policy.addon_id ~= addon_id then
+        assert(request and ParticipantPolicies.can_delegate(policy, addon_id), 'participant_policy_unavailable')
+        assert(mode == 'on' or mode == 'off', 'Invalid delegated participant policy mode')
+        ParticipantPolicies.check_expected(current, policy_id, participant.id, request.arguments)
+        change = {addon_id=addon_id, request_id=request.request_id}
+    end
     local started = host_diagnostic_seconds
-    local modes = require('SceneZOI.ParticipantPolicies').modes(current, policy_id, participant.id, mode)
+    local modes = ParticipantPolicies.modes(current, policy_id, participant.id, mode)
     local target = resolve_appearance(current,current.appearance_selections,nil,modes)
     if not same_attachment_variants(current, target) then
         local plan = current.subsystems:plan_mesh_swap(target, participant)
         if plan then
-            local swap = {plan=plan, target=target, participant=participant, started=started,
-                previous_modes=current.participant_policy_modes, prewarmed=plan.ready == true}
-            current.participant_policy_swap, current.participant_policy_modes = swap, modes
+            local swap = {plan=plan, target=target, id=policy_id, participant=participant, started=started,
+                modes=modes, change=change, prewarmed=plan.ready == true}
+            current.participant_policy_swap = swap
             if not plan.ready then return {accepted=true,temporary=true,phase='pending'} end
             local position = current.clock:position(current.duration, current.node.kind)
             assert(commit_policy_swap(current, swap, position), 'session_not_ready')
@@ -1951,6 +1965,12 @@ function M.api_set_participant_policy(current, policy_id, participant, mode, add
     end
     local result = refresh_attachment_variants(current,target)
     current.participant_policy_modes = modes
+    if current.preparing then
+        current.participant_policy_refresh = {id=policy_id,participant_id=participant.id,change=change}
+        if change then result.phase = 'pending' end
+    else
+        ParticipantPolicies.commit(current, policy_id, participant.id, change)
+    end
     return result
 end
 

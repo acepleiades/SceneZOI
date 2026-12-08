@@ -104,7 +104,7 @@ Extended operations are detailed in [the controls reference](addon-controls.md):
 | `get_outfit_state`, `set_outfit_item`, `add_attachment`, `remove_attachment` | Acknowledged clothing and independently owned compatible props. |
 | `get_appearance_variants`, `get_appearance`, `set_appearance`, `clear_appearance` | [Temporary per-Zoi body and attachment choices](appearance-variants.md). |
 | `set_attachment_variant_override`, `clear_attachment_variant_override` | [Lease a registered attachment variant](appearance-variants.md#temporary-attachment-variants-from-integrations) in any compatible session. Optional `replace_existing: true` limits it to a slot with a compatible base attachment. |
-| `set_participant_policy` | [Set the Auto or manual state of a participant policy](#participant-action-policies) owned by the calling add-on. |
+| `set_participant_policy` | [Set a participant policy's mode](#participant-action-policies) as its owner or make a guarded change as an authorized delegate. |
 | `set_panel_action`, `clear_panel_action` | [Place an add-on button or toggle to the right of Scene Mode](addon-controls.md#scene-mode-panel-actions). |
 
 `get_scene` describes the library, including unrestricted authored edges. For
@@ -720,6 +720,38 @@ the participant can still have `on = true`, with
 `visual_status = "skeleton_mismatch"`. SceneZOI keeps the next compatible
 attachment. `"selected"` means the policy's variant won selection. Clothing
 and native component readiness still determine whether it renders.
+
+#### Delegate a policy change
+
+On hosts with `features.participant_policy_delegation`, a policy owner can list
+up to 16 add-on IDs in the declaration's optional `delegates` array. The same
+list appears in `participant_policies[policy_id].delegates`. A delegate must
+register the `attachments` capability and can request `on` or `off`, which pins
+that wearer's mode for the session. The owner retains all three modes and
+ownership of policy controls. Packages that declare `delegates` require a host
+that supports the field.
+
+A delegate uses `set_participant_policy` with the usual session, policy, wearer
+and mode, plus these values from the same playing snapshot.
+
+| Request field | Snapshot value |
+| --- | --- |
+| `expected_revision` | The session's `revision`. |
+| `expected_policy_revision` | The wearer's `policy_revision`. |
+| `expected_on` | The wearer's `on`. |
+| `expected_auto` | The wearer's `auto`. |
+
+`participant_policy_conflict` means one of those values has changed since the
+snapshot. Read the fresh state and reevaluate before sending a new request. A
+pending swap or appearance refresh blocks another change with `session_not_ready`.
+
+A successful request can return `phase = "pending"` until the attachment is
+ready. Wait for the playing snapshot of the same session and node to show the
+requested `on` and `change = {addon_id, request_id}` on that wearer. Use a
+request ID unique within your integration. The receipt identifies a committed
+delegate change. An owner change clears it, including an owner reasserting the
+same value. An automatic policy change also clears it and advances the
+wearer's revision. Discard pending requests on navigation or session end.
 
 **SceneZOI Barrier Protection** is a working example of this contract.
 Start with the policy and pack manifest, then follow the variant and Lua

@@ -17,7 +17,7 @@ function M.compile(source, metadata)
     for _, document in ipairs(source.by_kind.participant_policy or {}) do
         local rule = document.data
         local ok, err = pcall(function()
-            V.fields(rule, {"schema_version","id","addon_id","body","rating","actions","variant_id"},
+            V.fields(rule, {"schema_version","id","addon_id","body","rating","actions","variant_id","delegates"},
                 {"schema_version","id","addon_id","body","rating","actions","variant_id"})
             assert(rule.schema_version == 1, "Unsupported participant policy schema")
             V.id(rule.id); V.id(rule.addon_id); V.id(rule.variant_id)
@@ -29,6 +29,14 @@ function M.compile(source, metadata)
                 assert(metadata.actions[action], "Unregistered policy action: " .. action)
                 assert(side=="actor" or side=="target", "Expected actor or target")
             end
+            if rule.delegates ~= nil then
+                local delegates = {}
+                for _,addon_id in ipairs(V.array(rule.delegates,16)) do
+                    V.id(addon_id)
+                    assert(not delegates[addon_id], "Duplicate participant policy delegate")
+                    delegates[addon_id] = true
+                end
+            end
             assert(not definitions[rule.id] or V.equal(definitions[rule.id],rule), "Conflicting participant policy")
             definitions[rule.id] = V.copy(rule)
         end)
@@ -37,8 +45,46 @@ function M.compile(source, metadata)
     return definitions,warnings
 end
 
+function M.can_delegate(rule, addon_id)
+    for _,delegate in ipairs(rule.delegates or {}) do
+        if delegate == addon_id then return true end
+    end
+    return false
+end
+
 local function failure_key(id, participant)
     return id .. "|" .. participant
+end
+
+local function policy_record(session, id, participant)
+    return (session.participant_policy_revisions or {})[failure_key(id, participant)]
+end
+
+local function record(session, id, participant, row, revision, change)
+    session.participant_policy_revisions = session.participant_policy_revisions or {}
+    session.participant_policy_revisions[failure_key(id, participant)] = {
+        revision=revision, on=row.on, auto=row.auto, change=change,
+    }
+end
+
+function M.commit(session, id, participant, change)
+    local row = session.node._participant_policy_state[id].participants[participant]
+    local previous = policy_record(session, id, participant)
+    record(session, id, participant, row, (previous and previous.revision or 0) + 1, change)
+end
+
+function M.check_expected(session, id, participant, expected)
+    V.number(expected.expected_revision,1,math.maxinteger,true)
+    V.number(expected.expected_policy_revision,0,math.maxinteger,true)
+    V.boolean(expected.expected_on)
+    V.boolean(expected.expected_auto)
+    local state = (session.node._participant_policy_state or {})[id]
+    local row = state and state.visible and state.participants[participant]
+    assert(row,'participant_policy_unavailable')
+    local previous = policy_record(session, id, participant)
+    assert(session.revision == expected.expected_revision and row.on == expected.expected_on
+        and row.auto == expected.expected_auto and (previous and previous.revision or 0) == expected.expected_policy_revision,
+        'participant_policy_conflict')
 end
 
 function M.resolve(node, participants, definitions, candidates, session, modes)
@@ -79,7 +125,7 @@ function M.resolve(node, participants, definitions, candidates, session, modes)
             end
         end
         if next(rows) then
-            node._participant_policy_state[id] = {visible=visible,participants=rows}
+            node._participant_policy_state[id] = {visible=visible,participants=rows,delegates=V.copy(rule.delegates)}
         end
     end
     return candidates
@@ -90,6 +136,14 @@ function M.enter(session)
         if state.visible then
             session.participant_policy_seen = session.participant_policy_seen or {}
             session.participant_policy_seen[id] = true
+        end
+        for participant,row in pairs(state.participants) do
+            local previous = policy_record(session, id, participant)
+            if not previous then
+                record(session, id, participant, row, 0)
+            elseif row.auto and (row.on ~= previous.on or not previous.auto) then
+                M.commit(session, id, participant)
+            end
         end
     end
 end
@@ -105,6 +159,9 @@ function M.snapshot(session)
             if row then
                 row.name = (person.outfit_name and Protocol.decode(person.outfit_name))
                     or person.task_name or row.name or person.id
+                local previous = policy_record(session, id, person.id)
+                row.policy_revision = previous and previous.revision or 0
+                if previous and previous.on == row.on and previous.auto == row.auto then row.change = V.copy(previous.change) end
                 if row.on and not row.visual_status then
                     if winner and winner.body_region == prefix..id then
                         row.visual_status = "selected"

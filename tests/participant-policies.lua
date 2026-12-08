@@ -1,11 +1,24 @@
 package.path = "modkit/SceneZOI_93C44199/workspace/lua/B1/?.lua;" .. package.path
 local P = require("SceneZOI.ParticipantPolicies")
 local Protocol = require("SceneZOI.Protocol")
+local V = require("SceneZOI.DataValidation")
+local function compile(rule)
+    return P.compile({by_kind={participant_policy={{source="test",owner="test",data=rule}}}},
+        {actions={fellatio={},vaginal_sex={}}})
+end
 local rule = {schema_version=1,id="test.external",addon_id="test",body="male",rating="EXPLICIT",
     actions={fellatio="target",vaginal_sex="actor"},variant_id="test.variant"}
-local definitions, warnings = P.compile({by_kind={participant_policy={{source="test",owner="test",data=rule}}}},
-    {actions={fellatio={},vaginal_sex={}}})
+local definitions, warnings = compile(rule)
 assert(#warnings==0 and definitions[rule.id])
+assert(not P.can_delegate(definitions[rule.id],"test.delegate"))
+local delegating = V.copy(rule); delegating.delegates={"test.delegate"}
+local compiled = compile(delegating)
+assert(P.can_delegate(compiled[rule.id],"test.delegate") and not P.can_delegate(compiled[rule.id],"test.foreign"))
+for _,bad in ipairs({false, "test.delegate", {[2]="test.delegate"}, {"test.delegate","test.delegate"}, {"bad id"}}) do
+    delegating.delegates=bad
+    local invalid, errors = compile(delegating)
+    assert(not invalid[rule.id] and #errors==1)
+end
 local people={{id="11",role="first",body="male"},{id="12",role="second",body="male"},
     {id="13",role="other",body="female"}}
 local session={participants=people}
@@ -29,6 +42,9 @@ assert(selected["11"].body_region[1].variant_id==rule.variant_id and not selecte
 P.enter(session)
 state,selected=resolve("EXPLICIT",{{type="vaginal_sex",actor="second",target="other",performer="other"}})
 assert(not state.participants["11"].on and state.participants["12"].on and not selected["11"] and selected["12"])
+P.enter(session)
+state=P.snapshot(session)[rule.id]
+assert(state.participants["11"].policy_revision==1 and state.participants["12"].policy_revision==1)
 session.participant_policy_modes=P.modes(session,rule.id,"11","on")
 state=resolve("GENERAL",{})
 assert(state.visible and state.participants["11"].on and not state.participants["11"].auto)

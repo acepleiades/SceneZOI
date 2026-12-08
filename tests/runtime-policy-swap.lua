@@ -3,7 +3,7 @@ local F = require('support.runtime-fixture').new()
 local Runtime, Events = F.Runtime, F.Events
 local Control = require('SceneZOI.AddonControl')
 local leased = assert(loadfile('modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/AddonControl.lua'))()
-for _,name in ipairs({'attachment_candidates','layer','register','tick'}) do Control[name] = leased[name] end
+for _,name in ipairs({'attachment_candidates','layer','register','tick','key','authorize'}) do Control[name] = leased[name] end
 local Catalog = require('SceneZOI.Catalog')
 local Playback = require('SceneZOI.Playback')
 local Session = require('SceneZOI.Session')
@@ -17,7 +17,7 @@ local function scene(on)
 end
 
 Catalog.get = function() return scene(false) end
-Catalog.get_snapshot = function() return {participant_policies={[policy]={addon_id='test'}}} end
+Catalog.get_snapshot = function() return {participant_policies={[policy]={addon_id='test',delegates={'test.delegate'}}}} end
 Catalog.resolve_appearance = function(target, _, _, candidates, session, modes)
     local on = (modes or session.participant_policy_modes)[policy]['1']=='on'
     for key,value in pairs(scene(on)) do target[key] = value end
@@ -91,3 +91,62 @@ assert(not current.participant_policy_swap and on() and canceled==2 and not curr
  current.attachment_override_error or 'Lease expiry must cancel the staged replacement')
 assert(#changes==3 and #commits==3 and not current.preparing, 'Lease expiry must not commit a stale standby target')
 print('Participant policy swaps passed: queued/committed state, direct standby swap, unchanged clock, failure rollback and expiring cosmetic leases.')
+
+local API, Json = require('SceneZOI.AddonAPI'), require('SceneZOI.Json')
+local Sessions = require('SceneZOI.Sessions')
+local actor = F.add_actor(1)
+Sessions.add(current)
+API.boot()
+local reply
+inzoi.message.send_to_sim = function(_, kind, payload)
+    if kind == 'SceneZOI.API.Response' then reply = Json.decode(payload) end
+end
+local function request(addon, id, arguments)
+    reply = nil
+    API.receive(actor, Json.encode({api_version=1,addon_id=addon,client_id='test.client',
+        request_id=id,operation='set_participant_policy',arguments=arguments}))
+    return assert(reply)
+end
+local function row() return Session.snapshot(current).participant_policies[policy].participants['1'] end
+local function arguments(mode)
+    local state = row()
+    return {session_id=current.token,policy_id=policy,participant_id='1',mode=mode,
+        expected_revision=current.revision,expected_policy_revision=state.policy_revision,
+        expected_on=state.on,expected_auto=state.auto}
+end
+local before = row()
+local off = arguments('off')
+assert(request('test.delegate','unregistered',off).code=='capability_not_granted')
+Control.register('test.delegate|test.client|1', {'attachments'})
+Control.register('test.foreign|test.client|1', {'attachments'})
+assert(request('test.foreign','unlisted',off).code=='participant_policy_unavailable')
+assert(request('test.delegate','auto',arguments('auto')).code=='invalid_request')
+local missing = arguments('off'); missing.expected_on=nil
+assert(request('test.delegate','no_guard',missing).code=='invalid_request')
+for _,field in ipairs({'expected_revision','expected_policy_revision','expected_on','expected_auto'}) do
+    local stale = arguments('off')
+    local current_value = stale[field]
+    if type(current_value)=='number' then stale[field]=current_value+1 else stale[field]=not current_value end
+    assert(request('test.delegate','stale.'..field,stale).code=='participant_policy_conflict')
+end
+plan.ready = false
+local queued = request('test.delegate','asked_off',off)
+assert(queued.ok and queued.result.phase=='pending')
+assert(row().on and row().policy_revision==before.policy_revision and not row().change)
+assert(request('test.delegate','pending',off).code=='session_not_ready')
+Runtime.tick_policy_mesh_swaps(current, 2.75)
+Events.flush()
+local changed = row()
+assert(not changed.on and changed.policy_revision==before.policy_revision+1)
+assert(changed.change.addon_id=='test.delegate' and changed.change.request_id=='asked_off')
+changed.change.request_id='edited';assert(row().change.request_id=='asked_off')
+assert(request('test.delegate','late',off).code=='participant_policy_conflict')
+assert(Runtime.api_set_participant_policy(current, policy, wearer, 'off', 'test').accepted)
+assert(not row().change and row().policy_revision==before.policy_revision+2, 'An owner reassertion clears the delegate receipt')
+
+plan.ready, fail = false, true
+assert(request('test.delegate','requested_on',arguments('on')).result.phase=='pending')
+Runtime.tick_policy_mesh_swaps(current, 3)
+assert(not row().on and not row().change and row().policy_revision==before.policy_revision+2)
+assert(current.participant_policy_modes[policy]['1']=='off', 'A failed delegate cannot leave a pending pin')
+print('Participant policy delegates passed: registration, opt-in, exact guards, commit attribution, owner takeover and swap failure.')
