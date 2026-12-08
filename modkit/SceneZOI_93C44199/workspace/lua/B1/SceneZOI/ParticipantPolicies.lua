@@ -60,17 +60,18 @@ local function policy_record(session, id, participant)
     return (session.participant_policy_revisions or {})[failure_key(id, participant)]
 end
 
-local function record(session, id, participant, row, revision, change)
+local function record(session, id, participant, row, revision, change, player_change)
     session.participant_policy_revisions = session.participant_policy_revisions or {}
     session.participant_policy_revisions[failure_key(id, participant)] = {
-        revision=revision, on=row.on, auto=row.auto, scope=V.copy(row.scope), change=change,
+        revision=revision, on=row.on, auto=row.auto, scope=V.copy(row.scope),
+        change=change, player_change=player_change,
     }
 end
 
-function M.commit(session, id, participant, change)
+function M.commit(session, id, participant, change, player_change)
     local row = session.node._participant_policy_state[id].participants[participant]
     local previous = policy_record(session, id, participant)
-    record(session, id, participant, row, (previous and previous.revision or 0) + 1, change)
+    record(session, id, participant, row, (previous and previous.revision or 0) + 1, change, player_change)
 end
 
 function M.check_expected(session, id, participant, expected)
@@ -200,7 +201,10 @@ function M.snapshot(session)
                     or person.task_name or row.name or person.id
                 local previous = policy_record(session, id, person.id)
                 row.policy_revision = previous and previous.revision or 0
-                if previous and previous.on == row.on and previous.auto == row.auto then row.change = V.copy(previous.change) end
+                if previous and previous.on == row.on and previous.auto == row.auto then
+                    row.change = V.copy(previous.change)
+                    row.player_change = V.copy(previous.player_change)
+                end
                 if row.on and not row.visual_status then
                     if winner and winner.body_region == prefix..id then
                         row.visual_status = "selected"

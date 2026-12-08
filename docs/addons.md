@@ -715,6 +715,15 @@ that describes the activity or completion, such as `node_entered` or
 `task_completed`. Use `get_session` for the latest state. A missing policy or
 participant row means the state is unavailable.
 
+A committed change made with a bound panel toggle can include
+`player_change` on the wearer's row. Its `participant_id` is the Zoi the
+player controlled at the click. `toggle` identifies `enabled` or `auto`,
+`mode` is the resulting `on`, `off`, or `auto` request, and
+`previous_on` is the prior committed state. For example, a player
+controlling a partner can turn off another Zoi's policy. Read this receipt
+after commit and deduplicate by the wearer's `policy_revision`. An owner
+API write or automatic policy change clears the receipt.
+
 `on` is the simulated gameplay state. If the replacement skeleton differs,
 the participant can still have `on = true`, with
 `visual_status = "skeleton_mismatch"`. SceneZOI keeps the next compatible

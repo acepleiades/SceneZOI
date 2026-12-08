@@ -157,3 +157,16 @@ Runtime.tick_policy_mesh_swaps(current, 3.1)
 assert(canceled==canceled_before+1 and not row().on and not row().change,
     'The policy owner supersedes an in-flight delegated swap')
 print('Participant policy delegates passed: registration, opt-in, exact guards, commit attribution, owner takeover and swap failure.')
+
+plan.ready = false
+local manual = {participant_id='2', toggle='enabled', mode='on', previous_on=false}
+local queued_click = Runtime.api_set_participant_policy(current, policy, wearer, 'on', 'test', nil, manual)
+assert(queued_click.phase=='pending' and not row().player_change, 'A queued click is not a committed decision')
+Runtime.tick_policy_mesh_swaps(current, 3.2)
+local switched = row()
+assert(switched.on and switched.player_change.participant_id=='2' and switched.player_change.previous_on==false)
+assert(switched.player_change.toggle=='enabled' and switched.player_change.mode=='on' and not switched.change)
+switched.player_change.participant_id='edited'
+assert(row().player_change.participant_id=='2', 'The chooser is independent of the policy wearer')
+assert(Runtime.api_set_participant_policy(current, policy, wearer, 'on', 'test').accepted)
+assert(not row().player_change, 'An owner API write is not a player click')

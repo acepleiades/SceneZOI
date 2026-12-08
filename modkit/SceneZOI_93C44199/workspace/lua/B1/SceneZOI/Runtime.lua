@@ -120,10 +120,12 @@ end
 -- Only the session the controls are bound to writes the controls' mailboxes.
 local function has_panel(current) return Sessions.focused() == current end
 
-local function is_controlling_participant(current)
+local function controlling_participant_id(current)
     local known, id = pcall(Controller.controlled_id, M.actors)
-    return known and id ~= nil and Sessions.holder(id) == current.token
+    if known and id ~= nil and Sessions.holder(id) == current.token then return id end
 end
+
+local function is_controlling_participant(current) return controlling_participant_id(current) ~= nil end
 
 local function publish_phase(current, phase, code)
     if has_panel(current) then publish(current.client, current.sequence, phase, code) end
@@ -1109,7 +1111,7 @@ local function finish_appearance(current)
     for _, participant in ipairs(current.participants) do participant.between_nodes = false end
     local policy = current.participant_policy_refresh
     if policy then
-        ParticipantPolicies.commit(current, policy.id, policy.participant_id, policy.change)
+        ParticipantPolicies.commit(current, policy.id, policy.participant_id, policy.change, policy.player_change)
         current.participant_policy_refresh = nil
     end
     notify(current, 'appearance_changed')
@@ -1170,6 +1172,8 @@ local function panel_leaving(focused, fields)
 end
 
 local function apply_policy_button(current, binding)
+    local chooser = controlling_participant_id(current)
+    if not chooser then return end
     local policy = (current.node._participant_policy_state or {})[binding.policy_id]
     local row = policy and policy.visible and policy.participants[binding.participant_id]
     if not row then return end
@@ -1177,7 +1181,9 @@ local function apply_policy_button(current, binding)
         if participant.id == binding.participant_id then
             local mode = row.on and 'off' or 'on'
             if binding.toggle == 'auto' then mode = not row.auto and 'auto' or (row.on and 'on' or 'off') end
-            local ok, result = pcall(M.api_set_participant_policy, current, binding.policy_id, participant, mode, binding.addon_id)
+            local player_change = {participant_id=chooser, toggle=binding.toggle, mode=mode, previous_on=row.on}
+            local ok, result = pcall(M.api_set_participant_policy, current, binding.policy_id, participant, mode,
+                binding.addon_id, nil, player_change)
             if ok then
                 M.api_control_event({addon_id=binding.addon_id, client_id=binding.client_id,
                     operation='set_participant_policy', arguments={session_id=current.token}})
@@ -1888,7 +1894,7 @@ local function commit_policy_swap(current, swap, position)
     if not ok then fail_policy_swap(current, swap, err); return false end
     current.node, current.participant_policy_swap = swap.target, nil
     current.participant_policy_modes = swap.modes
-    ParticipantPolicies.commit(current, swap.id, swap.participant.id, swap.change)
+    ParticipantPolicies.commit(current, swap.id, swap.participant.id, swap.change, swap.player_change)
     Playback.refresh_subsystem_tracks(current)
     require('SceneZOI.VariantSelection').report(current)
     Diagnostics.record('attachment_mesh_swapped', {session_id=current.token, scene_id=current.node.id,
@@ -1939,7 +1945,7 @@ function M.tick_policy_mesh_swaps(current, position)
     end
 end
 
-function M.api_set_participant_policy(current, policy_id, participant, mode, addon_id, request)
+function M.api_set_participant_policy(current, policy_id, participant, mode, addon_id, request, player_change)
     assert(current.started and not current.preparing and not current.stopping, 'session_not_ready')
     local policy = (Catalog.get_snapshot().participant_policies or {})[policy_id]
     assert(policy, 'participant_policy_unavailable')
@@ -1967,7 +1973,7 @@ function M.api_set_participant_policy(current, policy_id, participant, mode, add
         local plan = current.subsystems:plan_mesh_swap(target, participant)
         if plan then
             local swap = {plan=plan, target=target, id=policy_id, participant=participant, started=started,
-                modes=modes, change=change, prewarmed=plan.ready == true}
+                modes=modes, change=change, player_change=player_change, prewarmed=plan.ready == true}
             current.participant_policy_swap = swap
             if not plan.ready then return {accepted=true,temporary=true,phase='pending'} end
             local position = current.clock:position(current.duration, current.node.kind)
@@ -1978,10 +1984,11 @@ function M.api_set_participant_policy(current, policy_id, participant, mode, add
     local result = refresh_attachment_variants(current,target)
     current.participant_policy_modes = modes
     if current.preparing then
-        current.participant_policy_refresh = {id=policy_id,participant_id=participant.id,change=change}
+        current.participant_policy_refresh = {id=policy_id,participant_id=participant.id,
+            change=change,player_change=player_change}
         if change then result.phase = 'pending' end
     else
-        ParticipantPolicies.commit(current, policy_id, participant.id, change)
+        ParticipantPolicies.commit(current, policy_id, participant.id, change, player_change)
     end
     return result
 end
