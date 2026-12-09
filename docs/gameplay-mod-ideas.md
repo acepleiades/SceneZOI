@@ -144,7 +144,7 @@ A partner could ask to use a condom, ask to remove it, object to a change,
 or end the encounter. A risk-taking Zoi could get a thrill and a cautious
 Zoi could feel anxious or relieved. Those moodlets can still make sense when
 the player switches to a non-coital scene to finish. Keep the reaction to
-the decision separate from the chance of pregnancy.
+the decision separate from the chance of pregnancy. Submit the question and reply as one high-priority exchange so both Zois get their turn, even when another add-on has queued a remark. [Session conversation guide](session-speech.md)
 [Native moodlets](https://mod-docs.playinzoi.com/docs/modkit-docs/wiki/script-execution/exec-addbuff/)
 
 ## How would you create an STI mod for SceneZOI?
