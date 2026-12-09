@@ -334,6 +334,7 @@ local function request_release(old)
 end
 
 local function stop_session(old, code)
+    require("SceneZOI.Speech").cancel(old,nil,"session_ending")
     if old.stopping then request_release(old); return end
     -- Initialize all cleanup state before callbacks can acknowledge a release.
     old.stop_reason=code or 'ok'
@@ -928,6 +929,7 @@ end
 
 local function change_node(current, node, assets, duration, loaded_subsystems)
     assert(Search.allowed(Catalog.get_snapshot().nodes,node,current.session_restrictions),"Scene is restricted for this session")
+    require("SceneZOI.Speech").cancel(current,nil,"node_leaving")
     notify(current, "node_leaving")
     current.participant_policy_swap = nil
     Playback.leave_node(current)
@@ -1458,7 +1460,10 @@ local function update(dt)
     end
     Effects.idle()
     Control.tick(dt,Sessions.list(),function(key)
-        for _,current in ipairs(Sessions.list())do Effects.release(current,key)end
+        for _,current in ipairs(Sessions.list())do
+            require("SceneZOI.Speech").cancel(current,key,"lease_expired")
+            Effects.release(current,key)
+        end
     end)
 end
 
@@ -1603,6 +1608,7 @@ local function advance(current, dt)
         end
     end
     local game_scale = Clock.game_scale()
+    require("SceneZOI.Speech").tick(current,dt,game_scale,M.actors)
     local previous_scale = current.clock.scale
     current.clock:advance(0, game_scale)
     if previous_scale ~= game_scale then notify(current, "game_clock_changed") end
@@ -1790,7 +1796,10 @@ function M.api_session(id)
 end
 function M.release_integration(key)
     Control.release(Sessions.focused(),key)
-    for _,current in ipairs(Sessions.list())do Effects.release(current,key);Control.release(current,key)end
+    for _,current in ipairs(Sessions.list())do
+        require("SceneZOI.Speech").cancel(current,key,"integration_released")
+        Effects.release(current,key);Control.release(current,key)
+    end
 end
 
 function M.api_get_appearance(current)

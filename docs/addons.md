@@ -84,6 +84,7 @@ recent 256 responses per runtime; the SDK retries each second and times out afte
 | `get_session` | Optional `session_id`; returns a copied snapshot/null and current event cursor. |
 | `navigate_to_scene` | Required `session_id`, `scene_id`; only the creating add-on/client may command it. |
 | `stop_session` | Required `session_id`, optional `display_reason`. Only the creating add-on/client can call it. See [ending a session](addon-controls.md#cooperation-between-independent-add-ons). |
+| `queue_speech`, `get_speech`, `cancel_speech`, `finish_speech` | Schedule a native exchange, follow its ticket and release a decision hold. Requires host feature `session_speech = 1`. [Conversation guide](session-speech.md) |
 | `subscribe` | Optional `events` list, default `["*"]`, and `scope` (`focused`, `owned`, `all`; default `focused`). Returns event cursor and a current snapshot; observe manual and add-on sessions. |
 | `unsubscribe` | Removes this caller's subscription. |
 | `get_request_status` | Required original `request_id`; inspect asynchronous start progress. |

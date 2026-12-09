@@ -48,3 +48,5 @@ and dial, and the policy that swaps a compatible male genital attachment.
 [Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection)
 
 The SDK uses the [SceneZOI license](../LICENSE).
+
+[Add a conversation to a scene](../docs/session-speech.md) with the optional `session_speech` capability.

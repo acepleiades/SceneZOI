@@ -55,6 +55,7 @@ want to make.
    [live controls](addon-controls.md) nearby for the features you use.
 
 - [How would you make a pregnancy, STI, prostitution, succubus or vampire mod?](gameplay-mod-ideas.md) Find the events, native systems and design choices for each.
+- [Add a conversation to a scene](session-speech.md). Queue ambient remarks, witness reactions or a decision with several speakers.
 - [Add a button or toggle beside Scene Mode](addon-controls.md#scene-mode-panel-actions). It follows the full layout, including open task meters, customization and settings.
 - [Use one male genital attachment across packs](gameplay-mod-ideas.md#how-would-you-create-a-universal-male-genital-override-mod-for-scenezoi). Keep the same model when a Zoi moves between animation packs.
 - [Read SceneZOI Barrier Protection's source](../examples/addon/README.md#scenezoi-barrier-protection). Follow a working example of per-Zoi controls in the bottom dock and a male genital attachment override that preserves compatible animation.

@@ -277,6 +277,10 @@ wearer a button and an AUTO dial with shared group IDs. It leaves
 This keeps them available during later scenes of any rating in that session.
 [Barrier Protection button code](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L56)
 
+## Session conversations
+
+Queue ordered native bubbles with priority and optional task holds. The creator can submit speech directly. Observers register `presentation`. [Conversation guide and API](session-speech.md)
+
 ## Inert metadata and SDK helpers
 
 Optional `addon_data` is supported on scenes, action records, tag definitions and

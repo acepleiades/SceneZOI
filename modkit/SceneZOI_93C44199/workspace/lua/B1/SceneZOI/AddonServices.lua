@@ -67,9 +67,10 @@ function M.execute(actor,req)
   return true,Panel.clear(s,key,args.action_id)
  end
  if op=='set_participant_policy'then
-  fields({'policy_id','participant_id','mode','expected_revision','expected_policy_revision','expected_on','expected_auto','scope'},
+  fields({'policy_id','participant_id','mode','expected_revision','expected_policy_revision','expected_on','expected_auto','scope','speech_key'},
    {'policy_id','participant_id','mode'})
   authorize('attachments');ready();V.id(args.policy_id)
+  if args.speech_key then require('SceneZOI.Speech').require_handoff(s,key,args.speech_key) end
   return true,runtime().api_set_participant_policy(s,args.policy_id,participant(),args.mode,req.addon_id,req)
  end
  if op=='get_appearance'then fields({});return true,runtime().api_get_appearance(s)end

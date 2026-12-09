@@ -607,6 +607,7 @@ function M.on_begin(self, owner)
 end
 
 local function receive(self, owner, kind, content)
+    if kind == "SceneZOI.Speech" then return require("SceneZOI.Speech").receive(owner,content) end
     local fields = Protocol.unpack(content)
     if not fields then return end
     local token = fields[1]
