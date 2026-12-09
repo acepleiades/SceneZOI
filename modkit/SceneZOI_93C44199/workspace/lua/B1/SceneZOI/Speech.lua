@@ -8,7 +8,7 @@ local Route = require("SceneZOI.SimulationRoute")
 local Sessions = require("SceneZOI.Sessions")
 local M = {}
 local serial = 0
-local GAP, ACK_TIMEOUT = 0.65, 2
+local GAP, ACK_TIMEOUT = 0.325, 2
 
 local function state(s)
     s.speech = s.speech or {time=0, waiting={}, tickets={}, history={}, ready=0}
@@ -69,10 +69,10 @@ local function duration(line)
         if ok and text~="" and text~="nil" and text~=line.text_key and not text:find("MISSING STRING TABLE",1,true) then
             local _,words=text:gsub("%S+","")
             local chars=utf8 and utf8.len(text) or #text
-            return math.min(30,2.5+math.max(3,words/2.5,chars/15))
+            return math.min(30,2.5+math.max(3,words/2.5,chars/15)) * 2/3
         end
     end
-    return 7
+    return 7 * 2/3
 end
 
 local function roster(s)

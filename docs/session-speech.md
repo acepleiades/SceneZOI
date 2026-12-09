@@ -36,7 +36,7 @@ client:request(owner, requestId(), "queue_speech", {
 
 The native row provides the visible text. The optional StringTable reference
 lets SceneZOI budget reading time in the player's language. A missing lookup
-gets seven seconds. For deliberate pacing, supply `seconds` (3–30 real
+gets about 4.67 seconds. For deliberate pacing, supply `seconds` (3–30 real
 seconds) instead. This is the **whole line**, including its native fade-in.
 Set the native row's `LifeTime` long enough for the fastest supported game
 speed. SceneZOI explicitly removes its row when the line ends.
@@ -88,7 +88,7 @@ when the player actually answers.
 
 Priority accepts integers from 0 to 1000. Ties use submission order. One
 exchange is active per focused session. Each line starts its reading clock
-after the simulation receives the native show command. The 0.65-second gap and
+after the simulation receives the native show command. The 0.325-second gap and
 reading time use unpaused real seconds. Every exchange supports 1–12 lines.
 `expires_in` applies only while waiting (0.5–90 seconds, default 6 for ambient
 and 30 otherwise). At 32 waiting exchanges, a higher priority request can
