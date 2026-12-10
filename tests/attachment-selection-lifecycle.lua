@@ -14,6 +14,7 @@ package.loaded['SceneZOI.Traits']={capture=function(actor)return {body=actor.bod
  matches=function(requirement,traits)return requirement.body==traits.body end}
 package.loaded['SceneZOI.BodyRegion']={attachment_covered=function()return covering==true end,guard_clothing=function()return 0 end}
 package.loaded['SceneZOI.Attachment']={
+ can_handoff_coverage=function() return false end,
  load=function(node,duration)
   local mesh=node.attachment.mesh
   assert(mesh~=unavailable,'Missing selected mesh')
@@ -238,4 +239,79 @@ assert(not pcall(next_swap_host.restore,next_swap_host) and active_mesh.destroye
 cleanup_ready=true
 next_swap_host:restore()
 assert(last_spare.discarded)
+
+-- A freshly entered active attachment can have zero warm-up frames even
+-- when its hidden replacement is ready to commit.
+local toggle_session={node=node,duration=3,participants={first,second},bindings={first=first,second=second}}
+local toggle_host=Host.new(toggle_session,Host.load(node,3,toggle_session))
+assert(toggle_host:prepare(toggle_session))
+local toggle=toggle_session.retained_subsystems['attachment:test.original.first']
+toggle.context.attachment.ready_frames=0
+local plan={item=toggle,context={node={attachment_id='test.alternate.first',attachment=spec('first','alternate',true)},
+    attachment={ready_frames=3}},ready=true}
+toggle.mesh_standby=plan
+attachment_engine.commit_mesh_swap=function(current, standby)
+    current.attachment, standby.attachment = standby.attachment, current.attachment
+    current.node, standby.node = standby.node, current.node
+    return standby
+end
+attachment_engine.warm_mesh_swap=function(_, standby)
+    standby.attachment.ready_frames = standby.attachment.ready_frames + 1
+    return standby.attachment.ready_frames >= 3
+end
+toggle_host:commit_mesh_swap(plan, 1)
+assert(not plan.ready, 'Readiness belongs to the mesh that is now hidden')
+for i=1,3 do
+    assert(not toggle_host:sample_mesh_standbys(1))
+    assert(plan.ready == (i == 3), 'Rewarm the outgoing mesh while it is hidden')
+end
+toggle_host:commit_mesh_swap(plan, 1)
+assert(plan.ready and toggle.context.node.attachment_id == 'test.original.first',
+    'A warmed reverse swap keeps the fast path')
 print('Attachment selection lifecycle passed: deferred retirement, independent owners, stable reuse, missing assets, retained props, and retryable cleanup of active and hidden replacements.')
+
+-- The coverage transfer rekeys only the exact retained wearer and is
+-- read-only until the new host takes ownership.
+local transfer_session = {node=node,duration=3,participants={first,second},bindings={first=first,second=second}}
+local transfer_host = Host.new(transfer_session,Host.load(node,3,transfer_session))
+assert(transfer_host:prepare(transfer_session))
+local transfer = transfer_session.retained_subsystems['attachment:test.original.first']
+local untouched = transfer_session.retained_subsystems['attachment:test.original.second']
+local original_attachment = transfer.context.attachment
+local retained_body = {}
+transfer.context.body_region = retained_body
+attachment_engine.can_handoff_coverage = function(context, target, asset)
+    return context == transfer.context and target.attachment.participant == 'first'
+        and target.attachment.body_profile == 'test.region'
+        and (asset == 'handoff' or asset == 'original')
+end
+local cleared = 0
+attachment_engine.clear_pending_handoff = function(context)
+    assert(context == transfer.context)
+    cleared = cleared + 1
+end
+local arriving = V.copy(node)
+arriving.id = 'test.handoff'
+arriving.attachments['test.original.first'] = nil
+arriving.attachments['test.handoff.first'] = spec('first','handoff',true)
+arriving._attachment_slots.first.body_region = 'test.handoff.first'
+local warmed = Host.load(arriving,3,transfer_session)
+assert(not warmed.retiring[transfer.key] and original_attachment == transfer.context.attachment and cleared == 0)
+transfer_host:leave_node()
+transfer_host = Host.new(transfer_session,warmed)
+transfer_session.node = arriving
+assert(transfer_session.retained_subsystems['attachment:test.original.first'] == nil)
+assert(transfer_session.retained_subsystems['attachment:test.handoff.first'] == transfer)
+assert(transfer.context.body_region == retained_body and not original_attachment.destroyed and cleared == 1)
+assert(transfer_session.retained_subsystems[untouched.key] == untouched)
+
+local fallback = V.copy(node)
+fallback.id = arriving.id
+transfer_host:refresh_appearance(Host.load(fallback,3,transfer_session))
+transfer_session.node = fallback
+assert(transfer_session.retained_subsystems['attachment:test.original.first'] == transfer)
+assert(not transfer_session.retained_subsystems['attachment:test.handoff.first'] and cleared == 2)
+assert(not original_attachment.destroyed and transfer.context.body_region == retained_body)
+transfer_host:restore()
+assert(original_attachment.destroyed)
+print('Coverage handoff lifecycle passed: retained owner, rekeying, fallback refresh, and eventual restore.')

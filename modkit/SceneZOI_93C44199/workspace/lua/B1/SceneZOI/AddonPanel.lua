@@ -40,8 +40,20 @@ local function matches(action, session)
     return not action.content_rating or action.content_rating == session.node.content_rating
 end
 
-local function enabled(session, values)
-    return values.enabled and not (values.policy_control and session.participant_policy_swap)
+local function policy_row(session, control)
+    local policy = (session.node._participant_policy_state or {})[control.policy_id]
+    return policy and policy.visible and policy.participants[control.participant_id]
+end
+
+local function enabled(session, values, chooser)
+    if not values.enabled then return false end
+    local control = values.policy_control
+    if not control then return true end
+    if session.participant_policy_swap then return false end
+    local row = policy_row(session, control)
+    local contact = row and row.player_contact
+    if contact == false then return false end
+    return not contact or chooser == nil or chooser == control.participant_id or chooser == contact.other_id
 end
 
 local function label(value)
@@ -54,8 +66,7 @@ end
 local function presentation(session, action)
     local control = action.values.policy_control
     if not control then return true, action.values.pressed end
-    local policy = (session.node._participant_policy_state or {})[control.policy_id]
-    local row = policy and policy.visible and policy.participants[control.participant_id]
+    local row = policy_row(session, control)
     local pressed
     if row then
         local field = control.toggle == "auto" and "auto" or "on"
@@ -116,7 +127,7 @@ function M.clear(session, owner, id)
     return {cleared = true}
 end
 
-function M.rows(session)
+function M.rows(session, chooser)
     local rows = Json.array({})
     if not session.started or session.stopping then return rows end
     local interactive = ready(session)
@@ -126,7 +137,7 @@ function M.rows(session)
             local visible, pressed = presentation(session, action)
             if visible then
                 rows[#rows + 1] = {id = action.id, ticket = action.ticket, label = values.label, pressed = pressed,
-                    enabled = interactive and enabled(session, values), order = owner .. "|" .. id,
+                    enabled = interactive and enabled(session, values, chooser), order = owner .. "|" .. id,
                     dock = values.dock == "bottom" and "bottom" or nil, group = values.group, group_label = values.group_label,
                     icon = values.icon, show_state = values.show_state, policy_toggle = values.policy_control and true or nil}
             end
@@ -144,7 +155,7 @@ function M.rows(session)
     return rows
 end
 
-function M.request(session, raw, allowed, clicked)
+function M.request(session, raw, allowed, clicked, chooser)
     local fields = Protocol.unpack(raw)
     if not fields or #fields ~= 8 or fields[1] ~= session.client or fields[2] ~= session.sequence or
         fields[3] ~= "panel_action" or fields[6] ~= session.token or
@@ -155,7 +166,7 @@ function M.request(session, raw, allowed, clicked)
     session.panel_action_ack = count
     if revision ~= session.revision or not ready(session) then return end
     visit(session, function(owner, id, action)
-        if action.ticket == ticket and enabled(session, action.values) and matches(action.values, session) then
+        if action.ticket == ticket and enabled(session, action.values, chooser) and matches(action.values, session) then
             -- Re-resolve the live toggle before accepting the ticket, even if
             -- the next panel snapshot has not reached the browser yet.
             if presentation(session, action) and action.ticket == ticket and allowed() then
@@ -165,8 +176,8 @@ function M.request(session, raw, allowed, clicked)
     end)
 end
 
-function M.publish(session)
-    local rows = M.rows(session)
+function M.publish(session, chooser)
+    local rows = M.rows(session, chooser)
     if #rows == 0 and not session.panel_action_published then return end
     local packet = Protocol.pack(session.client, session.sequence, session.revision, session.token,
         session.panel_action_ack or 0, session.panel_action_binding or 0, Protocol.encode(Json.encode(rows)))

@@ -1113,7 +1113,8 @@ local function finish_appearance(current)
     for _, participant in ipairs(current.participants) do participant.between_nodes = false end
     local policy = current.participant_policy_refresh
     if policy then
-        ParticipantPolicies.commit(current, policy.id, policy.participant_id, policy.change, policy.player_change)
+        ParticipantPolicies.commit(current, policy.id, policy.participant_id, policy.change, policy.player_change,
+            policy.default_changed)
         current.participant_policy_refresh = nil
     end
     notify(current, 'appearance_changed')
@@ -1224,9 +1225,9 @@ local function poll_panel_actions(focused, dt)
             snapshot.event_index = focused.event_index
             snapshot.panel_action = {action_id = action_id}
             Events.emit("panel_action_clicked", snapshot, nil, {client = focused.client, sequence = focused.sequence}, owner)
-        end)
+        end, controlling_participant_id(focused))
     end
-    AddonPanel.publish(focused)
+    AddonPanel.publish(focused, controlling_participant_id(focused))
 end
 
 local function poll()
@@ -1903,7 +1904,8 @@ local function commit_policy_swap(current, swap, position)
     if not ok then fail_policy_swap(current, swap, err); return false end
     current.node, current.participant_policy_swap = swap.target, nil
     current.participant_policy_modes = swap.modes
-    ParticipantPolicies.commit(current, swap.id, swap.participant.id, swap.change, swap.player_change)
+    ParticipantPolicies.commit(current, swap.id, swap.participant.id, swap.change, swap.player_change,
+        swap.default_changed)
     Playback.refresh_subsystem_tracks(current)
     require('SceneZOI.VariantSelection').report(current)
     Diagnostics.record('attachment_mesh_swapped', {session_id=current.token, scene_id=current.node.id,
@@ -1926,10 +1928,13 @@ local function prewarm_policy_mesh(current)
     if not item or item.mesh_standby then return end
     for id, state in pairs(current.node._participant_policy_state or {}) do
         local row = state.visible and state.participants[person.id]
-        if row then
+        if row and row.player_contact ~= false then
             local ok, plan = pcall(function()
                 local mode = row.on and 'off' or 'on'
-                local modes = ParticipantPolicies.modes(current, id, person.id, mode)
+                local scope = ParticipantPolicies.player_scope_for_mode(row, mode)
+                -- Preview the same choice that the switch will make, without
+                -- issuing a player receipt or clearing another pair's state.
+                local modes = ParticipantPolicies.modes(current, id, person.id, mode, scope, nil, scope and {})
                 local target = resolve_appearance(current, current.appearance_selections, nil, modes)
                 return current.subsystems:plan_mesh_swap(target, person)
             end)
@@ -1958,46 +1963,54 @@ function M.api_set_participant_policy(current, policy_id, participant, mode, add
     assert(current.started and not current.preparing and not current.stopping, 'session_not_ready')
     local policy = (Catalog.get_snapshot().participant_policies or {})[policy_id]
     assert(policy, 'participant_policy_unavailable')
-    local swap = current.participant_policy_swap
-    if swap then
-        assert(policy.addon_id == addon_id and swap.change and swap.id == policy_id
-            and swap.participant.id == participant.id, 'session_not_ready')
-        cancel_policy_swap(current)
-    end
-    local change, scope
+    local change, scope, default_changed
     local args = request and request.arguments
     if policy.addon_id ~= addon_id then
         assert(request and ParticipantPolicies.can_delegate(policy, addon_id), 'participant_policy_unavailable')
         assert(mode == 'on' or mode == 'off', 'Invalid delegated participant policy mode')
-        ParticipantPolicies.check_expected(current, policy_id, participant.id, args)
         if args.scope ~= nil then scope = ParticipantPolicies.scope(current, policy, participant.id, args.scope) end
+        ParticipantPolicies.check_expected(current, policy_id, participant.id, args, scope)
         change = {addon_id=addon_id, request_id=request.request_id}
+        if scope and scope.default then default_changed = true end
     elseif args then
         assert(args.scope == nil, 'Only a delegate can scope a participant policy change')
+    elseif player_change and policy.player_scope then
+        scope = ParticipantPolicies.player_change_scope(current, policy, participant.id, mode, player_change)
+    end
+    local swap = current.participant_policy_swap
+    if swap then
+        assert(swap.id == policy_id and swap.participant.id == participant.id
+            and (policy.addon_id == addon_id and (swap.change or swap.default_changed)
+                or swap.default_changed and not default_changed), 'session_not_ready')
+        cancel_policy_swap(current)
     end
     local started = host_diagnostic_seconds
-    local modes = ParticipantPolicies.modes(current, policy_id, participant.id, mode, scope)
+    local modes = ParticipantPolicies.modes(current, policy_id, participant.id, mode, scope, change, player_change)
+    if default_changed then change = nil end
     local target = resolve_appearance(current,current.appearance_selections,nil,modes)
     if not same_attachment_variants(current, target) then
-        local plan = current.subsystems:plan_mesh_swap(target, participant)
+        local plan, ineligible = current.subsystems:plan_mesh_swap(target, participant)
         if plan then
             local swap = {plan=plan, target=target, id=policy_id, participant=participant, started=started,
-                modes=modes, change=change, player_change=player_change, prewarmed=plan.ready == true}
+                modes=modes, change=change, player_change=player_change, default_changed=default_changed,
+                prewarmed=plan.ready == true}
             current.participant_policy_swap = swap
             if not plan.ready then return {accepted=true,temporary=true,phase='pending'} end
             local position = current.clock:position(current.duration, current.node.kind)
             assert(commit_policy_swap(current, swap, position), 'session_not_ready')
             return {accepted=true,temporary=true}
         end
+        Diagnostics.record('attachment_mesh_swap_fallback', {session_id=current.token, scene_id=current.node.id,
+            revision=current.revision, participant_id=participant.id, reason=ineligible})
     end
     local result = refresh_attachment_variants(current,target)
     current.participant_policy_modes = modes
     if current.preparing then
         current.participant_policy_refresh = {id=policy_id,participant_id=participant.id,
-            change=change,player_change=player_change}
-        if change then result.phase = 'pending' end
+            change=change,player_change=player_change,default_changed=default_changed}
+        if change or default_changed then result.phase = 'pending' end
     else
-        ParticipantPolicies.commit(current, policy_id, participant.id, change, player_change)
+        ParticipantPolicies.commit(current, policy_id, participant.id, change, player_change, default_changed)
     end
     return result
 end

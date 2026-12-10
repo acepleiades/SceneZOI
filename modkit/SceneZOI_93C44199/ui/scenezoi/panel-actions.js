@@ -206,7 +206,9 @@
                 buttons.forEach(function (control, index) {
                     var row = rows[index];
                     var showingPolicy = pending && pending.policy && pending.rowId === row.id;
-                    var preview = showingPolicy && pending.preview && current(pending.frame, state) && playing;
+                    // The same bottom dock can outlive a scene revision while the
+                    // host prepares. Keep the preview until its receipt arrives.
+                    var preview = showingPolicy && pending.preview;
                     var button = control.button;
                     setPressed(control, preview ? pending.predicted : row.pressed);
                     button.disabled = !playing || !state.interactive || !!pending || !row.enabled;

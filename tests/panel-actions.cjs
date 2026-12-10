@@ -240,6 +240,14 @@ async function verify() {
     assert.equal(original.getAttribute('aria-busy'), 'true');
     assert(original.disabled, 'Immediate display does not allow a second action');
 
+    state.keepBottom = true;
+    state.playing = false;
+    state.revision++;
+    panel.render();
+    assert.equal(displayedPolicy().children[1].textContent, 'OFF', 'Stage preparation keeps the pending preview in the same dock');
+    assert(displayedPolicy().disabled, 'The retained control remains locked through stage preparation');
+    state.playing = true;
+
     response = {value: frame([{...policy, enabled:false}], previewAck)};
     await poll();
     displayedPolicy().click();

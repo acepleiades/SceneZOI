@@ -13,6 +13,36 @@ local function attachment_parent(actor,spec)
     return actor.Mesh
 end
 
+local function component_mesh(attachment)
+    if attachment.poseable then return attachment.component:GetSkinnedAsset() end
+    return attachment.component:GetSkeletalMeshAsset()
+end
+
+-- Node handoffs may change tracks and meshes while keeping the same coverage
+-- owner. Retain that coverage only when we can verify the active body and the
+-- shared skeleton before changing the scene.
+function M.can_handoff_coverage(active, target, asset)
+    local attachment, body = active.attachment, active.body_region
+    local outgoing, incoming = attachment and attachment.spec, target.attachment
+    if not outgoing or active.outfit_visibility_hold or active.coverage_unavailable
+        or not body or not body.mesh or not (body.native_surface or (body.coverage_committed and body.patch))
+        or not outgoing.body_profile or outgoing.body_profile ~= incoming.body_profile
+        or outgoing.material_profile ~= incoming.material_profile or outgoing.socket ~= incoming.socket
+        or outgoing.reference_bone ~= incoming.reference_bone
+        or (outgoing.component or "body") ~= (incoming.component or "body")
+        or (outgoing.when_undressed == true) ~= (incoming.when_undressed == true) then return false end
+    local ok, compatible = pcall(function()
+        local actor = attachment.actor
+        local mesh = component_mesh(attachment)
+        if body.actor ~= actor or actor.Mesh ~= body.mesh or body.mesh:GetSkeletalMeshAsset() ~= body.asset
+            or attachment_parent(actor, incoming) ~= attachment.parent or not mesh
+            or (active.pending_attachment and mesh ~= asset) then return false end
+        local skeleton = mesh:GetSkeleton()
+        return skeleton ~= nil and skeleton == asset:GetSkeleton()
+    end)
+    return ok and compatible
+end
+
 local function warn(session, bone, reason)
     local explanation = reason == "protected_attachment_anchor" and
         "Changing the reference bone or an ancestor would move the attachment off its anchor."
@@ -113,7 +143,8 @@ local function create_component(session, slot, actor, parent, poseable)
     -- AddComponentByClass with deferred finish=false registers the component with its owner.
     local component = actor:AddComponentByClass(class:StaticClass(), true, UE.FTransform(), false)
     assert(component, "Could not create the attachment skeletal component")
-    local attachment = {component = component, actor = actor, parent = parent, ready_frames = 0, poseable = poseable}
+    local attachment = {component = component, actor = actor, parent = parent, ready_frames = 0, poseable = poseable,
+        spec = spec}
     session[slot] = attachment
     component:SetHiddenInGame(true, true)
     component:SetCollisionEnabled(0)
@@ -163,6 +194,10 @@ local function destroy_component(session, slot)
     end
 end
 
+function M.clear_pending_handoff(session)
+    destroy_component(session, "pending_attachment")
+end
+
 function M.prepare(session, actor)
     local spec = session.node.attachment
     if not spec or session.coverage_unavailable then return true end
@@ -196,7 +231,8 @@ function M.prepare(session, actor)
     -- Scene data and the preview editor address named scene-owned attachments.
     -- Add-on effects without that identity can use the ordinary skeletal rest pose.
     local poseable = session.node.attachment_id ~= nil and not session.attachment_animation and not session.attachment_pose_unavailable
-    if attachment and attachment.poseable == poseable then return true end
+    local same_mesh = attachment and component_mesh(attachment) == session.attachment_asset
+    if same_mesh and attachment.poseable == poseable then return true end
     local slot = attachment and "pending_attachment" or "attachment"
     if poseable then
         local ok, err = pcall(create_component, session, slot, actor, parent, true)
@@ -204,10 +240,10 @@ function M.prepare(session, actor)
         destroy_component(session, slot)
         session.attachment_pose_unavailable = true
         warn(session, nil, "Bone rotations are unavailable on this attachment: " .. tostring(err))
-        if attachment then return true end
+        if same_mesh then return true end
     end
     create_component(session, slot, actor, parent, false)
-    if not attachment then M.change_animation(session) end
+    M.change_animation(session, session[slot])
     return false
 end
 
@@ -322,9 +358,7 @@ end
 local function resources_ready(session, attachment, body)
     local component = attachment.component
     assert(attachment_parent(attachment.actor,session.node.attachment) == attachment.parent, "Participant attachment parent changed during preparation")
-    local mesh
-    if attachment.poseable then mesh = component:GetSkinnedAsset() else mesh = component:GetSkeletalMeshAsset() end
-    assert(mesh == session.attachment_asset, "Attachment mesh was replaced")
+    assert(component_mesh(attachment) == session.attachment_asset, "Attachment mesh was replaced")
     local clothes_ready, detail = clothes_removed(attachment.actor, session)
     if component:GetNumBones() == 0 or not clothes_ready then
         session.attachment_wait = clothes_ready and "bones" or detail
@@ -458,8 +492,8 @@ function M.discard_mesh_swap(staged)
     destroy_component(staged, "attachment")
 end
 
-local function apply_rotation(session, bone, rotation)
-    local ok, applied, result = pcall(RestPose.apply, session.attachment, bone, rotation)
+local function apply_rotation(session, bone, rotation, attachment)
+    local ok, applied, result = pcall(RestPose.apply, attachment or session.attachment, bone, rotation)
     if ok and applied then return true, result end
     warn(session, bone, ok and result or applied)
     return false, ok and result or "pose_update_failed"
@@ -479,7 +513,7 @@ local function enter_pose(session, attachment)
     for bone in pairs(authored) do names[#names+1] = bone end
     table.sort(names)
     for _, bone in ipairs(names) do
-        local applied, name = apply_rotation(session, bone, authored[bone])
+        local applied, name = apply_rotation(session, bone, authored[bone], attachment)
         if applied then attachment.rotations[name] = authored[bone] end
     end
 end
@@ -488,21 +522,30 @@ end
 -- outgoing pose throughout preparation; a new component warms up while hidden.
 function M.enter(session)
     if session.coverage_unavailable then return end
-    if session.pending_attachment then
-        -- Verify and initialize the hidden incoming component before concealing
-        -- the outgoing pose. Failed resolution must leave that pose intact.
-        M.change_animation(session, session.pending_attachment)
-        local previous = session.attachment
-        previous.component:SetHiddenInGame(true, true)
-        session.attachment, session.pending_attachment = session.pending_attachment, previous
-    end
-    M.change_animation(session)
-    local attachment = session.attachment
+    local incoming = session.pending_attachment
+    local attachment = incoming or session.attachment
+    M.change_animation(session, attachment)
     if attachment.poseable then enter_pose(session, attachment) end
-    session.outfit_visibility_hold = nil
     Body.enter(session)
-    attachment.component:SetHiddenInGame(session.hide_attachment == true, true)
-    destroy_component(session, "pending_attachment")
+    local hidden = session.hide_attachment == true
+    if incoming then
+        local previous = session.attachment
+        local was_hidden = previous.component.bHiddenInGame
+        local committed, failure = pcall(function()
+            incoming.component:SetHiddenInGame(hidden, true)
+            previous.component:SetHiddenInGame(true, true)
+        end)
+        if not committed then
+            pcall(incoming.component.SetHiddenInGame, incoming.component, true, true)
+            pcall(previous.component.SetHiddenInGame, previous.component, was_hidden, true)
+            error(failure, 0)
+        end
+        session.attachment, session.pending_attachment = incoming, previous
+        destroy_component(session, "pending_attachment")
+    else
+        attachment.component:SetHiddenInGame(hidden, true)
+    end
+    session.outfit_visibility_hold = nil
 end
 
 function M.preview(session, include_hidden_edits)

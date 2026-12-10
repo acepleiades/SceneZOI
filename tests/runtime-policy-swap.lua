@@ -170,3 +170,98 @@ switched.player_change.participant_id='edited'
 assert(row().player_change.participant_id=='2', 'The chooser is independent of the policy wearer')
 assert(Runtime.api_set_participant_policy(current, policy, wearer, 'on', 'test').accepted)
 assert(not row().player_change, 'An owner API write is not a player click')
+
+local Policies = require('SceneZOI.ParticipantPolicies')
+local rule = {addon_id='test',body='male',rating='EXPLICIT',variant_id='test.covered.first',
+    delegates={'test.delegate','test.explicit'},actions={hug='actor'}}
+local definitions = {[policy]=rule}
+wearer.body = 'male'
+current.participants[2] = {id='2',role='second',body='female'}
+current.participant_ids[2] = '2'
+current.participant_policy_modes = {[policy]={}}
+Catalog.get_snapshot = function() return {participant_policies=definitions} end
+local contact = 'second'
+Catalog.resolve_appearance = function(target, participants, _, candidates, session, modes)
+    target.content_rating, target.actions = 'EXPLICIT', {{type='hug',actor='first',target=contact}}
+    Policies.resolve(target, participants, definitions, candidates, session, modes)
+    local mesh = target._participant_policy_state[policy].participants['1'].on
+        and 'test.covered.first' or 'test.base.first'
+    target.attachments, target._attachment_slots = {[mesh]={participant='first',mesh=mesh}}, {first={body_region=mesh}}
+end
+Catalog.resolve_appearance(current.node,current.participants,nil,{},current)
+Policies.enter(current)
+Control.register('test.explicit|test.client|1', {'attachments'})
+local function default_arguments()
+    local args = arguments('off')
+    args.scope = {other_id='2',default=true}
+    return args
+end
+plan.ready = false
+local requested_default = request('test.delegate','default_pending',default_arguments())
+assert(requested_default.ok and requested_default.result.phase=='pending')
+assert(row().on and row().auto and not row().pair_defaults)
+local stale_explicit = arguments('on')
+stale_explicit.expected_revision = stale_explicit.expected_revision + 1
+assert(request('test.explicit','default_bad_preemption',stale_explicit).code=='participant_policy_conflict')
+assert(current.participant_policy_swap, 'An invalid explicit request cannot cancel the swap')
+local explicit = request('test.explicit','default_preempted',arguments('on'))
+assert(explicit.ok and not current.participant_policy_swap)
+assert(row().on and not row().auto and row().change.request_id=='default_preempted')
+local before_dormant = row().policy_revision
+assert(request('test.delegate','default_dormant',default_arguments()).ok)
+assert(row().on and not row().auto and row().policy_revision==before_dormant
+    and row().change.request_id=='default_preempted' and row().pair_defaults['2'].change.request_id=='default_dormant')
+assert(Runtime.api_set_participant_policy(current, policy, wearer, 'auto', 'test').phase=='pending')
+Runtime.tick_policy_mesh_swaps(current, 3.3)
+Events.flush()
+assert(not row().on and row().auto and row().active_pair_defaults['2'] and not row().change)
+print('Pair defaults passed: delegated receipts, soft AUTO state, explicit swap preemption and owner AUTO restoration.')
+
+rule.id, rule.player_scope = policy, {pair_actions={'hug'}}
+current.participants[3] = {id='3',role='third',body='female'}
+current.participant_ids[3] = '3'
+current.participant_policy_modes = {[policy]={}}
+local function next_contact(role)
+    contact = role
+    current.revision = current.revision + 1
+    Catalog.resolve_appearance(current.node,current.participants,nil,{},current)
+    Policies.enter(current)
+end
+next_contact('second')
+local function click(chooser)
+    return Runtime.api_set_participant_policy(current, policy, wearer, 'off', 'test', nil,
+        {participant_id=chooser,toggle='enabled',mode='off',previous_on=true})
+end
+assert(not pcall(click, '3') and row().on, 'A native bystander click cannot grant a scoped override')
+plan.ready, fail = false, true
+assert(click('2').phase=='pending' and not row().player_change and not row().pair_scopes)
+Runtime.tick_policy_mesh_swaps(current, 3.4)
+assert(row().on and not row().player_change and not row().pair_scopes,
+    'A failed native replacement publishes no pending pair choice')
+plan.ready, fail = false, false
+assert(click('2').phase=='pending')
+Runtime.tick_policy_mesh_swaps(current, 3.5)
+local exact = row()
+assert(not exact.on and exact.active_pair_scopes['2'] and exact.player_change.scope.other_id=='2'
+    and exact.pair_scopes['2'].player_change.id==exact.player_change.id)
+next_contact('third')
+assert(row().on and row().auto and not row().player_change and row().pair_scopes['2'].player_change.id==exact.player_change.id)
+next_contact('second')
+assert(not row().on and row().active_pair_scopes['2'] and not row().player_change,
+    'Returning to the exact partner restores protection state without replaying the click event')
+print('Native scoped click passed: same-frame ownership, mesh rollback, committed receipt and partner change.')
+
+next_contact('third')
+local previewed
+host.mesh_swap_item = function() return {} end
+host.plan_mesh_swap = function(_, target)
+    previewed = target._participant_policy_state[policy].participants['1']
+    return plan
+end
+Runtime.tick_policy_mesh_swaps(current, 3.6)
+assert(previewed and not previewed.on and previewed.active_pair_scopes['3']
+    and previewed.pair_scopes['2'].player_change.id==exact.player_change.id,
+    'The standby preview must use the same pair choice as the switch and preserve earlier partners')
+assert(row().on and not row().pair_scopes['3'] and not row().player_change,
+    'Warming does not change the policy or report a player click')
+print('Alternate mesh prewarm passed: scoped preview and unchanged committed decisions.')

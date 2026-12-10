@@ -381,3 +381,54 @@ standby.attachment = {actor=actor, component=next_mesh}
 anatomy.discard_mesh_swap(standby)
 assert(not standby.attachment and not old_mesh.destroyed and old_context.body_region == body)
 print("Live mesh swap passed: exact skeleton, hidden preparation, shared time and body coverage, rollback, standby reuse and cleanup.")
+
+-- A different node still keeps the existing coverage owner when the track
+-- changes with a compatible mesh. Its outgoing component remains visible
+-- until the incoming component owns the new track.
+local outgoing_node = old_context.node
+old_context.attachment.spec = outgoing_node.attachment
+old_mesh.animation = animation
+local incoming_node = swap_node("replacement", "new")
+incoming_node.id, incoming_node.attachment.animation = "test.next", "test_idle_animation"
+assert(anatomy.can_handoff_coverage(old_context, incoming_node, replacement))
+assert(not anatomy.can_handoff_coverage(old_context, incoming_node, foreign))
+incoming_node.attachment.body_profile = "test.other_region"
+assert(not anatomy.can_handoff_coverage(old_context, incoming_node, replacement))
+incoming_node.attachment.body_profile = "test.region"
+local released = 0
+body_adapter.prepare = function(ctx) return ctx.body_region == body end
+body_adapter.ready = body_adapter.prepare
+body_adapter.restore = function(ctx)
+    if ctx.body_region then released = released + 1; ctx.body_region = nil end
+end
+old_mesh:SetHiddenInGame(false)
+old_context.node, old_context.attachment_asset = incoming_node, replacement
+old_context.attachment_animation, old_context.attachment_duration = idle_animation, 3
+assert(not anatomy.prepare(old_context, actor))
+local staged = old_context.pending_attachment.component
+assert(staged.bHiddenInGame and not old_mesh.bHiddenInGame and old_context.body_region == body)
+assert(staged.animation == idle_animation and old_mesh.animation == animation and old_mesh.position == .75)
+assert(not anatomy.ready(old_context))
+assert(not anatomy.ready(old_context))
+assert(anatomy.ready(old_context) and staged.bHiddenInGame and not old_mesh.bHiddenInGame and released == 0)
+
+old_mesh.fail_hide = true
+assert(not pcall(anatomy.enter, old_context))
+assert(old_context.attachment.component == old_mesh and staged.bHiddenInGame and not old_mesh.bHiddenInGame)
+assert(anatomy.can_handoff_coverage(old_context, outgoing_node, asset), "Rollback can retain the covered outgoing mesh")
+assert(not anatomy.can_handoff_coverage(old_context, incoming_node, replacement), "Do not reuse an uncommitted mesh")
+anatomy.clear_pending_handoff(old_context)
+assert(staged.destroyed and not old_mesh.destroyed and released == 0)
+
+old_mesh.fail_hide = false
+assert(not anatomy.prepare(old_context, actor))
+staged = old_context.pending_attachment.component
+anatomy.ready(old_context); anatomy.ready(old_context); assert(anatomy.ready(old_context))
+anatomy.enter(old_context)
+assert(visibility[#visibility-1][1] == staged and visibility[#visibility-1][2] == false)
+assert(visibility[#visibility][1] == old_mesh and visibility[#visibility][2] == true)
+assert(old_mesh.destroyed and not staged.bHiddenInGame and old_context.attachment.component == staged)
+assert(old_context.body_region == body and released == 0)
+anatomy.restore(old_context); anatomy.restore(old_context)
+assert(released == 1 and staged.destroyed, "Exit releases the shared coverage and committed component once")
+print("Node mesh handoff passed: compatible coverage, hidden track warm-up, incompatible fallback, visibility rollback and cleanup.")

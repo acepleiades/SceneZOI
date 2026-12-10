@@ -147,9 +147,20 @@ local function attachments(node, duration, session, present)
             local effective = copy(node)
             effective.attachment = spec
             effective.attachment_id = id
-            result[#result+1] = {id = id, key = key, engine = attachment_engine,
-                resources = attachment_engine.load(effective, duration), node = effective,
-                retained = previous, owner_id = owner and owner.id}
+            local resources = attachment_engine.load(effective, duration)
+            local handoff
+            if not previous and owner and session.node and selection_slot(spec) == "body_region" and spec.retain_for_session then
+                local slots = session.node._attachment_slots and session.node._attachment_slots[owner.role]
+                local outgoing = slots and slots.body_region and retiring["attachment:" .. slots.body_region]
+                if outgoing and not outgoing.restored and outgoing.owner_id == owner.id
+                    and V.equal((session.node._body_variants or {})[owner.role], (node._body_variants or {})[spec.participant])
+                    and Attachment.can_handoff_coverage(outgoing.context, effective, resources.attachment_asset) then
+                    previous, handoff = outgoing, true
+                    retiring[outgoing.key] = nil
+                end
+            end
+            result[#result+1] = {id = id, key = key, engine = attachment_engine, resources = resources, node = effective,
+                retained = previous, coverage_handoff = handoff, owner_id = owner and owner.id}
         end
         end
     end
@@ -191,6 +202,13 @@ end
 
 local function add(host, session, loaded_item)
     local item = loaded_item.retained or {id = loaded_item.id, key = loaded_item.key, engine = loaded_item.engine, context = loaded_item.resources}
+    if loaded_item.coverage_handoff then
+        Attachment.clear_pending_handoff(item.context)
+        if item.key ~= loaded_item.key then
+            if host.retained[item.key] == item then host.retained[item.key] = nil end
+            item.id, item.key = loaded_item.id, loaded_item.key
+        end
+    end
     local context = item.context
     for key, value in pairs(loaded_item.resources) do context[key] = value end
     -- An absent optional animation also clears the previous node's track.
@@ -271,7 +289,9 @@ function M:refresh_appearance(loaded)
         if entry.engine.id == "attachment" then
             desired[entry.key] = true
             local previous = existing[entry.key] or entry.retained
-            if previous and not previous.restored and previous.owner_id == entry.owner_id and
+            if entry.coverage_handoff then
+                desired[entry.retained.key] = true
+            elseif previous and not previous.restored and previous.owner_id == entry.owner_id and
                 same_attachment(previous.context.node.attachment, entry.node.attachment) then
                 entry.retained = previous
             else
@@ -320,24 +340,27 @@ function M:plan_mesh_swap(target, participant)
     local current = self.session.node
     local slots = (target._attachment_slots or {})[participant.role] or {}
     local spec = (target.attachments or {})[slots.body_region]
-    if not item or self.retiring_mesh_standbys[item.owner_id] or not spec or slots.body_region == item.id or not spec.body_profile or
-        not V.equal(current._body_variants, target._body_variants) or
-        not same_other_attachments(current, target, item.id) or not same_other_attachments(target, current, slots.body_region) then
-        return
+    if not item then return nil, 'no_live_body_region' end
+    if self.retiring_mesh_standbys[item.owner_id] then return nil, 'retiring_standby' end
+    if not spec or slots.body_region == item.id or not spec.body_profile then return nil, 'no_new_body_region' end
+    if not V.equal(current._body_variants, target._body_variants) then return nil, 'body_selection_changed' end
+    if not same_other_attachments(current, target, item.id) or not same_other_attachments(target, current, slots.body_region) then
+        return nil, 'other_attachments_changed'
     end
     local saved = item.mesh_standby
     if saved and saved.context.node.attachment_id == slots.body_region and V.equal(saved.context.node.attachment, spec) then
         if Attachment.mesh_swap_eligible(item.context, saved.context) then return saved end
         discard_standby(self, item)
-        if self.retiring_mesh_standbys[item.owner_id] then return end
+        if self.retiring_mesh_standbys[item.owner_id] then return nil, 'retiring_standby' end
     end
     local effective = copy(target)
     effective.attachment, effective.attachment_id = spec, slots.body_region
     local asset, clip, duration = Attachment.load(effective, self.session.duration)
     local context = {node=effective, attachment_asset=asset, attachment_animation=clip, attachment_duration=duration}
-    if not Attachment.mesh_swap_eligible(item.context, context) then return end
+    local eligible, reason = Attachment.mesh_swap_eligible(item.context, context)
+    if not eligible then return nil, reason or 'incompatible_attachment' end
     discard_standby(self, item)
-    if self.retiring_mesh_standbys[item.owner_id] then return end
+    if self.retiring_mesh_standbys[item.owner_id] then return nil, 'retiring_standby' end
     local plan = {item=item, context=context}
     item.mesh_standby = plan
     return plan
@@ -358,6 +381,9 @@ function M:commit_mesh_swap(plan, position)
     assert(item.mesh_standby == plan and plan.ready, "Attachment standby is not ready")
     local context = item.context
     plan.context = Attachment.commit_mesh_swap(context, plan.context, position)
+    -- The outgoing mesh is now the standby. Entering the node may have
+    -- restarted its animation after the original component warm-up.
+    plan.ready = plan.context.attachment.ready_frames >= 3
     if self.retained[item.key] == item then self.retained[item.key] = nil end
     item.id = context.node.attachment_id
     item.key = "attachment:" .. item.id

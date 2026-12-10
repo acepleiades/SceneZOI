@@ -17,7 +17,7 @@ function M.compile(source, metadata)
     for _, document in ipairs(source.by_kind.participant_policy or {}) do
         local rule = document.data
         local ok, err = pcall(function()
-            V.fields(rule, {"schema_version","id","addon_id","body","rating","actions","variant_id","delegates"},
+            V.fields(rule, {"schema_version","id","addon_id","body","rating","actions","variant_id","delegates","player_scope"},
                 {"schema_version","id","addon_id","body","rating","actions","variant_id"})
             assert(rule.schema_version == 1, "Unsupported participant policy schema")
             V.id(rule.id); V.id(rule.addon_id); V.id(rule.variant_id)
@@ -35,6 +35,16 @@ function M.compile(source, metadata)
                     V.id(addon_id)
                     assert(not delegates[addon_id], "Duplicate participant policy delegate")
                     delegates[addon_id] = true
+                end
+            end
+            if rule.player_scope ~= nil then
+                V.fields(rule.player_scope, {"pair_actions"}, {"pair_actions"})
+                local pair_actions = {}
+                for _, action in ipairs(V.array(rule.player_scope.pair_actions, 32)) do
+                    V.id(action)
+                    assert(rule.actions[action], "Unsupported player scope action")
+                    assert(not pair_actions[action], "Duplicate player scope action")
+                    pair_actions[action] = true
                 end
             end
             assert(not definitions[rule.id] or V.equal(definitions[rule.id],rule), "Conflicting participant policy")
@@ -64,23 +74,36 @@ local function record(session, id, participant, row, revision, change, player_ch
     session.participant_policy_revisions = session.participant_policy_revisions or {}
     session.participant_policy_revisions[failure_key(id, participant)] = {
         revision=revision, on=row.on, auto=row.auto, scope=V.copy(row.scope),
-        change=change, player_change=player_change,
+        change=change, player_change=player_change, pair_scopes=V.copy(row.pair_scopes),
+        action_scopes=V.copy(row.action_scopes),
+        pair_defaults=V.copy(row.pair_defaults),
     }
 end
 
-function M.commit(session, id, participant, change, player_change)
+function M.commit(session, id, participant, change, player_change, default_changed)
     local row = session.node._participant_policy_state[id].participants[participant]
     local previous = policy_record(session, id, participant)
+    if default_changed and previous and previous.on == row.on and previous.auto == row.auto then
+        -- Dormant defaults do not change a committed choice or replay its receipt.
+        record(session, id, participant, row, previous.revision, previous.change, previous.player_change)
+        return
+    end
+    if player_change and player_change.scope then
+        -- An attachment refresh may finish at a newer revision of the same
+        -- node. Publish the click at the revision where it actually commits.
+        player_change = V.copy(player_change)
+        player_change.scene_revision = session.revision
+    end
     record(session, id, participant, row, (previous and previous.revision or 0) + 1, change, player_change)
 end
 
-function M.check_expected(session, id, participant, expected)
+function M.check_expected(session, id, participant, expected, scope)
     V.number(expected.expected_revision,1,math.maxinteger,true)
     V.number(expected.expected_policy_revision,0,math.maxinteger,true)
     V.boolean(expected.expected_on)
     V.boolean(expected.expected_auto)
     local state = (session.node._participant_policy_state or {})[id]
-    local row = state and state.visible and state.participants[participant]
+    local row = state and (state.visible or scope and scope.default) and state.participants[participant]
     assert(row,'participant_policy_unavailable')
     local previous = policy_record(session, id, participant)
     assert(session.revision == expected.expected_revision and row.on == expected.expected_on
@@ -89,13 +112,60 @@ function M.check_expected(session, id, participant, expected)
 end
 
 function M.scope(session, rule, participant, scope)
-    V.fields(scope, {"action","other_id"}, {"action","other_id"})
-    V.id(scope.action)
-    assert(rule.actions[scope.action], "Unsupported participant policy action")
+    V.fields(scope, {"action","other_id","default"}, {"other_id"})
+    if scope.default ~= nil then
+        assert(scope.default == true and scope.action == nil, "A policy default requires a partner scope")
+    end
+    if scope.action ~= nil then
+        V.id(scope.action)
+        assert(rule.actions[scope.action], "Unsupported participant policy action")
+    end
     for _, person in ipairs(session.participants) do
         if person.id == scope.other_id and person.id ~= participant then return V.copy(scope) end
     end
     error('participant_not_found')
+end
+
+local function player_pair_action(rule, kind)
+    for _, action in ipairs(rule.player_scope and rule.player_scope.pair_actions or {}) do
+        if action == kind then return true end
+    end
+    return false
+end
+
+local function player_contact(node, person, ids, rule)
+    if node.content_rating ~= rule.rating then return end
+    local other_id, action, pair_wide
+    for _, active in ipairs(node.actions or {}) do
+        local side = rule.actions[active.type]
+        if side and active[side] == person.role then
+            local other = ids[active[side == "actor" and "target" or "actor"]]
+            if not other or other == person.id or (other_id and other_id ~= other) then return end
+            other_id = other
+            action = action or active.type
+            pair_wide = pair_wide or player_pair_action(rule, active.type)
+        end
+    end
+    if not other_id then return end
+    return {other_id=other_id, action=not pair_wide and action or nil}
+end
+
+function M.player_scope_for_mode(row, mode)
+    local contact = row.player_contact
+    if not contact then return end
+    return {other_id=contact.other_id, action=mode == "off" and contact.action or nil}
+end
+
+function M.player_change_scope(session, rule, participant, mode, change)
+    local row = session.node._participant_policy_state[rule.id].participants[participant]
+    local scope = M.player_scope_for_mode(row, mode)
+    assert(scope, 'participant_policy_unavailable')
+    assert(change.participant_id == participant or change.participant_id == scope.other_id, 'participant_policy_unavailable')
+    session.participant_policy_player_serial = (session.participant_policy_player_serial or 0) + 1
+    change.id = session.participant_policy_player_serial
+    change.scope = V.copy(scope)
+    change.scene_revision = session.revision
+    return scope
 end
 
 local function scoped_mode(node, person, people, rule, choice)
@@ -108,17 +178,44 @@ local function scoped_mode(node, person, people, rule, choice)
     if not role then return nil end
     local side = rule.actions[scope.action]
     local otherSide = side == "actor" and "target" or "actor"
-    local matches = false
+    local matches, competing = false, false
     for _, action in ipairs(node.actions or {}) do
         if action.type == scope.action and action[side] == person.role then
             -- One wearer's attachment cannot represent two conflicting partners.
-            if action[otherSide] ~= role then return nil end
-            matches = true
+            if action[otherSide] == role then matches = true else competing = true end
         elseif rule.actions[action.type] and action[rule.actions[action.type]] == person.role then
-            return nil
+            competing = true
         end
     end
-    return matches and choice.mode or nil
+    return matches and not competing and choice.mode or nil, matches
+end
+
+local function pair_scoped_mode(node, person, ids, rule, agreements, defaults, action_scopes)
+    if node.content_rating ~= rule.rating then return end
+    local mode, active_choices, active_defaults, active_actions
+    for _, action in ipairs(node.actions or {}) do
+        local side = rule.actions[action.type]
+        if side and action[side] == person.role then
+            local other = ids[action[side == "actor" and "target" or "actor"]]
+            if not other or other == person.id then return end
+            local action_choice = action_scopes and not player_pair_action(rule, action.type) and action_scopes[other]
+            local agreement = agreements and agreements[other]
+            local choice = action_choice or agreement or defaults and defaults[other]
+            if not choice or (mode and choice.mode ~= mode) then return end
+            mode = choice.mode
+            if action_choice then
+                active_actions = active_actions or {}
+                active_actions[other] = true
+            elseif agreement then
+                active_choices = active_choices or {}
+                active_choices[other] = true
+            else
+                active_defaults = active_defaults or {}
+                active_defaults[other] = true
+            end
+        end
+    end
+    return mode, active_choices, active_defaults, active_actions
 end
 
 function M.resolve(node, participants, definitions, candidates, session, modes)
@@ -128,6 +225,8 @@ function M.resolve(node, participants, definitions, candidates, session, modes)
     local failures = session and session.participant_policy_failures or {}
     modes = modes or session and session.participant_policy_modes or {}
     candidates = candidates or {}
+    local ids = {}
+    for _, person in ipairs(participants or {}) do ids[person.role] = person.id end
     for _,id in ipairs(sorted(definitions)) do
         local rule = definitions[id]
         local visible = seen[id] == true or node.content_rating == rule.rating
@@ -141,14 +240,35 @@ function M.resolve(node, participants, definitions, candidates, session, modes)
         for _,person in ipairs(participants or {}) do
             local body = person.traits and person.traits.body or person.body or node.participants[person.role].body
             if body == rule.body then
-                local mode = (modes[id] or {})[person.id]
-                local scope
-                if type(mode) == "table" then
-                    scope = V.copy(mode.scope)
-                    mode = scoped_mode(node, person, participants, rule, mode)
+                local choice = (modes[id] or {})[person.id]
+                local mode = choice
+                local scope, pair_scopes, active_pair_scopes, pair_defaults, active_pair_defaults
+                local action_scopes, active_action_scopes
+                if type(choice) == "table" then
+                    scope, pair_scopes, pair_defaults = V.copy(choice.scope), V.copy(choice.pair_scopes),
+                        V.copy(choice.pair_defaults)
+                    action_scopes = V.copy(choice.action_scopes)
+                    local explicit_match
+                    if scope then
+                        mode, explicit_match = scoped_mode(node, person, participants, rule, choice)
+                    else
+                        mode = choice.mode
+                    end
+                    if not mode and not explicit_match and (pair_scopes or pair_defaults or action_scopes) then
+                        mode, active_pair_scopes, active_pair_defaults, active_action_scopes =
+                            pair_scoped_mode(node, person, ids, rule, pair_scopes, pair_defaults, action_scopes)
+                    end
                 end
                 local on = mode == "on" or not mode and desired[person.role] == true
-                rows[person.id] = {on=on,auto=mode==nil,name=person.task_name,scope=scope}
+                local auto = not mode or active_pair_defaults ~= nil
+                    and active_pair_scopes == nil and active_action_scopes == nil
+                local contact
+                if rule.player_scope then contact = player_contact(node, person, ids, rule) or false end
+                rows[person.id] = {on=on,auto=auto,name=person.task_name,scope=scope,
+                    pair_scopes=pair_scopes,active_pair_scopes=active_pair_scopes,
+                    pair_defaults=pair_defaults,active_pair_defaults=active_pair_defaults,
+                    action_scopes=action_scopes,active_action_scopes=active_action_scopes,
+                    player_contact=contact}
                 local failed = (failures[node.id] or {})[failure_key(id, person.id)]
                 if on and not failed then
                     local slots = candidates[person.id] or {}
@@ -201,9 +321,23 @@ function M.snapshot(session)
                     or person.task_name or row.name or person.id
                 local previous = policy_record(session, id, person.id)
                 row.policy_revision = previous and previous.revision or 0
+                local committed_pairs = previous and previous.pair_scopes
+                local committed_defaults = previous and previous.pair_defaults
+                local committed_actions = previous and previous.action_scopes
+                -- A fallback appearance refresh may already contain a prepared
+                -- node while the current policy decision is still uncommitted.
+                if not V.equal(row.pair_scopes, committed_pairs) then row.active_pair_scopes = nil end
+                if not V.equal(row.pair_defaults, committed_defaults) then row.active_pair_defaults = nil end
+                if not V.equal(row.action_scopes, committed_actions) then row.active_action_scopes = nil end
+                row.pair_scopes = V.copy(committed_pairs)
+                row.pair_defaults = V.copy(committed_defaults)
+                row.action_scopes = V.copy(committed_actions)
                 if previous and previous.on == row.on and previous.auto == row.auto then
                     row.change = V.copy(previous.change)
-                    row.player_change = V.copy(previous.player_change)
+                    local manual = previous.player_change
+                    if manual and (not manual.scope or manual.scene_revision == session.revision) then
+                        row.player_change = V.copy(manual)
+                    end
                 end
                 if row.on and not row.visual_status then
                     if winner and winner.body_region == prefix..id then
@@ -218,13 +352,49 @@ function M.snapshot(session)
     return result
 end
 
-function M.modes(session, id, participant, mode, scope)
+function M.modes(session, id, participant, mode, scope, change, player_change)
     assert(mode=="auto" or mode=="on" or mode=="off", "Invalid participant policy mode")
     local state = (session.node._participant_policy_state or {})[id]
-    assert(state and state.visible and state.participants[participant], "participant_policy_unavailable")
+    assert(state and (state.visible or scope and scope.default) and state.participants[participant],
+        "participant_policy_unavailable")
     local all = V.copy(session.participant_policy_modes or {})
     all[id] = all[id] or {}
-    all[id][participant] = scope and {mode=mode,scope=scope} or (mode ~= "auto" and mode or nil)
+    local previous = all[id][participant]
+    local choice = type(previous) == "table" and previous or {mode=previous}
+    if scope and scope.default then
+        local defaults = choice.pair_defaults or {}
+        defaults[scope.other_id] = {mode=mode,change=V.copy(change)}
+        choice.pair_defaults = defaults
+        all[id][participant] = choice
+    elseif scope and (not scope.action or player_change) then
+        local agreements = choice.pair_scopes or {}
+        local actions = choice.action_scopes or {}
+        agreements[scope.other_id], actions[scope.other_id] = nil, nil
+        if mode ~= "auto" then
+            local entry = {mode=mode,change=V.copy(change),player_change=V.copy(player_change)}
+            if scope.action then
+                entry.action = scope.action
+                actions[scope.other_id] = entry
+            else
+                agreements[scope.other_id] = entry
+            end
+        end
+        local legacy = choice.scope and choice.scope.other_id ~= scope.other_id and choice.scope or nil
+        all[id][participant] = {pair_scopes=next(agreements) and agreements or nil,
+            action_scopes=next(actions) and actions or nil, pair_defaults=choice.pair_defaults,
+            scope=legacy, mode=legacy and choice.mode or nil}
+    elseif scope then
+        -- A legacy action-scoped delegate still owns one explicit action at a
+        -- time. Keep other partners' committed choices beside that scope.
+        local agreements, actions = choice.pair_scopes or {}, choice.action_scopes or {}
+        agreements[scope.other_id], actions[scope.other_id] = nil, nil
+        all[id][participant] = {mode=mode,scope=scope,pair_defaults=choice.pair_defaults,
+            pair_scopes=next(agreements) and agreements or nil, action_scopes=next(actions) and actions or nil}
+    elseif choice.pair_defaults then
+        all[id][participant] = {mode=mode ~= "auto" and mode or nil,pair_defaults=choice.pair_defaults}
+    else
+        all[id][participant] = mode ~= "auto" and mode or nil
+    end
     return all
 end
 

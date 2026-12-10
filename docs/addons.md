@@ -725,6 +725,30 @@ controlling a partner can turn off another Zoi's policy. Read this receipt
 after commit and deduplicate by the wearer's `policy_revision`. An owner
 API write or automatic policy change clears the receipt.
 
+On hosts with `features.participant_policy_player_scope == 1`, a policy
+can declare `player_scope = {pair_actions = ["<registered policy action>"]}`
+to scope its bound panel controls to the wearer's current partner. The
+declared action directions identify the partner. The buttons are unavailable
+when the action has no unique partner or the controlled Zoi is outside the
+pair. A manual OFF click on a listed action applies with that partner across
+the session. On the other policy actions, it applies only with that partner
+and only during actions outside the list. ON applies across the pair's
+policy actions. Returning to AUTO clears the manual choice for that pair,
+leaving other pairs' decisions and the pair's automatic defaults available.
+
+For these controls, `player_change.scope.other_id` identifies the partner.
+The restricted OFF choice also includes `scope.action` identifying the
+original action. Deduplicate these receipts by their session-local
+`player_change.id`. The standalone `player_change` receipt describes the
+current scene visit. Stored decisions carry their receipt in
+`pair_scopes[other_id].player_change` or
+`action_scopes[other_id].player_change`, even when inactive.
+`active_pair_scopes[other_id]` and `active_action_scopes[other_id]` identify
+the choices that determine the currently committed state. A delegate's
+pair-scoped choice replaces that pair's restricted choice. The normal
+automatic state applies when a scene's contacts have conflicting or
+incomplete choices for one wearer.
+
 `on` is the simulated gameplay state. If the replacement skeleton differs,
 the participant can still have `on = true`, with
 `visual_status = "skeleton_mismatch"`. SceneZOI keeps the next compatible
@@ -776,6 +800,49 @@ change during a lead-in while preserving the current action's policy.
 Check the exact receipt and scope for that agreement, then read `auto`
 and `on` on the destination's playing snapshot for the effective state.
 The owner can replace the scope with its ordinary controls.
+
+If `features.participant_policy_pair_scope == 1`, a delegate can use
+`scope = {other_id = "<participant ID>"}` to record a choice for that wearer
+and partner across the session. The host looks up the wearer's role for
+each registered policy action. A pair choice can therefore follow the same
+Zois between scenes even when the wearer changes from the acting role to the
+receiving role.
+
+A second partner can have a separate choice. When the wearer has several
+simultaneous policy contacts, every contact must have an identifiable partner
+with the same stored mode. A missing binding, missing agreement, or conflicting
+mode leaves the wearer on AUTO for that node. Nodes with no policy contact also
+use AUTO.
+
+The wearer's `pair_scopes[other_id] = {mode, change = {addon_id, request_id}}`
+contains the committed decision and receipt, including while the pair is
+dormant. `active_pair_scopes[other_id] == true` marks each pair whose decision
+currently applies. Read `on` and `auto` from the relevant playing event for
+the effective value. Another pair-scoped write adds or updates one partner's
+choice. An ordinary owner write clears the wearer's explicit pair choices.
+
+#### Suggest a pair's automatic default
+
+On hosts with `features.participant_policy_pair_default == 1`, an authorized
+delegate can send `scope = {other_id = "<participant ID>", default = true}`
+and `mode = "on"` or `"off"`. Supply the same four expected values as an
+explicit delegate write. A default can be set from the first playing
+snapshot with a wearer row, even while the policy controls are hidden.
+Apply it during a lead-in so the next matching scene starts with the
+desired state.
+
+SceneZOI checks the manual wearer mode and explicit scope choices first.
+It uses the pair default when the wearer is on AUTO and the scene binds
+the two Zois in a policy action. If concurrent contacts disagree or any
+contact lacks a compatible choice, SceneZOI uses the policy declared by
+the pack. An owner's ON or OFF holds until AUTO is selected again.
+
+Check `pair_defaults[other_id] = {mode, change = {addon_id, request_id}}`
+for a committed receipt. `active_pair_defaults[other_id] == true` indicates
+that the default currently applies. A mode supplied entirely by defaults
+keeps `auto = true`, with `on` reporting the effective value. When a write
+leaves the effective state unchanged, the existing policy revision and
+explicit change receipt stay in effect. Defaults last until the session ends.
 
 Each participant can also carry `autonomy_at_entry` on session snapshots.
 This is the native resolved autonomy toggle sampled before SceneZOI
