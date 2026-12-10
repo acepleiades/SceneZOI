@@ -248,9 +248,9 @@ do
     local function resolve_current()
         P.resolve(modern_session.node, modern_people, modern_definitions, nil, modern_session)
     end
-    local function enter(actions)
+    local function enter(actions, rating)
         modern_session.revision = modern_session.revision + 1
-        modern_session.node = {id="test.modern",content_rating="EXPLICIT",actions=actions,participants={}}
+        modern_session.node = {id="test.modern",content_rating=rating or "EXPLICIT",actions=actions,participants={}}
         resolve_current()
         P.enter(modern_session)
         return current()
@@ -319,5 +319,34 @@ do
     local delegated = delegate("22","on")
     assert(delegated.pair_scopes["22"].change.request_id=="22" and delegated.pair_scopes["23"].player_change)
     assert(enter({other_oral}).on==false and not current().player_change)
+    assert(enter({}, "GENERAL").player_contact==false, "A group lead-in cannot guess the wearer's partner")
+
+    table.remove(modern_people)
+    local handjob = {type="handjob",actor="first",target="wearer"}
+    enter({handjob})
+    local auto = click("auto", "22", "auto")
+    assert(not auto.on and auto.auto and auto.player_contact.lead_in)
+    local forced = click("on", "22")
+    assert(forced.on and not forced.auto and forced.active_pair_scopes["22"])
+    assert(enter({oral}).on and not current().auto)
+    for _, rating in ipairs({"GENERAL", "SUGGESTIVE"}) do
+        local idle = enter({}, rating)
+        assert(not idle.on and idle.player_contact==false and idle.pair_scopes["22"].mode=="on")
+        assert(not pcall(P.player_change_scope, modern_session, modern, "21", "off", {participant_id="21"}))
+    end
+    assert(enter({handjob}).on and not current().auto, "The pair's manual ON resumes in an explicit scene")
+    local removed_in_lead_in, lead_in_click = click("off", "22")
+    assert(not removed_in_lead_in.on and not removed_in_lead_in.auto and removed_in_lead_in.active_action_scopes["22"])
+    assert(lead_in_click.scope.lead_in and lead_in_click.scope.action == nil and not removed_in_lead_in.pair_scopes["22"])
+    assert(not enter({oral}).on and not current().auto)
+    enter({vaginal})
+    assert(current().auto and current().active_pair_defaults["22"] and not current().active_action_scopes,
+        "Lead-in OFF leaves the coital decision to the normal policy and any authorized delegate")
+    enter({handjob})
+    local reset = click("auto", "21", "auto")
+    assert(reset.auto and not reset.on and not reset.action_scopes and reset.pair_defaults["22"].mode == "off")
+    assert(enter({oral}).auto and not current().on, "AUTO restores the partner's delegated default")
+    assert(enter({{type="fellatio",target="wearer"}}).player_contact == false,
+        "Missing contact endpoints cannot fall back to the roster")
 end
 print("Participant policies passed: directed scope, independent partners and wearers, exact player receipts, ambiguity, reset and cosmetic recovery.")

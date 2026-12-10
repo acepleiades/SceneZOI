@@ -133,27 +133,29 @@ local function player_pair_action(rule, kind)
     return false
 end
 
-local function player_contact(node, person, ids, rule)
-    if node.content_rating ~= rule.rating then return end
+local function player_contact(node, person, ids, rule, roster_partner)
+    if node.content_rating ~= rule.rating then return false end
     local other_id, action, pair_wide
     for _, active in ipairs(node.actions or {}) do
         local side = rule.actions[active.type]
         if side and active[side] == person.role then
             local other = ids[active[side == "actor" and "target" or "actor"]]
-            if not other or other == person.id or (other_id and other_id ~= other) then return end
+            if not other or other == person.id or (other_id and other_id ~= other) then return false end
             other_id = other
             action = action or active.type
             pair_wide = pair_wide or player_pair_action(rule, active.type)
         end
     end
-    if not other_id then return end
-    return {other_id=other_id, action=not pair_wide and action or nil}
+    if other_id then return {other_id=other_id, action=not pair_wide and action or nil} end
+    if roster_partner then return {other_id=roster_partner, lead_in=true} end
+    return false
 end
 
 function M.player_scope_for_mode(row, mode)
     local contact = row.player_contact
     if not contact then return end
-    return {other_id=contact.other_id, action=mode == "off" and contact.action or nil}
+    return {other_id=contact.other_id, action=mode == "off" and contact.action or nil,
+        lead_in=mode == "off" and contact.lead_in or nil}
 end
 
 function M.player_change_scope(session, rule, participant, mode, change)
@@ -190,7 +192,14 @@ local function scoped_mode(node, person, people, rule, choice)
     return matches and not competing and choice.mode or nil, matches
 end
 
-local function pair_scoped_mode(node, person, ids, rule, agreements, defaults, action_scopes)
+local function pair_scoped_mode(node, person, ids, rule, agreements, defaults, action_scopes, lead_in_partner)
+    if lead_in_partner then
+        local action = action_scopes and action_scopes[lead_in_partner]
+        if action then return action.mode, nil, nil, {[lead_in_partner]=true} end
+        local agreement = agreements and agreements[lead_in_partner]
+        if agreement then return agreement.mode, {[lead_in_partner]=true} end
+        return
+    end
     if node.content_rating ~= rule.rating then return end
     local mode, active_choices, active_defaults, active_actions
     for _, action in ipairs(node.actions or {}) do
@@ -240,6 +249,11 @@ function M.resolve(node, participants, definitions, candidates, session, modes)
         for _,person in ipairs(participants or {}) do
             local body = person.traits and person.traits.body or person.body or node.participants[person.role].body
             if body == rule.body then
+                local contact
+                if rule.player_scope then
+                    local other = #participants == 2 and (participants[1] == person and participants[2] or participants[1])
+                    contact = player_contact(node, person, ids, rule, other and other.id)
+                end
                 local choice = (modes[id] or {})[person.id]
                 local mode = choice
                 local scope, pair_scopes, active_pair_scopes, pair_defaults, active_pair_defaults
@@ -256,14 +270,13 @@ function M.resolve(node, participants, definitions, candidates, session, modes)
                     end
                     if not mode and not explicit_match and (pair_scopes or pair_defaults or action_scopes) then
                         mode, active_pair_scopes, active_pair_defaults, active_action_scopes =
-                            pair_scoped_mode(node, person, ids, rule, pair_scopes, pair_defaults, action_scopes)
+                            pair_scoped_mode(node, person, ids, rule, pair_scopes, pair_defaults, action_scopes,
+                                contact and contact.lead_in and contact.other_id)
                     end
                 end
                 local on = mode == "on" or not mode and desired[person.role] == true
                 local auto = not mode or active_pair_defaults ~= nil
                     and active_pair_scopes == nil and active_action_scopes == nil
-                local contact
-                if rule.player_scope then contact = player_contact(node, person, ids, rule) or false end
                 rows[person.id] = {on=on,auto=auto,name=person.task_name,scope=scope,
                     pair_scopes=pair_scopes,active_pair_scopes=active_pair_scopes,
                     pair_defaults=pair_defaults,active_pair_defaults=active_pair_defaults,
@@ -372,7 +385,7 @@ function M.modes(session, id, participant, mode, scope, change, player_change)
         agreements[scope.other_id], actions[scope.other_id] = nil, nil
         if mode ~= "auto" then
             local entry = {mode=mode,change=V.copy(change),player_change=V.copy(player_change)}
-            if scope.action then
+            if scope.action or scope.lead_in then
                 entry.action = scope.action
                 actions[scope.other_id] = entry
             else

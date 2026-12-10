@@ -728,10 +728,13 @@ API write or automatic policy change clears the receipt.
 On hosts with `features.participant_policy_player_scope == 1`, a policy
 can declare `player_scope = {pair_actions = ["<registered policy action>"]}`
 to scope its bound panel controls to the wearer's current partner. The
-declared action directions identify the partner. The buttons are unavailable
-when the action has no unique partner or the controlled Zoi is outside the
-pair. A manual OFF click on a listed action applies with that partner across
-the session. On the other policy actions, it applies only with that partner
+declared action directions identify the partner. Starting with SceneZOI
+1.9.1, a two-participant session can use the other Zoi when the scene matches
+the policy's rating and has no policy action. The buttons are unavailable
+when the contact is ambiguous or the controlled Zoi is outside the pair.
+A manual OFF click on a listed action
+applies with that partner across the session. On the other policy actions,
+it applies only with that partner
 and only during actions outside the list. ON applies across the pair's
 policy actions. Returning to AUTO clears the manual choice for that pair,
 leaving other pairs' decisions and the pair's automatic defaults available.
@@ -740,7 +743,9 @@ For these controls, `player_change.scope.other_id` identifies the partner.
 The restricted OFF choice also includes `scope.action` identifying the
 original action. Deduplicate these receipts by their session-local
 `player_change.id`. The standalone `player_change` receipt describes the
-current scene visit. Stored decisions carry their receipt in
+current scene visit. An OFF choice without a policy action uses
+`scope.lead_in = true` and follows the same restriction as an OFF choice
+outside the declared pair actions. Stored decisions carry their receipt in
 `pair_scopes[other_id].player_change` or
 `action_scopes[other_id].player_change`, even when inactive.
 `active_pair_scopes[other_id]` and `active_action_scopes[other_id]` identify
