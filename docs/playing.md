@@ -29,9 +29,10 @@ to the right of the full panel, including any open task meters, customization
 or settings. These controls hide and return with the panel.
 
 For example, SceneZOI Barrier Protection adds a switch and an **AUTO** dial in
-the bottom-right dock after the session's first explicit scene. If there are
-multiple eligible wearers, scroll the dock to find each Zoi's controls.
-[Barrier Protection download and requirements](https://github.com/acepleiades/SceneZOI-Barrier-Protection/releases/tag/v1.0.0)
+the bottom-right dock during explicit scenes. If there are multiple eligible
+wearers, scroll the dock to find each Zoi's controls. The controls hide in
+other scenes and pair choices carry over within the session.
+[Barrier Protection download and requirements](https://github.com/acepleiades/SceneZOI-Barrier-Protection/releases/latest)
 
 The icon to the left of each rated scene choice shows its content rating. A
 couple means GENERAL, two hearts mean SUGGESTIVE, and a heart with flames means
@@ -73,6 +74,18 @@ packs with those sets enabled to use them. [Settings storage](settings.md#storag
 ## Optional HZoi pack
 
 [HZoi](https://www.patreon.com/skyrimaceanimations/posts/scenezoi-hzoi-174452155) adds adult animations. To use it, install its player ZIP in the same Mods folder, check for `HZoi_660649D8/mod_manifest.json`, and enable both mods. Use the instructions on that post for optional assets. The public HZoi Reference repository is for authors studying scene files.
+
+## Optional gameplay add-ons
+
+- **HZoi Gameplay** lets players and NPCs start staged encounters through
+  gameplay interactions. [Download and install](https://acepleiades.github.io/HZoi-Gameplay/)
+- **SceneZOI Barrier Protection** adds automatic and manual condom controls.
+  [Download and requirements](https://www.nexusmods.com/inzoi/mods/1991)
+- **SceneZOI Pregnancy** adds protection conversations, a chance of pregnancy
+  from eligible encounters, and emergency contraception through First Aid Kits.
+  It uses Barrier Protection and also works with the manual scene picker.
+  If you're adding it to an existing save, save once after the household loads.
+  [Download and requirements](https://www.nexusmods.com/inzoi/mods/1999)
 
 ## Report a problem
 

@@ -242,9 +242,15 @@ pauses or fast-forwards the session with the game. Slowing an animation to
   and hides with it. [Panel actions](addon-controls.md#scene-mode-panel-actions)
 - **Participant policy.** A switch that SceneZOI evaluates for each eligible
   Zoi from the current scene's actions. An add-on can bind UI controls to it
-  and automatically select a compatible body-region replacement.
+  and automatically select a compatible body-region replacement. A policy can
+  keep manual choices for specific pairs and report a gameplay value even if
+  the replacement mesh cannot play.
   [Policy API](addons.md#participant-action-policies) ·
   [Barrier Protection example](../examples/addon/README.md#scenezoi-barrier-protection)
+- **Session speech.** A shared queue for native speech bubbles submitted by
+  gameplay add-ons. A single exchange can include several speakers and pause
+  specified scene tasks until the conversation finishes.
+  [Conversation guide](session-speech.md)
 - **Preflight and reservation.** A preflight (`validate_start`) checks
   whether the session can start with the current roster, content and venue.
   SceneZOI rechecks availability during preparation and makes the actual

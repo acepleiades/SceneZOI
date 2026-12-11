@@ -270,12 +270,12 @@ for gameplay decisions. The `panel_action_clicked` callback applies to
 add-on-managed actions.
 [Participant action policies](addons.md#participant-action-policies)
 
-For a released example, see how **SceneZOI Barrier Protection** gives each
-wearer a button and an AUTO dial with shared group IDs. It leaves
-`content_rating` out of the button registration and uses the policy's
-`visible` field to register the controls after the first explicit scene.
-This keeps them available during later scenes of any rating in that session.
-[Barrier Protection button code](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L56)
+**SceneZOI Barrier Protection** gives each wearer a button and an AUTO dial
+with a shared group ID. It registers them when the policy's `visible` field
+becomes true. Version 1.1.1 passes `content_rating = "EXPLICIT"` for each
+control, so the dock shows them only during explicit scenes. The policy can
+retain pair choices while the controls are hidden.
+[Barrier Protection button code](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L56)
 
 ## Session conversations
 

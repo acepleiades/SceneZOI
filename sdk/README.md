@@ -40,12 +40,14 @@ for exterior controls and `attachments` for temporary variants. Pass
 with an empty base slot. Subscribe to `panel_action_clicked` for actions
 that your add-on handles on the same client.
 
-With `features.participant_policies` and `features.panel_policy_actions`,
-register both capabilities to bind controls to a policy provided by your
-add-on. The host handles the toggle and publishes the committed state in
-events. Barrier Protection 1.0.0 shows the SDK registration, grouped button
-and dial, and the policy that swaps a compatible male genital attachment.
-[Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection)
+On hosts with `features.participant_policies` and `features.panel_policy_actions`,
+register `panel` and `attachments` to bind controls to a policy provided by
+your add-on. The host handles the toggle and publishes the committed state
+in events. Barrier Protection shows the grouped button and dial, the per-pair
+controls, and the policy that swaps a compatible male genital attachment.
+Pregnancy shows how another add-on can read that state and act on it.
+[Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection) ·
+[Pregnancy source tour](../examples/addon/README.md#scenezoi-pregnancy)
 
 The SDK uses the [SceneZOI license](../LICENSE).
 

@@ -243,6 +243,11 @@ A task without a `completion_event` label still emits `task_completed`. Without
 configured responses or routes, completing it does not play media, navigate or
 apply gameplay consequences.
 
+For a working consumer, SceneZOI Pregnancy checks the `orgasm` label on
+the Excitement completion and reads the active actions from that same event.
+This identifies the pair during playback, even if the completion routes to
+another scene. [Find the qualifying completion](gameplay-mod-ideas.md#identify-the-right-completion)
+
 ## Tray and layout
 
 The Scene Tasks tray appears beside the main panel. Each row shows the Zoi,

@@ -30,12 +30,11 @@ open-source add-on. Read its
 [gameplay authoring notes](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/gameplay-authoring.md)
 to follow a real invitation through venue selection, playback and outcomes.
 
-Looking for a starting point for your own idea? The
-[gameplay mod Q&A](gameplay-mod-ideas.md) covers pregnancy, STIs, paid
-encounters, succubi, vampires and a universal male genital override. It points
-to the SceneZOI events and inZOI systems each idea needs. See the
-[dictionary](dictionary.md) for terms used
-across both guides.
+The [released add-on examples](../examples/addon/README.md) also show how
+Barrier Protection binds player controls to an attachment policy and how
+SceneZOI Pregnancy reacts to encounters it did not start. For other ideas,
+see the [gameplay mod Q&A](gameplay-mod-ideas.md). The [dictionary](dictionary.md)
+explains the terms used across both guides.
 
 ## Plan the encounter
 
@@ -457,10 +456,16 @@ want to swap the attachment only when a scene would use one already.
 [Temporary attachment variants](appearance-variants.md#temporary-attachment-variants-from-integrations)
 
 SceneZOI Barrier Protection combines these features through a participant
-policy. Its ON/OFF button swaps the selected male genital attachment and its
-AUTO dial restores the action-based defaults. Follow its shipped Lua and
-pack declarations to adapt the same pattern for your add-on.
+policy. Its ON/OFF button swaps the selected male genital attachment for a
+version with a condom. Its AUTO dial restores the automatic rule for the
+current pair. Follow its shipped Lua and pack declarations to adapt the
+same pattern for your add-on.
 [Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection)
+
+When more than one add-on can make Zois speak, submit lines through
+SceneZOI's shared queue. Pregnancy holds the deciding pair's Excitement
+tasks during important exchanges. HZoi Gameplay queues witness reactions
+at a lower priority. [Session conversations](session-speech.md)
 
 ## Read the outcome before applying consequences
 
@@ -478,8 +483,11 @@ once so receiving another status reply does not pay twice. Recent results can
 be queried with `get_session_result`, but SceneZOI's bounded result history is
 not permanent save data. HZoi Gameplay records each participant's task
 completions and uses confirmed cleanup to apply relationship changes.
+Pregnancy records one draw for the qualifying finish and uses its own save
+journal to carry the emergency contraception deadline and outcome across reloads.
 [Outcomes and history](addon-controls.md#observation-and-outcomes)
 · [HZoi Gameplay's encounter ledger](https://github.com/acepleiades/HZoi-Gameplay/blob/main/prototype/queen-bed/HZoiGameplay_4BD2AC16/lua/B2/EncounterLedger.lua)
+· [Pregnancy's source tour](../examples/addon/README.md#scenezoi-pregnancy)
 
 ## A romantic partner catches the encounter
 

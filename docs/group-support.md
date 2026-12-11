@@ -40,6 +40,13 @@ For a complete two-person example, compare HZoi's
 with its activity nodes. They preserve role IDs and requirements through
 navigation. The reference does not contain authored three-person choreography.
 
+Add-ons can follow the actor and target of each declared action even when
+other Zois are present. Barrier Protection scopes a choice to the relevant
+wearer and partner. SceneZOI Pregnancy uses the completing Zoi's directed
+action to find the pair and skips a finish with ambiguous contacts.
+[Write directed actions](scene-metadata.md#scene-fields) ·
+[Group scenes and Pregnancy](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/main/docs/group-scenes.md)
+
 ## Solo launcher and debug picker
 
 Use the manual picker to test your pack without writing a gameplay integration:

@@ -47,16 +47,25 @@ current host, so resolve missed events promptly.
 
 ## How would you create a pregnancy mod for SceneZOI?
 
-I would make it a separate add-on that watches SceneZOI sessions. That way,
-it can work with **HZoi Gameplay**, other gameplay mods and manual starts.
-It needs to know what was happening when the relevant Zoi finished.
+[SceneZOI Pregnancy](https://github.com/acepleiades/SceneZOI-Pregnancy) is a
+released add-on licensed under **GPL-3.0-only**. It watches compatible
+SceneZOI encounters, lets Zois talk about protection, and can start a native
+pregnancy after an eligible unprotected finish. You can use it in manually
+started scenes or with staged encounters from HZoi Gameplay.
+
+Start by reading its [gameplay rules and algorithms](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/main/docs/gameplay-and-algorithms.md).
+If you have a different idea for what should qualify, how likely pregnancy
+should be, or how Zois should respond, fork the project or use its source as
+a reference for your own add-on. If your change fits the original mod, open a
+pull request with the rule you want to change and an example of how it plays.
+[Pregnancy source tour](../examples/addon/README.md#scenezoi-pregnancy)
 
 ### Identify the right completion
 
-Listen for `task_completed` and check `event.task.id == "excitement"`.
-Read the directed actions in that event. SceneZOI copies the current scene
-before following any completion route. Reading the scene later could give
-you the one that played *after* the orgasm.
+Listen for `task_completed` during a playing loop. Check that the completed
+task is `excitement` and its `completion_event` is `orgasm`. Read the directed
+actions in that event. SceneZOI copies the current scene before following
+any completion route, so a later query can show a different scene.
 
 For vaginal sex, match a `vaginal_sex` action whose **actor** is the completing
 Zoi. Its **target** is the receiving Zoi. The SDK resolves role names to
@@ -68,39 +77,35 @@ movement and can be either Zoi.
 ```lua
 local Client = require("SceneZOIAddon.Client")
 
--- Call from the event handler. Return the distinct targets to check.
-local function conceptionCandidates(event)
-    local targets, seen = {}, {}
-    if event.name ~= "task_completed"
-        or not event.participant_id or not event.task or event.task.id ~= "excitement" then
-        return targets
+-- Call from the event handler. Return one unambiguous candidate to check.
+local function conceptionTarget(event)
+    local task, actor = event.task, event.participant_id
+    if event.name ~= "task_completed" or event.phase ~= "playing"
+        or event.node_kind ~= "loop" or not actor or not task
+        or task.id ~= "excitement" or task.completed ~= true
+        or task.completion_event ~= "orgasm" then
+        return
     end
 
-    for _, action in ipairs(Client.actions(event, event.participant_id)) do
-        if action.type == "vaginal_sex" and action.actor == event.participant_id
-            and action.target and action.target ~= action.actor and not seen[action.target] then
-            targets[#targets + 1] = action.target
-            seen[action.target] = true
+    local target
+    for _, action in ipairs(Client.actions(event, actor)) do
+        if action.actor == actor and action.type == "anal_sex" then return end
+        if action.actor == actor and action.type == "vaginal_sex" then
+            if not action.target or action.target == actor
+                or (target and target ~= action.target) then return end
+            target = action.target
         end
     end
-    return targets
+    return target
 end
 ```
 
-This finds candidates for your mod's conception rule. A vaginal-sex action
-and an orgasm establish what was playing at completion. Internal ejaculation
-is a separate detail. A scene may withdraw or route to a separate climax
-animation. For packs you've checked, you can choose to treat completion
-during particular loops as internal. For stricter support, agree on an
-`addon_data` field with pack authors for completion scenes. Read the annotation
-from the action or scene that actually played.
-[Extension metadata](addon-controls.md#inert-metadata-and-sdk-helpers)
-
-Take a snapshot of protection and fertility at the qualifying completion,
-then record the conception roll once per completion and receiving Zoi.
-If the protected state is on, skip the roll under this design. A second
-contraceptive method can use its own rule. You can choose to start the
-native pregnancy after SceneZOI restores the Zois.
+SceneZOI Pregnancy uses the standard action and task for this check. Standing,
+bed and sofa scenes can all qualify. Pack authors can use the directed
+`vaginal_sex` action and an Excitement task that reports an orgasm, with no
+extra finish metadata. The example finds a candidate. Pregnancy also checks
+the native pair, encounter origin and committed protection state before rolling.
+[Pack author checklist](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/main/docs/group-scenes.md#supporting-conception-in-a-content-pack)
 
 ### Use inZOI's pregnancy system
 
@@ -112,19 +117,19 @@ context, including autonomous starts. An appearance body or attachment
 doesn't determine whether inZOI can represent the pregnancy.
 [Native condition](https://mod-docs.playinzoi.com/docs/modkit-docs/wiki/script-condition/cond-canpregnancy/)
 
-A documented Lua entry point is `FB2BioComponent:Pregnancy(FatherEntityId)`
-on the receiving Zoi. It has no success return value. Check the native
-state afterward and verify the correct parents and pregnancy progression
-in a test save. The native script commands also document a **Prepare**
-and **Start** sequence. Use the game's pregnancy system so it can carry
-the result through save and load.
-[Bio component](https://mod-docs.playinzoi.com/docs/modkit-docs/wiki/luaapi/b2/components/fb2biocomponent/) ·
+Let inZOI handle the pregnancy test, progression, birth and genetics.
+SceneZOI Pregnancy records each qualifying finish and draw once, waits for
+clean scene cleanup and the emergency contraception window, then rechecks
+native eligibility before starting a pregnancy. It checks native state and
+parentage afterward. Follow its save journal if your add-on also needs a
+pending decision to survive reload without rolling twice.
+[Native handoff](../examples/addon/README.md#scenezoi-pregnancy) ·
 [Native pregnancy commands](https://mod-docs.playinzoi.com/docs/modkit-docs/wiki/script-execution/exec-pregnancy/)
 
 ### Read the condom state
 
 SceneZOI Barrier Protection supplies the controls and shares each wearer's
-state through the SceneZOI 1.8.5 event API. On the same `task_completed` event
+state through the participant policy API. On the same `task_completed` event
 you used to identify the action, read `event.participant_policies` and find
 `barrier_protection.external`. In that policy's `participants` table, use the
 completing Zoi's ID to find their `on` value. Skip the conception roll when
@@ -132,7 +137,7 @@ completing Zoi's ID to find their `on` value. Skip the conception roll when
 and target are eligible. A missing policy or participant means protection is
 unknown. The same gameplay state applies if a skeleton mismatch leaves the
 scene playing with the original mesh.
-[Barrier Protection integration guide](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/README.md#integration) ·
+[Barrier Protection integration guide](https://github.com/acepleiades/SceneZOI-Barrier-Protection#integration) ·
 [Participant action policies](addons.md#participant-action-policies)
 
 If you're making a barrier with its own body-region replacement, declare its
@@ -140,11 +145,14 @@ participant policy and bind a Scene Mode action to it. SceneZOI resolves the
 automatic setting before the scene plays and publishes the committed state
 on its events. [Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection)
 
-A partner could ask to use a condom, ask to remove it, object to a change,
-or end the encounter. A risk-taking Zoi could get a thrill and a cautious
-Zoi could feel anxious or relieved. Those moodlets can still make sense when
-the player switches to a non-coital scene to finish. Keep the reaction to
-the decision separate from the chance of pregnancy. Submit the question and reply as one high-priority exchange so both Zois get their turn, even when another add-on has queued a remark. [Session conversation guide](session-speech.md)
+In SceneZOI Pregnancy, a Zoi can ask to remove a condom because a baby feels
+right, because the moment feels intimate, or because taking a risk appeals
+to that Zoi. The reaction can matter even when the encounter never qualifies
+for a pregnancy roll. The mod queues the question and reply together so
+another add-on can speak in turn, pauses the pair's Excitement tasks as needed,
+and asks Barrier Protection to apply a confirmed decision for that pair.
+[Session conversation guide](session-speech.md) ·
+[Participant policy delegation](addons.md#participant-action-policies) ·
 [Native moodlets](https://mod-docs.playinzoi.com/docs/modkit-docs/wiki/script-execution/exec-addbuff/)
 
 ## How would you create an STI mod for SceneZOI?
@@ -176,21 +184,38 @@ control can prevent pregnancy without providing the same protection from STIs.
 Choose probabilities for your game's balance.
 [CDC on condoms](https://www.cdc.gov/condom-use/index.html)
 
+### Use Barrier Protection as a dependency
+
+Build on the released **SceneZOI Barrier Protection** add-on for condom
+controls, automatic defaults and the committed protection state for each
+wearer. SceneZOI Pregnancy already reads that state when a task completes.
+An STI add-on can use the same policy to track protection throughout a scene.
+[Barrier Protection integration guide](https://github.com/acepleiades/SceneZOI-Barrier-Protection#integration) ·
+[Pregnancy's working example](../examples/addon/README.md#scenezoi-pregnancy)
+
 Record the action, direction and protection state for each visit. Follow
 `node_entered` and `node_leaving`, and use actual playing time to distinguish
 an entered scene from a sampled one. For example, compare
 `result_facts.playing_game_seconds` in snapshots before and after an observed
 interval. It advances during gameplay playback, so a pause doesn't add
-exposure. With Barrier Protection installed, read the `barrier_protection.external`
-policy from the event. Use the vaginal or anal action's actor as the wearer,
-or the target for fellatio, deep-throating and penile licking. Add
-`addon_control_changed` and `appearance_changed` to your subscription and
-compare the wearer's `on` value in each event. An accepted toggle may still
-show the previous value while SceneZOI prepares the swap. When the committed
-value changes, keep the earlier interval and start a new one. The final
-`played_scenes` list helps check whether an action played.
-[Barrier Protection integration guide](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/README.md#integration) ·
+exposure. Read `barrier_protection.external` from the event's participant
+policies. Use the vaginal or anal action's actor as the wearer, or the target
+for fellatio, deep-throating and penile licking. Treat a missing policy or
+wearer as unknown. Subscribe to `addon_control_changed` and
+`appearance_changed` and compare the wearer's `on` value in each event.
+An accepted toggle may still show the previous value while SceneZOI
+prepares the swap. When the committed value changes, keep the earlier
+interval and start a new one. The final `played_scenes` list helps check
+whether an action played.
 [Playback and history fields](addon-controls.md#observation-and-outcomes)
+
+If your add-on needs another barrier type, support for another action, or
+more detail about what a barrier covers, open an issue or contribute a pull
+request to Barrier Protection. Describe the scene and what your add-on
+needs to read from it. Keep the infection and testing rules in your STI mod
+so other add-ons can use the same barrier features.
+[Barrier Protection repository](https://github.com/acepleiades/SceneZOI-Barrier-Protection) ·
+[Open an issue](https://github.com/acepleiades/SceneZOI-Barrier-Protection/issues/new)
 
 ### Make testing and disclosure part of the gameplay
 
@@ -207,8 +232,8 @@ say they haven't been tested or decline to discuss it. A custom entry on
 the native phone would need its own prototype. The [ModKit UI guide](https://mod-docs.playinzoi.com/docs/modkit-docs/modkit/project/uimod/01-overview/)
 shows how to build a panel you can use today.
 
-Test both mods with an early Exit, a change of scene immediately before
-completion, a three-Zoi session where only two have the relevant contact,
+Test your STI mod with Barrier Protection installed. Try an early Exit, a
+scene change, a three-Zoi session where only two have the relevant contact,
 and a protection change mid-scene. Include a manual start and a start from
 HZoi Gameplay. Check that a missing result or duplicate event can't apply
 the same outcome twice.
@@ -353,11 +378,13 @@ plays with the next compatible choice, usually the pack's model. The add-on's
 choice takes effect again in a compatible scene. Empty slots stay empty, and
 clothing can still cover the model.
 
-**SceneZOI Barrier Protection** already swaps a male genital attachment this
-way when its switch is ON. Start with its mesh variant and policy to see how
-it selects a replacement and preserves the scene's existing animation. For
-a cosmetic override that follows a Zoi through every compatible scene, use
-the same kind of variant with a replace-only lease.
+**SceneZOI Barrier Protection** is a working example. When protection is
+ON and the skeleton is compatible, it swaps in a male genital attachment
+with a condom and uses the scene's existing attachment animation. Follow
+the model declaration first. For a consistent appearance across packs,
+register your own model as the same kind of variant and select it with a
+replace-only attachment override. Barrier Protection chooses its variant
+through an action policy because it needs an ON/OFF switch.
 [Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection) ·
 [Set up one attachment across packs](appearance-variants.md#use-one-male-attachment-across-packs)
 

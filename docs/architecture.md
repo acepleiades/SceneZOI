@@ -44,9 +44,11 @@ changes and remains unchanged by this later wardrobe capture.
   player picker and add-on starts share role, furniture and resource checks.
   [Public API](addons.md)
 
-[Barrier Protection](../examples/addon/README.md#scenezoi-barrier-protection)
-shows how a separate package uses the public API for both controls and
-attachment replacement.
+The [released add-on examples](../examples/addon/README.md) show how separate
+packages use these boundaries. HZoi Gameplay starts sessions and reacts to
+witnesses. Barrier Protection owns its policy and attachment choice. Pregnancy
+reads event snapshots, queues conversations and keeps a separate save journal
+for its gameplay consequences.
 
 For changes to ownership, read the [runtime contracts](tier1-contracts.md).
 For a bug report, use [runtime troubleshooting](investigations/runtime-and-ui-issues.md)

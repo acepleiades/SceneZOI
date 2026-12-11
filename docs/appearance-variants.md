@@ -320,8 +320,8 @@ policy takes priority over compatible cosmetic leases when its replacement
 can be selected. If the skeleton differs, the resolver chooses the next
 compatible attachment and the policy can still report `on = true` for
 gameplay observers.
-[Variant JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/packs/barrier/latex.json) ·
-[Participant policy JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/packs/barrier/external.json)
+[Variant JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/packs/barrier/latex.json) ·
+[Participant policy JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/packs/barrier/external.json)
 
 The request returns `attachment_variant_not_found` for an unregistered ID
 and `attachment_variant_incompatible` for other selection failures, such as the

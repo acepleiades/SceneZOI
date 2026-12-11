@@ -54,12 +54,11 @@ want to make.
    Keep the [Lua SDK](../sdk/README.md), [API reference](addons.md) and
    [live controls](addon-controls.md) nearby for the features you use.
 
-- [How would you make a pregnancy, STI, prostitution, succubus or vampire mod?](gameplay-mod-ideas.md) Find the events, native systems and design choices for each.
+- [How would you make a pregnancy, STI, prostitution, succubus or vampire mod?](gameplay-mod-ideas.md) Find which scene facts and native systems your idea can use.
 - [Add a conversation to a scene](session-speech.md). Queue ambient remarks, witness reactions or a decision with several speakers.
 - [Add a button or toggle beside Scene Mode](addon-controls.md#scene-mode-panel-actions). It follows the full layout, including open task meters, customization and settings.
 - [Use one male genital attachment across packs](gameplay-mod-ideas.md#how-would-you-create-a-universal-male-genital-override-mod-for-scenezoi). Keep the same model when a Zoi moves between animation packs.
-- [Read SceneZOI Barrier Protection's source](../examples/addon/README.md#scenezoi-barrier-protection). Follow a working example of per-Zoi controls in the bottom dock and a male genital attachment override that preserves compatible animation.
-- [Read HZoi Gameplay's implementation](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/gameplay-authoring.md). Follow a native invitation through venue selection, [goal-driven playback](addon-authoring.md#plan-an-encounter-from-foreplay-to-coitus) and consequences.
+- [Follow a working gameplay add-on](../examples/addon/README.md). Start with [HZoi Gameplay](../examples/addon/README.md#hzoi-gameplay) for native invitations and staged encounters, [Barrier Protection](../examples/addon/README.md#scenezoi-barrier-protection) for dock controls and attachment swaps, or [Pregnancy](../examples/addon/README.md#scenezoi-pregnancy) for conversations, directed completion events and save-backed consequences.
 - [Choose each Zoi's body and attachments](appearance-variants.md#choose-appearance-through-the-api). Pass individual choices through the API, keep compatible fallbacks and restore the native body on Exit.
 - [Start concurrent NPC solo scenes](addons.md#start-concurrent-solo-scenes). Use a separate roster and session for each scene; the controlled Zoi does not have to take part.
 

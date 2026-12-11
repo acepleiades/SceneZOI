@@ -66,7 +66,7 @@ manifests. Each `data_files` entry has a `kind` and relative JSON `file`.
 The Barrier Protection add-on's manifest uses `data_files` to register a
 `participant_policy` and an `attachment_variant`. Its Lua uses those IDs to
 bind controls and can observe scenes supplied by other packages.
-[Barrier Protection pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.0.0/packs/barrier.json) ·
+[Barrier Protection pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/packs/barrier.json) ·
 [Participant action policies](addons.md#participant-action-policies)
 
 From the SceneZOI checkout, stage the framework or an independent author's pack:

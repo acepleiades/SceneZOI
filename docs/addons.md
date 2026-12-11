@@ -505,9 +505,9 @@ The [gameplay mod Q&A](gameplay-mod-ideas.md#listen-to-sessions-from-any-add-on)
 shows how to use these events for pregnancy, STIs, settlements and supernatural
 encounters, including when to observe a session started by another mod.
 
-Snapshots include session `id`/public event `session_id`, event name/index, node ID,
-revision, phase, participants/roles/body/control identity, speed, applicable task
-details, resolved tags/actions and calculated `content_rating`. Add-on starts also
+Snapshots include session `id`/public event `session_id`, event name/index, node ID
+and `node_kind`, revision, phase, participants/roles/body/control identity, speed,
+applicable task details, resolved tags/actions and calculated `content_rating`. Add-on starts also
 include `addon_id`, originating `request_id`, copied context and restrictions.
 No mutable session/native objects cross the interface. JSON empty arrays and null
 values retain their types through copied notifications.
@@ -527,6 +527,8 @@ session started and stays fixed when control, navigation or Auto-mode changes.
 autonomous encounters can use its own context to identify those paths. The
 framework can identify the start route and the plan, while the originating add-on
 knows why the encounter began. Add-on identifiers are not an authentication boundary.
+[HZoi Gameplay's invitation origin and stage context](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/autonomous-scene-start.md) ·
+[How Pregnancy uses that context](../examples/addon/README.md#scenezoi-pregnancy)
 
 On hosts with `features.scene_identity`, `get_scene` and session snapshots report
 `scene_identity.owner` and `scene_identity.fingerprint` for the current declaration.
@@ -544,6 +546,8 @@ The public stream follows the existing deferred runtime dispatcher:
 `outfit_changing`, `outfit_changed`, `appearance_changing`, `appearance_changed`, `task_completed`, `task_route_selected`,
 `task_route_failed`, `transition_completed`, `addon_control_changed`, `plan_goals_met`, `plan_stage_changed`,
 `plan_auto_mode_changed`, `session_ending`, `session_ended`.
+The speech queue also delivers `speech_changed` to the client that submitted
+the exchange. [Speech ticket events](session-speech.md#ownership-interruptions-and-retries)
 `session_start_failed` can occur before a session exists and carries its request
 ID/code/message rather than a session snapshot. Starters are subscribed by default
 if they have not already registered a subscription.
@@ -693,9 +697,10 @@ to `actor` or `target`), and `variant_id` (a registered body-region attachment
 variant). Use the directed action roles to choose who wears the attachment.
 Each matched participant starts in Auto, with the switch on when they occupy
 the selected side of a listed action in a scene of that rating.
-The policy becomes visible at the first matching rating and stays visible
-through that session. A selected variant uses the normal replace-only
-skeleton, fit, clothing and fallback rules.
+The policy's `visible` field becomes true at the first matching rating and
+stays true through that session. A bound panel action can also declare
+`content_rating` to show only in scenes of that rating. A selected variant
+uses the normal replace-only skeleton, fit, clothing and fallback rules.
 
 SceneZOI 1.8.5 introduced this API. Discover support with
 `features.participant_policies`. A registered client with `attachments`
@@ -857,4 +862,8 @@ If the field is absent, there is no pre-scene reading for that participant.
 
 **SceneZOI Barrier Protection** is a working example of this contract.
 Start with the policy and pack manifest, then follow the variant and Lua
-controls that use it. [Released source tour](../examples/addon/README.md#scenezoi-barrier-protection)
+controls that use it. SceneZOI Pregnancy reads the committed policy on
+completion events and uses an explicitly authorized delegated change when
+the pair confirms an agreement.
+[Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection) ·
+[Pregnancy source tour](../examples/addon/README.md#scenezoi-pregnancy)

@@ -150,7 +150,11 @@ missing, check the original request's status before trying another start.
 - **React to existing encounters.** Subscribe to the events you need instead
   of starting playback. For example, add a consequence when one Zoi finishes
   a task or when someone witnesses the encounter.
-  [Observe any SceneZOI session](gameplay-mod-ideas.md#listen-to-sessions-from-any-add-on)
+  [Observe any SceneZOI session](gameplay-mod-ideas.md#listen-to-sessions-from-any-add-on) ·
+  [SceneZOI Pregnancy observer](../examples/addon/README.md#scenezoi-pregnancy)
 - **Add a control to Scene Mode.** Follow the working Barrier Protection
   example to group two controls per Zoi and use a toggle to swap a compatible
   attachment. [Source tour](../examples/addon/README.md#scenezoi-barrier-protection)
+- **Queue a conversation.** Choose the speakers and add your native speech
+  lines to the same queue used by witness reactions and protection decisions.
+  [Session conversation guide](session-speech.md)
