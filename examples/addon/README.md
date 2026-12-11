@@ -17,20 +17,22 @@ goal-driven playback and ways to react to outcomes. Use the
 adds an ON/OFF button and an AUTO dial beside Scene Mode during explicit
 scenes. When protection is ON, its male genital variant with a condom
 replaces the selected attachment on a compatible skeleton. For version
-1.1.1, install SceneZOI 1.9.1 or newer and HZoi.
+1.2.0, use SceneZOI 1.10.0 or newer and HZoi.
 [Download Barrier Protection](https://github.com/acepleiades/SceneZOI-Barrier-Protection/releases/latest)
 
 | I want to adapt… | Start with |
 | --- | --- |
-| A button and dial grouped by Zoi | The [`button` function](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L43) registers two rating-gated bottom-dock actions for each wearer and binds both to the same participant policy. The same module subscribes to sessions that other mods start. |
-| An automatic rule with manual choices per pair | The [policy declaration](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/packs/barrier/external.json) picks the wearer by action, binds the ON state to a variant and scopes player decisions to the wearer and partner. The [pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/packs/barrier.json) registers the policy and variant. |
-| A replacement that reuses the scene's animation | The [attachment variant](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/packs/barrier/latex.json) specifies the skeletal mesh, shared crotch coverage and HZoi material profile. It relies on replace-only resolution to reuse a compatible base track. |
+| A button and dial grouped by Zoi | The [`button` function](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L43) registers two rating-gated bottom-dock actions for each wearer and binds both to the same participant policy. The same module subscribes to sessions that other mods start. |
+| An automatic rule with manual choices per pair | The [policy declaration](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier/external.json) picks the wearer by action, binds the ON state to a variant and scopes player decisions to the wearer and partner. The [pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier.json) registers the policy, variant and icon. |
+| A replacement that reuses the scene's animation | The [attachment variant](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier/latex.json) specifies the skeletal mesh, shared crotch coverage and HZoi material profile. It relies on replace-only resolution to reuse a compatible base track. |
 | Another mod that reads the confirmed state | The [integration guide](https://github.com/acepleiades/SceneZOI-Barrier-Protection#integration) gives the event field and shows which Zoi to look up. See [SceneZOI Pregnancy](#scenezoi-pregnancy) for a consumer that reads the value at task completion. |
 
 Give your add-on its own namespace and IDs. For a different replacement,
 substitute your mesh and profile paths and test a matching skeleton, a
 mismatch and a scene with an empty slot. For controls that suit a different
-gameplay choice, change the labels and omit the built-in condom icon.
+gameplay choice, register your own [panel artwork and layout](../../docs/addon-controls.md#supply-your-own-icon-dial-and-group-layout).
+Set both [manual toggle scopes](../../docs/addons.md#participant-action-policies)
+to choose which actions retain each partner's ON and OFF decisions.
 [Panel API](../../docs/addon-controls.md#scene-mode-panel-actions) ·
 [Appearance API](../../docs/appearance-variants.md#temporary-attachment-variants-from-integrations) ·
 [Example build guide](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/main/docs/native-assets.md) ·
@@ -42,8 +44,8 @@ gameplay choice, change the labels and omit the built-in condom icon.
 GPL-3.0-only add-on that observes encounters and can apply a native gameplay
 result later. Its rules, save journal and emergency contraception window
 belong to the add-on. SceneZOI provides the scene facts, dialogue queue and
-cleanup result. Pregnancy 1.0.1 uses SceneZOI 1.9.1 or newer, Barrier Protection
-1.1.1 or newer, and HZoi. HZoi Gameplay 1.2.0 adds staged encounters.
+cleanup result. Pregnancy 1.0.1 works with SceneZOI 1.10.0, Barrier Protection
+1.2.0 and HZoi. HZoi Gameplay 1.2.0 adds staged encounters.
 [Download Pregnancy](https://github.com/acepleiades/SceneZOI-Pregnancy/releases/latest)
 
 | I want to adapt… | Start with |

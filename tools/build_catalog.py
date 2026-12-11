@@ -299,6 +299,29 @@ def build(pack_paths, project, expression_paths=None, expression_project=None, p
     sources=expression_sources(pack_paths,expression_paths)
     compile_expression_sets([source for _,source in sources])
     documents=pack_documents(pack_paths,expression_paths,packs=packs)
+    icons = {}
+    for owner, kind, _, data in documents:
+        if kind == 'panel_icon':
+            fields(data, ['id', 'schema_version', 'path', 'rotation'], ['id', 'schema_version', 'path'])
+            identifier(data['id'])
+            check(type(data['schema_version']) is int and data['schema_version'] == 1 and
+                  data['id'].startswith(owner + '.'), 'Invalid panel icon ID or version')
+            path_data = data['path']
+            check(isinstance(path_data, str) and len(path_data) <= 1024 and
+                  re.fullmatch(r'[Mm][MmZzLlHhVvCcSsQqTtAaEe0-9., +\-]+', path_data), 'Invalid panel icon path')
+            rotation = data.get('rotation', 0)
+            check(type(rotation) in (int, float) and -180 <= rotation <= 180, 'Invalid panel icon rotation')
+            check(data['id'] not in icons or icons[data['id']] == data, 'Conflicting panel icon')
+            icons[data['id']] = data
+        elif kind == 'participant_policy' and 'player_scope' in data:
+            scope = data['player_scope']
+            fields(scope, ['pair_actions', 'on', 'off'], ['pair_actions', 'on', 'off'])
+            actions = scope['pair_actions']
+            check(isinstance(actions, list) and len(actions) <= 32 and
+                  all(isinstance(a, str) and a in data['actions'] for a in actions) and
+                  len(set(actions)) == len(actions), 'Invalid player scope actions')
+            for mode in ('on', 'off'):
+                check(scope[mode] in ('pair', 'by_action'), 'Invalid player toggle scope')
     from localization_data import validate_documents
     validate_documents(documents)
     from appearance_data import validate_documents as validate_variants

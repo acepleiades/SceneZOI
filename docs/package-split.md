@@ -53,7 +53,7 @@ executable pack script, author list or generated runtime catalog is required.
 An envelope contains `schema_version`, `kind`, `owner` and inert `data`. Consumers
 include `scene_pack`, `expression_set`, `facial_pose`, `body_profile`,
 `material_profile`, `coverage_attachment`, `body_variant`, `attachment_variant`,
-`participant_policy`, `voice_archetype`, `voice_context`, `voice_set`,
+`participant_policy`, `panel_icon`, `voice_archetype`, `voice_context`, `voice_set`,
 `scene_task`, `furniture_profile`, `tag_dictionary`, `action_dictionary` and
 `localization`. Unknown kinds remain inert. Executable add-ons use the
 [versioned API](addons.md) instead of private runtime modules.
@@ -63,10 +63,10 @@ Create one scene JSON object per file. A pack manifest names a child
 native scene-pack declaration. `expression_files` and `data_files` list other
 authoring inputs relative to the manifest; these lists are not runtime loose-file
 manifests. Each `data_files` entry has a `kind` and relative JSON `file`.
-The Barrier Protection add-on's manifest uses `data_files` to register a
-`participant_policy` and an `attachment_variant`. Its Lua uses those IDs to
-bind controls and can observe scenes supplied by other packages.
-[Barrier Protection pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/packs/barrier.json) ·
+Barrier Protection uses `data_files` to register its `participant_policy`,
+`attachment_variant` and `panel_icon`. Its Lua binds the controls to the policy
+and selects the icon by ID in sessions started by any add-on. [Icon format and example](addon-controls.md#supply-your-own-icon-dial-and-group-layout)
+[Barrier Protection pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier.json) ·
 [Participant action policies](addons.md#participant-action-policies)
 
 From the SceneZOI checkout, stage the framework or an independent author's pack:

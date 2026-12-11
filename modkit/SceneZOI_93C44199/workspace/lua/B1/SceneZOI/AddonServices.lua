@@ -44,7 +44,7 @@ function M.execute(actor,req)
  end
  local function ready()assert(not s.preparing and not s.stopping,'session_not_ready')end
  if op=='set_panel_action'then
-  fields({'action_id','label','pressed','enabled','content_rating','dock','group_id','group_label','icon','show_state','policy_control'},{'action_id','label'})
+  fields({'action_id','label','pressed','enabled','content_rating','dock','group_id','group_label','icon','show_state','control_style','group_layout','policy_control'},{'action_id','label'})
   authorize('panel')
   local control=args.policy_control
   if control==nil then return true,Panel.set(s,key,args)end

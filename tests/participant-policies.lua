@@ -221,14 +221,14 @@ end
 do
     local modern = V.copy(rule)
     modern.actions.anal_sex = "actor"
-    modern.player_scope = {pair_actions={"vaginal_sex"}}
+    modern.player_scope = {pair_actions={"vaginal_sex"},on="pair",off="by_action"}
     local function compile_modern(candidate)
         return P.compile({by_kind={participant_policy={{source="test",owner="test",data=candidate}}}},
             {actions={fellatio={},vaginal_sex={},anal_sex={}}})
     end
     local modern_definitions, errors = compile_modern(modern)
     assert(modern_definitions[rule.id] and #errors == 0)
-    for _, invalid_scope in ipairs({true, {}, {pair_actions={"kiss"}}, {pair_actions={"vaginal_sex","vaginal_sex"}}}) do
+    for _, invalid_scope in ipairs({true, {}, {pair_actions={"vaginal_sex"}}, {on="pair",off="by_action",pair_actions={"kiss"}}, {on="pair",off="by_action",pair_actions={"vaginal_sex","vaginal_sex"}}}) do
         local invalid = V.copy(modern)
         invalid.player_scope = invalid_scope
         local rejected, warnings = compile_modern(invalid)
@@ -348,5 +348,26 @@ do
     assert(enter({oral}).auto and not current().on, "AUTO restores the partner's delegated default")
     assert(enter({{type="fellatio",target="wearer"}}).player_contact == false,
         "Missing contact endpoints cannot fall back to the roster")
+
+    modern.player_scope.on, modern.player_scope.off = "by_action", "pair"
+    modern_definitions, errors = compile_modern(modern)
+    assert(modern_definitions[rule.id] and #errors == 0)
+    modern_session = {participants=modern_people,revision=0}
+    enter({handjob})
+    local limited, narrow = click("on")
+    assert(limited.on and narrow.scope.lead_in and limited.active_action_scopes["22"])
+    assert(enter({oral}).on and not current().auto)
+    assert(enter({vaginal}).on and current().auto, "Reverse ON yields to the rule at the boundary")
+    enter({oral})
+    local wide, wide_receipt = click("off")
+    assert(not wide.on and not wide_receipt.scope.action and wide.active_pair_scopes["22"])
+    assert(not enter({vaginal}).on and not current().auto, "Reverse OFF follows the pair across actions")
+    modern_people[3] = {id="23",role="second",body="female"}
+    assert(enter({other_vaginal}).on and current().auto and current().pair_scopes["22"])
+    assert(enter({vaginal,other_vaginal}).on and current().player_contact == false)
+    enter({vaginal})
+    assert(click("auto").auto and not current().pair_scopes)
+    modern.player_scope.off = "unknown"
+    assert(not compile_modern(modern)[rule.id])
 end
 print("Participant policies passed: directed scope, independent partners and wearers, exact player receipts, ambiguity, reset and cosmetic recovery.")

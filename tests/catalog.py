@@ -11,6 +11,35 @@ def standing_pack():
  return pack
 
 class FrameworkCatalogTests(unittest.TestCase):
+ def test_panel_art_and_toggle_rules_in_native_pack(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   base = Path(tmp)
+   project = base / 'project'
+   (project / 'workspace').mkdir(parents=True)
+   (project / 'workspace/native_version.json').write_text('{"version":"test"}')
+   pack = base / 'pack.json'
+   pack.write_text(json.dumps({'schema_version':3,'id':'dance_badge','nodes':[],'extensions':[],
+      'data_files':[{'kind':'panel_icon','file':'star.json'},{'kind':'participant_policy','file':'policy.json'}]}))
+   star = {'schema_version':1,'id':'dance_badge.star','path':'M24 0L36 36H12Z'}
+   modes = {'on':'by_action','off':'pair','pair_actions':['dance']}
+   policy = {'schema_version':1,'id':'dance_badge.rule','addon_id':'dance_badge','body':'male','rating':'GENERAL',
+             'actions':{'dance':'actor','hug':'actor'},'variant_id':'dance_badge.prop','player_scope':modes}
+   icon_file, policy_file = base / 'star.json', base / 'policy.json'
+   icon_file.write_text(json.dumps(star))
+   policy_file.write_text(json.dumps(policy))
+   build([pack],project)
+   target = project / 'Content/JsonPatch/Text_UI_patch.json'
+   before = target.read_bytes()
+   rows = [json.loads(row['Value']['Text']) for row in json.loads(before)['PatchList']]
+   self.assertIn(star, [row['data'] for row in rows if row['kind']=='panel_icon'])
+   for invalid in [dict(star,id='other.star'),dict(star,path='<svg/>'),dict(star,rotation=181)]:
+    icon_file.write_text(json.dumps(invalid))
+    with self.assertRaises(ValueError): build([pack],project)
+   icon_file.write_text(json.dumps(star))
+   for invalid in [dict(modes,on='all'),dict(modes,pair_actions=['undefined']),{'pair_actions':['dance']}]:
+    policy_file.write_text(json.dumps(dict(policy,player_scope=invalid)))
+    with self.assertRaises(ValueError): build([pack],project)
+   self.assertEqual(target.read_bytes(),before)
  def test_release_module_matches_descriptor(self):
   project=ROOT/'modkit/SceneZOI_93C44199'
   expected=release_module_source(project/'SceneZOI_93C44199.uplugin')

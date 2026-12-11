@@ -38,7 +38,11 @@ function M.compile(source, metadata)
                 end
             end
             if rule.player_scope ~= nil then
-                V.fields(rule.player_scope, {"pair_actions"}, {"pair_actions"})
+                V.fields(rule.player_scope, {"pair_actions","on","off"}, {"pair_actions","on","off"})
+                for _, mode in ipairs({"on","off"}) do
+                    local scope = rule.player_scope[mode]
+                    assert(scope == "pair" or scope == "by_action", "Invalid player toggle scope")
+                end
                 local pair_actions = {}
                 for _, action in ipairs(V.array(rule.player_scope.pair_actions, 32)) do
                     V.id(action)
@@ -151,16 +155,17 @@ local function player_contact(node, person, ids, rule, roster_partner)
     return false
 end
 
-function M.player_scope_for_mode(row, mode)
+function M.player_scope_for_mode(row, mode, rule)
     local contact = row.player_contact
     if not contact then return end
-    return {other_id=contact.other_id, action=mode == "off" and contact.action or nil,
-        lead_in=mode == "off" and contact.lead_in or nil}
+    local limited = rule.player_scope[mode] == "by_action"
+    return {other_id=contact.other_id, action=limited and contact.action or nil,
+        lead_in=limited and contact.lead_in or nil}
 end
 
 function M.player_change_scope(session, rule, participant, mode, change)
     local row = session.node._participant_policy_state[rule.id].participants[participant]
-    local scope = M.player_scope_for_mode(row, mode)
+    local scope = M.player_scope_for_mode(row, mode, rule)
     assert(scope, 'participant_policy_unavailable')
     assert(change.participant_id == participant or change.participant_id == scope.other_id, 'participant_policy_unavailable')
     session.participant_policy_player_serial = (session.participant_policy_player_serial or 0) + 1

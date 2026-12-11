@@ -71,7 +71,7 @@ region attachment. Ordinary `add_attachment` props use separate components.
 Barrier Protection's variant uses `scenezoi.male_crotch` for the coverage patch
 and HZoi's skin and hair material profile. Its policy swaps the mesh on
 compatible scenes that already select a region attachment.
-[Barrier Protection variant JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/packs/barrier/latex.json) ·
+[Barrier Protection variant JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier/latex.json) ·
 [Temporary attachment variants](appearance-variants.md#temporary-attachment-variants-from-integrations)
 
 For the supplied male genitals mesh, follow the

@@ -1931,7 +1931,8 @@ local function prewarm_policy_mesh(current)
         if row and row.player_contact ~= false then
             local ok, plan = pcall(function()
                 local mode = row.on and 'off' or 'on'
-                local scope = ParticipantPolicies.player_scope_for_mode(row, mode)
+                local rules = Catalog.get_snapshot().participant_policies or {}
+                local scope = ParticipantPolicies.player_scope_for_mode(row, mode, rules[id])
                 -- Preview the same choice that the switch will make, without
                 -- issuing a player receipt or clearing another pair's state.
                 local modes = ParticipantPolicies.modes(current, id, person.id, mode, scope, nil, scope and {})

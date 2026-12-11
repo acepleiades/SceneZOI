@@ -15,10 +15,11 @@ or what a gameplay mod needs to do around it.
   by animation tracks. A voice pack can supply voices for scenes from other
   packs. An expression pack can use the game's own facial clips to give those
   same scenes new facial performances.
-- **Gameplay add-on.** A mod that decides when to start a session and what
-  happens in the game because of it. For example, HZoi supplies animation
-  scenes, while HZoi Gameplay handles invitations, witnesses, and relationship
-  changes. An add-on can use compatible scenes from any installed pack.
+- **Gameplay add-on.** A mod that starts sessions, adds controls, or reacts
+  to what happens during play. HZoi supplies scenes. HZoi Gameplay starts
+  encounters through invitations. Barrier Protection adds a condom toggle,
+  and Pregnancy can react to an encounter started by the player or another
+  add-on. [Working examples and source code](../examples/addon/README.md)
 - **Pack manifest and declaration.** The manifest is the pack's index. It
   identifies its scenes, shared sounds, and other data files. A declaration is
   a record with a specific purpose, such as a voice set or furniture profile.
@@ -33,6 +34,9 @@ or what a gameplay mod needs to do around it.
   together, switch to a sexual activity, and return to the sitting idle in
   one session. SceneZOI keeps the roster, bindings, placement, and progress
   as the session moves through those scenes.
+- **Focused session.** The session involving the Zoi the player currently
+  controls. Scene Mode follows that Zoi. Other sessions can run in the
+  background. [Switching the controlled Zoi](group-support.md#active-session-safeguards)
 - **Scene, or node.** One entry in a pack, with a stable ID and its own JSON
   file. It describes what plays at that point in the session, including the
   tracks, participants, timing, and any expressions, task changes, or navigation.
@@ -69,6 +73,16 @@ or what a gameplay mod needs to do around it.
   loops for an add-on's plan and plays any authored transitions on the route.
   A hub used only to connect the route adds no idle wait. See
   [Autonomous scenes](addons.md#autonomous-scenes).
+- **Navigation priority.** The order of a link's button in the scene menu.
+  Lower numbers appear first. An omitted `priority` counts as zero. Ties
+  sort by rating (General, Suggestive, Explicit, then unclassified) and then
+  by the caption in the player's language.
+  [Order the navigation buttons](authoring.md#order-the-navigation-buttons)
+- **Start origin.** A session's `start_origin` records how it began. A player
+  invitation and an autonomous invitation can both launch the same staged
+  encounter. HZoi Gameplay records which happened in `addon_context`. Turning
+  Auto on or off later leaves the origin intact.
+  [Start origin fields](addons.md#events-and-ownership)
 
 ## Tasks, goals, and stages
 
@@ -81,8 +95,10 @@ or what a gameplay mod needs to do around it.
   [Scene tasks](scene-tasks.md) and the [shared Excitement definition](../packs/scenezoi/tasks/excitement.json).
 - **Completion.** When a task actually reaches its maximum, SceneZOI resets
   its meter and emits `task_completed`. The shared Excitement task supplies
-  `orgasm` as its `completion_event` label. Use the completion event to count
-  what actually happened, even after the meter resets.
+  `orgasm` as its `completion_event` label. The event includes the completing
+  Zoi and the scene's actions at that instant, even if the completion leads
+  straight into a different scene.
+  [How Pregnancy identifies the pair](gameplay-mod-ideas.md#identify-the-right-completion)
 - **Goal.** An add-on's requested number of additional completions for a
   specific Zoi and task. For instance, an encounter can set one Excitement
   completion as the goal for each participant. One Zoi completing twice
@@ -104,10 +120,11 @@ or what a gameplay mod needs to do around it.
   facts such as `eye_contact` in `tags`. Put a role's posture such as
   `kneeling` in `participant_tags`. Propose new shared tag definitions in
   [SceneZOI's tag dictionary](../packs/scenezoi/metadata/tags.json).
-- **Action.** A directed activity record. It names the action type, the actor,
-  the target, and optionally the performer if useful. For a mutual hug, use
-  a record in each direction. The performer field lets authors describe who
-  does the active movement when that differs from the action's actor. See
+- **Directed action (actor, target, performer).** The `actor` and `target`
+  identify who does what to whom in one action record. The optional
+  `performer` identifies who drives the movement, which can be the target.
+  A mutual hug needs a record in each direction. In a group scene, read the
+  roles on the relevant action to find the pair involved. See
   [scene metadata](scene-metadata.md#scene-fields) and the
   [shared action definitions](../packs/scenezoi/metadata/actions.json).
 - **Content rating.** Each action definition sets `content_rating` to
@@ -233,24 +250,16 @@ pauses or fast-forwards the session with the game. Slowing an animation to
   `attachment_rest_rotations`. A compatible track takes priority.
   [Ported clips without an attachment track](appearance-variants.md#ported-clips-without-an-attachment-track)
 - **Attachment variant override.** An integration's temporary choice for a
-  participant's attachment slot. The replacement-only option follows the
-  participant through navigation and activates where a compatible base
-  attachment occupies that slot.
+  participant's attachment slot. With `replace_existing = true`, a body-region
+  replacement needs a compatible base attachment and a matching skeleton.
+  If the skeleton differs, SceneZOI uses the next compatible attachment. The
+  override can apply again when the Zoi returns to a compatible scene.
   [Attachment overrides](appearance-variants.md#temporary-attachment-variants-from-integrations)
 - **Scene Mode panel action.** A button or toggle supplied by a gameplay
   add-on. It appears in a dock outside the full panel's right edge and moves
-  and hides with it. [Panel actions](addon-controls.md#scene-mode-panel-actions)
-- **Participant policy.** A switch that SceneZOI evaluates for each eligible
-  Zoi from the current scene's actions. An add-on can bind UI controls to it
-  and automatically select a compatible body-region replacement. A policy can
-  keep manual choices for specific pairs and report a gameplay value even if
-  the replacement mesh cannot play.
-  [Policy API](addons.md#participant-action-policies) ·
-  [Barrier Protection example](../examples/addon/README.md#scenezoi-barrier-protection)
-- **Session speech.** A shared queue for native speech bubbles submitted by
-  gameplay add-ons. A single exchange can include several speakers and pause
-  specified scene tasks until the conversation finishes.
-  [Conversation guide](session-speech.md)
+  and hides with it. An add-on can supply its own icon and request a group
+  that expands into a named list for multiple participants.
+  [Panel artwork and layout](addon-controls.md#supply-your-own-icon-dial-and-group-layout)
 - **Preflight and reservation.** A preflight (`validate_start`) checks
   whether the session can start with the current roster, content and venue.
   SceneZOI rechecks availability during preparation and makes the actual
@@ -264,3 +273,39 @@ pauses or fast-forwards the session with the game. Slowing an animation to
   the handoff. `session_started` confirms the animation actually began, and
   `session_ended` provides its outcome. See [Add-on authoring](addon-authoring.md)
   and the [API reference](addons.md).
+
+## When add-ons share a session
+
+- **Observer and event snapshot.** An observer subscribes to events such as
+  `node_entered` or `task_completed`, including in sessions another mod
+  started. Each event carries a copy of the relevant facts at that moment.
+  Read that copy when a consequence depends on which action was playing.
+  A later `get_session` call gives the current state.
+  [Observe sessions from any add-on](gameplay-mod-ideas.md#listen-to-sessions-from-any-add-on)
+- **Integration capability and lease.** An add-on registers for capabilities
+  such as `panel` to add a button or `presentation` to queue speech in
+  another add-on's session. The SDK renews that registration while it runs.
+  When the lease expires, SceneZOI releases that add-on's temporary controls.
+  [Cooperation between add-ons](addon-controls.md#cooperation-between-independent-add-ons)
+- **Participant policy and committed state.** A rule that sets a switch for
+  each eligible Zoi. Barrier Protection's **AUTO** dial lets the rule choose
+  protection from the scene's actions. To find out if a condom counted at
+  task completion, Pregnancy reads the wearer's confirmed `on` value from
+  that event. Protection can count even if a skeleton mismatch leaves the
+  original mesh on screen. A missing wearer or policy means the state is
+  unknown. [Read the condom state](gameplay-mod-ideas.md#read-the-condom-state) ·
+  [Barrier Protection source example](../examples/addon/README.md#scenezoi-barrier-protection)
+- **Pair scope and policy delegate.** A pair-scoped choice belongs to one
+  wearer and one partner for the session. In a three-Zoi scene, the same
+  wearer can have a different agreement with each partner. A delegate is an
+  add-on the policy owner authorizes to request changes. For example,
+  Barrier Protection lets Pregnancy apply a pair's
+  decision. Other observers can read the result without that permission.
+  [Policy scopes and delegation](addons.md#delegate-a-policy-change)
+- **Session speech and exchange.** An exchange is one or more ordered speech
+  bubbles submitted together. Add-ons share a queue for the focused session.
+  Higher speech priorities go first among waiting exchanges. For example,
+  Pregnancy's protection conversation (100) can go ahead of HZoi Gameplay's
+  waiting witness reaction (50). A **task hold** can keep the pair's
+  Excitement meters from advancing or completing while the animation
+  continues. [Conversation guide and examples](session-speech.md)

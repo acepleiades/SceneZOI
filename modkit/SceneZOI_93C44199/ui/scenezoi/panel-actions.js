@@ -1,25 +1,30 @@
 (function () {
     'use strict';
-    // The only icon markup accepted by this view is supplied by SceneZOI.
-    var condomIcon = '<svg width="56" height="42" viewBox="0 0 48 36" aria-hidden="true">' +
-        '<path fill="#fff" fill-rule="evenodd" transform="rotate(-27 24 18)" d="' +
-        'M2 18a22 12 0 1 0 44 0a22 12 0 1 0-44 0Z ' +
-        'M5 17a19 9.5 0 1 0 38 0a19 9.5 0 1 0-38 0Z ' +
-        'M6.4 17a17.6 8.15 0 1 0 35.2 0a17.6 8.15 0 1 0-35.2 0Z ' +
-        'M17 20.7c2.3-1.3 2.8-2.4 3.2-4.1c.4-1.8 1.7-3.5 3.8-3.5s3.4 1.7 3.8 3.5' +
-        'c.4 1.7.9 2.8 3.2 4.1c-2.8-.4-4.2-1.8-4.8-3.7c-.4-1.4-1.2-2.5-2.2-2.5' +
-        's-1.8 1.1-2.2 2.5c-.6 1.9-2 3.3-4.8 3.7Z"/></svg>';
-    function buttonNode(row, click, barrier) {
+    function iconNode(glyph) {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 48 36');
+        svg.setAttribute('aria-hidden', 'true');
+        var path = document.createElementNS(ns, 'path');
+        path.setAttribute('fill', '#fff');
+        path.setAttribute('fill-rule', 'evenodd');
+        if (glyph.rotation) path.setAttribute('transform', 'rotate(' + glyph.rotation + ' 24 18)');
+        path.setAttribute('d', glyph.path);
+        svg.appendChild(path);
+        return svg;
+    }
+
+    function buttonNode(row, click) {
         var button = document.createElement('button');
         var status = null;
         button.type = 'button';
         button.setAttribute('data-panel-action', String(row.id));
-        if (row.icon || row.show_state) {
-            var dial = barrier && !row.icon && row.show_state;
+        if (row.icon || row.show_state || row.control_style === 'dial') {
+            var dial = row.control_style === 'dial';
             var caption = document.createElement('span');
             caption.className = 'addon-action-caption';
-            if (row.icon === 'condom') {
-                caption.innerHTML = condomIcon;
+            if (row.icon) {
+                caption.appendChild(iconNode(row.glyph));
                 button.setAttribute('data-panel-icon', row.icon);
             } else caption.textContent = row.label;
             button.appendChild(caption);
@@ -63,14 +68,14 @@
         window.requestAnimationFrame(function () { window.requestAnimationFrame(callback); });
     }
 
-    function bottomGroup(container, row, named, barrier, groups) {
+    function bottomGroup(container, row, named, adaptive, groups) {
         if (row.group === undefined) return container;
         var group = groups[row.group];
         if (!group) {
             group = document.createElement('div');
             group.className = 'addon-action-group';
             group.setAttribute('role', 'group');
-            if (barrier) group.setAttribute('data-panel-group', 'barrier');
+            if (adaptive) group.setAttribute('data-panel-group', 'adaptive');
             if (named && row.group_label) {
                 var caption = document.createElement('div');
                 caption.className = 'addon-action-group-label';
@@ -188,15 +193,15 @@
                     var bottomRows = rows.filter(function (row) { return row.dock === 'bottom'; });
                     var grouped = bottomRows.filter(function (row) { return row.group !== undefined; });
                     var named = grouped.some(function (row) { return row.group !== grouped[0].group; });
-                    var barriers = new Set(grouped.filter(function (row) { return row.icon === 'condom'; })
+                    var adaptiveGroups = new Set(grouped.filter(function (row) { return row.group_layout === 'adaptive'; })
                         .map(function (row) { return row.group; }));
-                    var solo = barriers.size === 1 && bottomRows.every(function (row) { return barriers.has(row.group); });
-                    if (bottom) bottom.setAttribute('data-panel-layout', barriers.size > 1 ? 'full' : solo ? 'solo' : 'default');
+                    var solo = adaptiveGroups.size === 1 && bottomRows.every(function (row) { return adaptiveGroups.has(row.group); });
+                    if (bottom) bottom.setAttribute('data-panel-layout', adaptiveGroups.size > 1 ? 'full' : solo ? 'solo' : 'default');
                     var groups = Object.create(null);
                     buttons = rows.map(function (row) {
-                        var barrier = row.dock === 'bottom' && barriers.has(row.group);
-                        var target = row.dock === 'bottom' && bottom ? bottomGroup(bottom, row, named, barrier, groups) : container;
-                        var control = buttonNode(row, click, barrier);
+                        var adaptive = row.dock === 'bottom' && adaptiveGroups.has(row.group);
+                        var target = row.dock === 'bottom' && bottom ? bottomGroup(bottom, row, named, adaptive, groups) : container;
+                        var control = buttonNode(row, click);
                         target.appendChild(control.button);
                         return control;
                     });
@@ -225,7 +230,7 @@
                 if ((layoutChanged || topChanged || bottomChanged) && options.changed) options.changed();
             }
             function decode(packet, generation) {
-                if (typeof packet !== 'string' || packet.length > 200000) return null;
+                if (typeof packet !== 'string' || packet.length > 600000) return null;
                 var fields = packet.split('|');
                 if (fields.length !== 8 || fields[0] !== 'SZ2' || !/^(?:[0-9a-f]{2})+$/i.test(fields[7])) return null;
                 var ack = Number(fields[5]), binding = Number(fields[6]);
@@ -237,10 +242,28 @@
                         (row.dock !== undefined && row.dock !== 'bottom') ||
                         (row.group !== undefined && !Number.isSafeInteger(row.group)) ||
                         (row.group_label !== undefined && typeof row.group_label !== 'string') ||
-                        (row.icon !== undefined && row.icon !== 'condom') ||
+                        (row.icon !== undefined && (typeof row.icon !== 'string' || !/^[a-z][a-z0-9_.-]{0,95}$/.test(row.icon))) ||
+                        (row.control_style !== undefined && !['icon_toggle', 'dial'].includes(row.control_style)) ||
+                        (row.group_layout !== undefined && row.group_layout !== 'adaptive') ||
                         (row.policy_toggle !== undefined && (row.policy_toggle !== true || typeof row.pressed !== 'boolean')) ||
                         (row.show_state !== undefined && (row.show_state !== true || typeof row.pressed !== 'boolean'));
                 })) return null;
+                var icons = new Map();
+                for (var row of rows) {
+                    if (row.glyph !== undefined) {
+                        var glyph = row.glyph;
+                        if (!row.icon || icons.has(row.icon) || !glyph || typeof glyph.path !== 'string' ||
+                            glyph.path.length > 1024 || !/^[Mm][MmZzLlHhVvCcSsQqTtAaEe0-9., +\\-]+$/.test(glyph.path) ||
+                            (glyph.rotation !== undefined && (!Number.isFinite(glyph.rotation) || Math.abs(glyph.rotation) > 180))) return null;
+                        icons.set(row.icon, glyph);
+                    }
+                }
+                for (var row of rows) {
+                    if (row.icon) {
+                        if (!icons.has(row.icon)) return null;
+                        row.glyph = icons.get(row.icon);
+                    }
+                }
                 return {client:fields[1], sequence:Number(fields[2]), revision:Number(fields[3]), token:fields[4],
                     ack:ack, binding:binding, rows:rows, payload:fields[7], generation:generation};
             }

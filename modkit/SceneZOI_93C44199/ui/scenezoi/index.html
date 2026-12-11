@@ -96,12 +96,12 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 #scene-addon-bottom-actions[data-panel-layout="full"] { padding: 9px 6px; }
 .addon-action-group { flex: 0 0 auto; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .addon-action-group + .addon-action-group { border-top: 1px solid #bfbfbf; padding-top: 5px; }
-.addon-action-group[data-panel-group="barrier"] { align-items: center; gap: 5px; }
+.addon-action-group[data-panel-group="adaptive"] { align-items: center; gap: 5px; }
 #scene-addon-bottom-actions[data-panel-layout="full"] .addon-action-group + .addon-action-group {
     margin-top: 4px; padding-top: 9px; }
 .addon-action-group-label { color: #333; font-family: var(--inzoi-font-ui); font-size: 12px;
     font-weight: 600; white-space: normal; overflow-wrap: break-word; }
-.addon-action-group[data-panel-group="barrier"] .addon-action-group-label {
+.addon-action-group[data-panel-group="adaptive"] .addon-action-group-label {
     max-width: 100%; text-align: center; }
 #scene-addon-bottom-actions button { flex: 0 0 auto; width: 100%; min-height: 31px; padding: 4px 7px;
     cursor: pointer; font-family: var(--inzoi-font-ui); font-size: 13px; line-height: 1.2;
@@ -125,16 +125,16 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 #scene-addon-bottom-actions button[aria-pressed="true"] { background: #f6c7da; border-color: #c08ca4; color: #3f2632; }
 #scene-addon-bottom-actions button:hover { border-color: #675261; }
 #scene-addon-bottom-actions button:focus-visible { outline: 2px solid #945774; outline-offset: -2px; }
-#scene-addon-bottom-actions button[data-panel-icon="condom"] {
+#scene-addon-bottom-actions button[data-panel-icon] {
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 1px; width: 74px; height: 74px; padding: 4px; border: 1px solid #fff;
     border-radius: 8px; color: #fff; background: #686a71; box-shadow: 0 2px 6px rgba(0,0,0,.32); }
-#scene-addon-bottom-actions button[data-panel-icon="condom"][aria-pressed="true"] { background: #bd3f71; }
-#scene-addon-bottom-actions button[data-panel-icon="condom"]:hover { box-shadow: 0 0 0 2px rgba(255,255,255,.42); }
-#scene-addon-bottom-actions button[data-panel-icon="condom"] .addon-action-caption svg { width: 56px; height: 42px; }
-#scene-addon-bottom-actions button[data-panel-icon="condom"] .addon-action-state {
+#scene-addon-bottom-actions button[data-panel-icon][aria-pressed="true"] { background: #bd3f71; }
+#scene-addon-bottom-actions button[data-panel-icon]:hover { box-shadow: 0 0 0 2px rgba(255,255,255,.42); }
+#scene-addon-bottom-actions button[data-panel-icon] .addon-action-caption svg { width: 56px; height: 42px; }
+#scene-addon-bottom-actions button[data-panel-icon] .addon-action-state {
     border: 0; padding: 0; font-size: 13px; font-weight: 700; color: #fff; }
-#scene-addon-bottom-actions .addon-action-group[data-panel-group="barrier"] button[data-panel-dial="true"] {
+#scene-addon-bottom-actions button[data-panel-dial="true"] {
     justify-content: center; gap: 5px; width: 76px; min-height: 21px; padding: 2px 3px;
     border: 0; border-radius: 5px; color: #fff; font-size: 11px; font-weight: 700;
     background: transparent url("icons/auto-backdrop.png") center no-repeat;
@@ -147,7 +147,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 [data-panel-dial="true"][aria-pressed="true"] .addon-action-dial { justify-content: flex-end; background: #bd3f71; }
 .addon-action-dial-thumb { display: block; flex: 0 0 10px; width: 10px; height: 10px;
     border-radius: 50%; background: #fff; }
-#scene-addon-bottom-actions button[data-panel-icon="condom"]:focus-visible,
+#scene-addon-bottom-actions button[data-panel-icon]:focus-visible,
 #scene-addon-bottom-actions button[data-panel-dial="true"]:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 #scene-addon-bottom-actions button[data-policy-feedback="true"]:disabled { opacity: 1; }
 #scene-footer { display: flex; align-items: center; justify-content: space-between; flex: 0 0 auto;

@@ -21,7 +21,7 @@ function element() {
         appendChild(child) { this.children.push(child); },
     };
 }
-const document = {activeElement: null, createElement: element};
+const document = {activeElement: null, createElement: element, createElementNS: element};
 context.document = document;
 const container = element();
 const bottom = element();
@@ -107,8 +107,8 @@ async function verify() {
     await poll();
     assert(container.children[0].disabled);
     const guarded = {dock:'bottom', show_state:true, enabled:true, group:101, group_label:'Test <Zoi>'};
-    const barrier = {...guarded, id:101, ticket:102, icon:'condom', label:'Barrier protection', pressed:true};
-    const auto = {...guarded, id:103, ticket:104, label:'AUTO', pressed:false};
+    const barrier = {...guarded, id:101, ticket:102, icon:'wardrobe.badge', control_style:'icon_toggle', group_layout:'adaptive', glyph:{path:'M2 2L30 3L2 32Z',rotation:-27}, label:'Barrier protection', pressed:true};
+    const auto = {...guarded, id:103, ticket:104, label:'AUTO', control_style:'dial', pressed:false};
     const generic = {...action, dock:'bottom', show_state:true};
     response = {value: frame([generic])};
     await poll();
@@ -119,15 +119,14 @@ async function verify() {
     assert.equal(bottom.style.display, 'flex');
     assert.equal(bottom.getAttribute('data-panel-layout'), 'solo');
     const one = bottom.children[0];
-    assert.equal(one.getAttribute('data-panel-group'), 'barrier');
+    assert.equal(one.getAttribute('data-panel-group'), 'adaptive');
     assert.equal(one.children.length, 2, 'One participant needs no name header');
     assert.equal(one.children[0].getAttribute('aria-label'), 'Barrier protection — Test <Zoi>');
-    assert.equal(one.children[0].getAttribute('data-panel-icon'), 'condom');
-    const approvedIcon = one.children[0].children[0].innerHTML;
-    assert.match(approvedIcon, /^<svg/);
-    const iconContours = approvedIcon.match(/<path\b[^>]*>/g);
-    assert.equal(iconContours.length, 1, 'The rim and reservoir use a single tilted silhouette');
-    assert.match(iconContours[0], /transform="rotate\(-[1-9]\d* /);
+    assert.equal(one.children[0].getAttribute('data-panel-icon'), 'wardrobe.badge');
+    const silhouette = one.children[0].children[0].children[0];
+    assert.equal(silhouette.children.length, 1, 'The pack supplies a single rotated path');
+    const approvedIcon = silhouette.children[0].getAttribute('d');
+    assert.match(silhouette.children[0].getAttribute('transform'), /^rotate\(-27 24 18\)$/);
     assert.equal(one.children[0].children[1].textContent, 'ON');
     assert.equal(one.children[1].getAttribute('data-panel-dial'), 'true');
     assert.equal(one.children[1].children[0].textContent, 'AUTO');
@@ -135,7 +134,7 @@ async function verify() {
     assert.equal(one.children[1].children[1].className, 'addon-action-dial');
     assert.equal(one.children[1].children[1].children[0].className, 'addon-action-dial-thumb');
     const ungrouped = {...action, id:3, ticket:8, enabled:true};
-    const second = {...barrier, id:201, ticket:202, group:201, group_label:'Partner', pressed:false};
+    const second = {...barrier, glyph:undefined, id:201, ticket:202, group:201, group_label:'Partner', pressed:false};
     const secondAuto = {...auto, id:203, ticket:204, group:201, group_label:'Partner', pressed:true};
     response = {value: frame([ungrouped, barrier, auto, second, secondAuto])};
     await poll();
@@ -144,8 +143,8 @@ async function verify() {
     assert.equal(bottom.children.length, 2);
     assert.equal(bottom.children[0].children[0].textContent, 'Test <Zoi>', 'Group captions are plain text');
     assert.equal(bottom.children[1].children[0].textContent, 'Partner');
-    assert.equal(bottom.children[1].children[1].children[0].innerHTML, approvedIcon,
-      'Protection states share the same approved silhouette');
+    assert.equal(bottom.children[1].children[1].children[0].children[0].children[0].getAttribute('d'), approvedIcon,
+      'Both participants use the same registered artwork');
     assert.equal(bottom.children[1].children[1].children[1].textContent, 'OFF');
     assert.equal(bottom.children[1].children[2].getAttribute('data-panel-dial'), 'true');
     assert.equal(bottom.children[1].children[2].getAttribute('aria-pressed'), 'true');
@@ -178,6 +177,19 @@ async function verify() {
     await poll();
     assert.equal(bottom.style.display, 'flex');
     assert.equal(bottom.getAttribute('data-panel-layout'), 'solo', 'A fresh single-wearer session uses standalone controls');
+    const star = {path:'M24 0L30 12H46L33 21L38 36L24 26L10 36L15 21L2 12H18Z'};
+    const badge = {...barrier, group_layout:undefined, icon:'dance_badge.star', glyph:star, control_style:'icon_toggle'};
+    const dial = {...auto, control_style:'dial'};
+    response = {value: frame([badge, dial])};
+    await poll();
+    assert.equal(bottom.getAttribute('data-panel-layout'), 'default', 'Artwork alone cannot choose a layout');
+    assert.equal(bottom.children[0].children[1].getAttribute('data-panel-dial'), 'true');
+    badge.group_layout = 'adaptive';
+    response = {value: frame([badge, dial, {...badge, glyph:undefined, id:201, ticket:202, group:201}])};
+    await poll();
+    assert.equal(bottom.getAttribute('data-panel-layout'), 'full');
+    const secondBadge = bottom.children[1].children[1];
+    assert.equal(secondBadge.children[0].children[0].children[0].getAttribute('d'),star.path);
     const beforeHide = layoutChanges;
     state.keepBottom = false;
     state.playing = false;

@@ -45,7 +45,12 @@ register `panel` and `attachments` to bind controls to a policy provided by
 your add-on. The host handles the toggle and publishes the committed state
 in events. Barrier Protection shows the grouped button and dial, the per-pair
 controls, and the policy that swaps a compatible male genital attachment.
-Pregnancy shows how another add-on can read that state and act on it.
+Pregnancy shows how another add-on can read that state and act on it. Check
+`features.panel_action_presentation` to use a pack-owned icon, an explicit
+dial or an adaptive group layout. With `features.participant_policy_toggle_scopes`,
+the policy declares how each of its ON and OFF choices follows the pair.
+[Panel declaration and SDK example](../docs/addon-controls.md#supply-your-own-icon-dial-and-group-layout) ·
+[Policy declaration](../docs/addons.md#participant-action-policies)
 [Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection) ·
 [Pregnancy source tour](../examples/addon/README.md#scenezoi-pregnancy)
 

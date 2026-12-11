@@ -14,6 +14,25 @@ local Localization=require('SceneZOI.Localization')
 local Meta=require('SceneZOI.Metadata')
 local Search=require('SceneZOI.SceneSearch')
 local Policies=require('SceneZOI.ParticipantPolicies')
+local function panel_icons(source, warnings)
+ local icons, conflicts = {}, {}
+ for _,doc in ipairs(source.by_kind.panel_icon or {}) do
+  local icon = doc.data
+  local ok, err = pcall(function()
+   V.fields(icon, {"schema_version","id","path","rotation"}, {"schema_version","id","path"})
+   assert(icon.schema_version == 1 and V.id(icon.id):sub(1,#doc.owner+1) == doc.owner..".", "Invalid panel icon ID or version")
+   assert(type(icon.path) == "string" and #icon.path <= 1024 and icon.path:match("^[Mm][MmZzLlHhVvCcSsQqTtAaEe0-9., +%-]+$"), "Invalid panel icon path")
+   if icon.rotation ~= nil then V.number(icon.rotation,-180,180) end
+   local glyph = {path=icon.path, rotation=icon.rotation}
+   if icons[icon.id] and not V.equal(icons[icon.id], glyph) then conflicts[icon.id] = true end
+   assert(not conflicts[icon.id], "Conflicting panel icon: "..icon.id)
+   icons[icon.id] = glyph
+  end)
+  if not ok then warnings[#warnings+1] = doc.source..": "..tostring(err) end
+ end
+ for id in pairs(conflicts) do icons[id] = nil end
+ return icons
+end
 local function load_track(path,duration)
  local asset=assert(UE.UObject.Load(path),"Scene animation is unavailable: "..path)
  local length=asset:GetPlayLength()
@@ -48,6 +67,7 @@ function M.refresh(force)
  data.tasks=TaskData.compile(source)
  local policy_warnings
  data.participant_policies,policy_warnings=Policies.compile(source,data.metadata)
+ data.panel_icons=panel_icons(source,data.warnings)
  for _,warning in ipairs(policy_warnings)do data.warnings[#data.warnings+1]=warning end
  for _,warning in ipairs(data.tasks.warnings)do data.warnings[#data.warnings+1]=warning end
  for _,node in pairs(data.nodes)do

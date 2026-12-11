@@ -17,7 +17,7 @@ package.loaded['SceneZOI.Runtime'] = {
 }
 local policies = {}
 package.loaded['SceneZOI.Catalog'] = {refresh = function() end,
-    get_snapshot = function() return {participant_policies=policies} end}
+    get_snapshot = function() return {participant_policies=policies,panel_icons={['wardrobe.badge']={path='M0 0L4 0L2 4Z'}}} end}
 package.loaded['SceneZOI.SceneSearch'] = {}
 local events, response, published = {}, nil, nil
 inzoi = {cli = {execute = function(command)
@@ -91,26 +91,27 @@ end
 args.action_id = 'overflow'
 assert(call('set_panel_action', args).code == 'panel_action_limit')
 local group = {session_id = session.token, action_id = 'a_protect.11', label = 'Barrier protection',
-    dock = 'bottom', icon = 'condom', show_state = true, pressed = true,
+    dock = 'bottom', icon = 'wardrobe.badge', control_style='icon_toggle', group_layout='adaptive', show_state = true, pressed = true,
     group_id = 'participant.11', group_label = 'First Zoi'}
 assert(call('set_panel_action', group).ok, 'The bottom dock remains available with eight legacy actions')
 local auto = {session_id = session.token, action_id = 'b_auto.11', label = 'AUTO', dock = 'bottom',
     show_state = true, pressed = false, group_id = group.group_id, group_label = group.group_label}
 assert(call('set_panel_action', auto).ok)
 local second = {session_id = session.token, action_id = 'a_protect.12', label = 'Barrier protection',
-    dock = 'bottom', show_state = true, pressed = false, icon = 'condom',
+    dock = 'bottom', show_state = true, pressed = false, icon = 'wardrobe.badge', control_style='icon_toggle', group_layout='adaptive',
     group_id = 'participant.12', group_label = 'Second Zoi'}
 assert(call('set_panel_action', second).ok)
 local grouped = Panel.rows(session)
-assert(#grouped == 11 and grouped[1].icon == 'condom' and grouped[1].dock == 'bottom'
+assert(#grouped == 11 and grouped[1].icon == 'wardrobe.badge' and grouped[1].dock == 'bottom'
     and grouped[1].pressed == true and grouped[1].show_state == true)
+assert(grouped[1].glyph.path == 'M0 0L4 0L2 4Z' and not grouped[2].glyph)
 assert(grouped[1].group == grouped[3].group and grouped[1].group ~= grouped[2].group,
     'Actions group by participant independently of action-ID ordering')
 assert(grouped[1].group_label == 'First Zoi' and grouped[2].group_label == 'Second Zoi')
 assert(not grouped[4].dock and not grouped[4].policy_toggle, 'Default actions retain their existing wire format')
 group.icon = '<svg></svg>'
 assert(not call('set_panel_action', group).ok)
-group.icon = 'condom'
+group.icon = 'wardrobe.badge'
 group.dock = 'top'
 assert(not call('set_panel_action', group).ok)
 group.dock = 'bottom'

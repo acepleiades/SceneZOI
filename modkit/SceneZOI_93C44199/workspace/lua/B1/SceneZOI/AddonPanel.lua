@@ -92,7 +92,20 @@ function M.set(session, owner, args, policy_control)
         assert(args.group_id, "Panel action group labels require a group ID")
         label(args.group_label)
     end
-    if args.icon ~= nil then assert(dock == "bottom" and args.icon == "condom", "Invalid panel action icon") end
+    local glyph
+    if args.icon ~= nil then
+        assert(dock == "bottom", "Panel icons require the bottom dock")
+        glyph = (require("SceneZOI.Catalog").get_snapshot().panel_icons or {})[V.id(args.icon)]
+        assert(glyph and args.control_style == "icon_toggle", "Expected a registered icon for an icon toggle")
+    end
+    if args.control_style ~= nil then
+        assert(dock == "bottom" and type(args.pressed) == "boolean", "Control styles require a bottom-dock toggle")
+        assert(args.control_style == "icon_toggle" and args.icon or args.control_style == "dial" and not args.icon,
+            "Invalid toggle style or icon")
+    end
+    if args.group_layout ~= nil then
+        assert(args.group_layout == "adaptive" and args.group_id, "Adaptive layout requires a bottom-dock group")
+    end
     if args.show_state ~= nil then V.boolean(args.show_state) end
     assert(not args.show_state or dock == "bottom" and args.pressed ~= nil, "State labels require a bottom-dock toggle")
     if args.enabled ~= nil then V.boolean(args.enabled) end
@@ -110,7 +123,8 @@ function M.set(session, owner, args, policy_control)
     end
     local values = {label = title, enabled = args.enabled ~= false, content_rating = args.content_rating,
         dock = dock, group = args.group_id and (owner .. "|" .. args.group_id), group_label = args.group_label,
-        icon = args.icon, show_state = args.show_state == true or nil, policy_control = policy_control}
+        icon = args.icon, glyph = glyph, control_style = args.control_style, group_layout = args.group_layout,
+        show_state = args.show_state == true or nil, policy_control = policy_control}
     if not policy_control then values.pressed = args.pressed end
     if not (previous and V.equal(previous.values, values)) then
         last_ticket = last_ticket + 1
@@ -139,14 +153,18 @@ function M.rows(session, chooser)
                 rows[#rows + 1] = {id = action.id, ticket = action.ticket, label = values.label, pressed = pressed,
                     enabled = interactive and enabled(session, values, chooser), order = owner .. "|" .. id,
                     dock = values.dock == "bottom" and "bottom" or nil, group = values.group, group_label = values.group_label,
-                    icon = values.icon, show_state = values.show_state, policy_toggle = values.policy_control and true or nil}
+                    icon = values.icon, glyph = values.glyph, control_style = values.control_style, group_layout = values.group_layout,
+                    show_state = values.show_state, policy_toggle = values.policy_control and true or nil}
             end
         end
     end)
     table.sort(rows, function(a, b) return a.order < b.order end)
-    local group_ids = {}
+    local group_ids, sent_icons = {}, {}
     for _, row in ipairs(rows) do
         row.order = nil
+        if row.glyph then
+            if sent_icons[row.icon] then row.glyph = nil else sent_icons[row.icon] = true end
+        end
         if row.group then
             group_ids[row.group] = group_ids[row.group] or row.id
             row.group = group_ids[row.group]

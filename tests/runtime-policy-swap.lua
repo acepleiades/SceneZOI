@@ -217,7 +217,7 @@ Events.flush()
 assert(not row().on and row().auto and row().active_pair_defaults['2'] and not row().change)
 print('Pair defaults passed: delegated receipts, soft AUTO state, explicit swap preemption and owner AUTO restoration.')
 
-rule.id, rule.player_scope = policy, {pair_actions={'hug'}}
+rule.id, rule.player_scope = policy, {pair_actions={'hug'},on='pair',off='by_action'}
 current.participants[3] = {id='3',role='third',body='female'}
 current.participant_ids[3] = '3'
 current.participant_policy_modes = {[policy]={}}

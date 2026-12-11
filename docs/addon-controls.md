@@ -240,13 +240,9 @@ hides the group label when there is only one group. Use two distinct
 
 With a boolean `pressed`, pass `show_state = true` to show **ON** or **OFF**.
 The active button is pink and the inactive button is gray. A bottom action
-can use the built-in `icon = "condom"` to display a barrier icon. Its `label`
-is used for the tooltip and accessible name. When all bottom-dock actions
-belong to a single barrier group, it appears at the bottom right without a
-surrounding panel. Multiple
-barrier groups appear in a fixed-width scrolling panel with the same height
-as Scene Mode and one name per group. A companion toggle with
-`show_state = true` in a barrier group is rendered as a labeled dial.
+can use its own icon and an adaptive group layout. Its `label` supplies
+the tooltip and accessible name.
+[Custom icons and layouts](#supply-your-own-icon-dial-and-group-layout)
 
 For an add-on-managed action, the registered client receives its clicks. Match the event's
 `session_id` and `panel_action.action_id`, apply your gameplay rule, then send
@@ -272,10 +268,50 @@ add-on-managed actions.
 
 **SceneZOI Barrier Protection** gives each wearer a button and an AUTO dial
 with a shared group ID. It registers them when the policy's `visible` field
-becomes true. Version 1.1.1 passes `content_rating = "EXPLICIT"` for each
+becomes true. It passes `content_rating = "EXPLICIT"` for each
 control, so the dock shows them only during explicit scenes. The policy can
 retain pair choices while the controls are hidden.
-[Barrier Protection button code](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.1.1/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L56)
+[Barrier Protection button code](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L56)
+
+### Supply your own icon, dial and group layout
+
+Check for `features.panel_action_presentation == 1`. Register a `panel_icon`
+in the pack manifest's `data_files`, for example
+`{"kind":"panel_icon","file":"icons/star.json"}`. Give the icon an ID in the
+pack's namespace and a single SVG path on a **48 × 36** canvas.
+
+```json
+{
+  "schema_version": 1,
+  "id": "dance_badge.star",
+  "path": "M24 0L30 12H46L33 21L38 36L24 26L10 36L15 21L2 12H18Z"
+}
+```
+
+SceneZOI fills the path in white with the even-odd fill rule. Use up to
+1,024 ASCII characters of path commands and coordinates, starting with
+`M` or `m`. An optional `rotation` in degrees (−180 to 180) turns the
+art around the center. Package the JSON alongside the add-on's other
+declarations. When porting a 1.9.1 control, replace the old `condom` shorthand
+with your own icon ID and request each control's style and group layout.
+
+The following fragment uses the existing `set_panel_action` operation.
+
+```lua
+request(owner, "set_panel_action", {
+    session_id = session_id, action_id = "badge." .. participant_id,
+    label = "Dance badge", dock = "bottom", pressed = enabled, show_state = true,
+    icon = "dance_badge.star", control_style = "icon_toggle",
+    group_id = "dancer." .. participant_id, group_label = name, group_layout = "adaptive",
+})
+```
+
+Give the companion control another action ID,
+the same group, `control_style = "dial"`, a localized label and a boolean
+`pressed`. Omit its icon. A policy-bound control also supplies the existing
+`policy_control` fields. A lone adaptive group uses no surrounding panel.
+Multiple adaptive groups get a fixed-width scrolling panel that follows
+Scene Mode's height. Omitting `group_layout` uses the ordinary dock.
 
 ## Session conversations
 
