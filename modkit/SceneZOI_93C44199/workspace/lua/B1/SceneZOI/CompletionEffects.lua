@@ -11,8 +11,38 @@ function M.prepare(ctx,session)
  session.completion_effects=ctx;return true
 end
 function M.ready(ctx)return ctx.session~=nil end
-function M.enter(ctx)end
 local function key(p)return p.participant_role..'|'..p.task.id..'|'..p.participant_id end
+local function specification(session,role,task)
+ return ((session.node.completion_responses or {})[role]or {})[task]
+end
+local function start_shake(ctx,person,spec)
+ local old=ctx.shakes[person.id]
+ if old then
+  local ok,err=pcall(Bones.restore,old)
+  if not ok then warning(ctx,err);return end
+ end
+ ctx.shakes[person.id]={participant=person,spec=spec,start=ctx.session.clock.game_elapsed}
+end
+function M.routed_shake(ctx,route)
+ if not ctx then return end
+ local session=ctx.session
+ local spec=specification(session,route.participant_role,route.task_id)
+ if not spec or not spec.enabled or not spec.shake or not spec.shake.during_transition then return end
+ local person=(session.bindings or {})[route.participant_role]
+ local id=route.participant_id..'|'..route.task_id
+ local index=route.completion_index
+ if person and person.id==route.participant_id and type(index)=='number' and index>(ctx.seen[id]or 0)then
+  return {participant=person,spec=spec.shake,id=id,index=index}
+ end
+end
+function M.enter(ctx)
+ local pending=ctx.pending_shake
+ ctx.pending_shake=nil
+ if not pending then return end
+ ctx.seen[pending.id]=pending.index
+ ctx.starts=ctx.starts+1
+ start_shake(ctx,pending.participant,pending.spec)
+end
 function M.trigger(ctx,payloads)
  if not ctx then return end
  local s=ctx.session
@@ -21,17 +51,13 @@ function M.trigger(ctx,payloads)
  table.sort(candidates,function(a,b)return key(a)<key(b)end)
  for _,p in ipairs(candidates)do
   local person=(s.bindings or {})[p.participant_role]
-  local spec=((s.node.completion_responses or {})[p.participant_role]or {})[p.task.id]
+  local spec=specification(s,p.participant_role,p.task.id)
   local id=p.participant_id..'|'..p.task.id
   local index=p.task.completion_index
   if person and person.id==p.participant_id and p.task.completed and spec and spec.enabled and
    type(index)=='number'and index>(ctx.seen[id]or 0)then
    ctx.seen[id]=index;ctx.starts=ctx.starts+1
-   if spec.shake then
-    local old=ctx.shakes[person.id]
-    if old then local ok,err=pcall(Bones.restore,old);if not ok then warning(ctx,err)else ctx.shakes[person.id]=nil end end
-    if not ctx.shakes[person.id]then ctx.shakes[person.id]={participant=person,spec=spec.shake,start=s.clock.game_elapsed}end
-   end
+   if spec.shake then start_shake(ctx,person,spec.shake)end
    -- One scene clock: never stack multipliers or restart an in-flight response.
    if spec.slowdown and not ctx.motion then
     ctx.motion=Motion.new(spec.slowdown,s.node.movement_timing,s.duration,s.clock.elapsed)
@@ -83,6 +109,7 @@ function M.guard(ctx)
 end
 local function release(ctx,strict)
  ctx.motion=nil
+ ctx.pending_shake=nil
  if ctx.session and ctx.session.clock then
   local clock=ctx.session.clock
   clock:advance(0,clock.scale,clock.modifier or 1)

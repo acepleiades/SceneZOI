@@ -371,13 +371,14 @@ destination finished preparing. Use normal lifecycle events for that result.
 [API events](addons.md)
 
 For an authored orgasm animation, use a [transition](transitions.md) as the
-destination. For slowdown and shaking over the current loop, use
-[procedural responses](completion-effects.md) instead. A qualifying authored
-route takes priority over those procedural effects.
+destination. Configure slowdown and shaking over the current loop through
+[procedural responses](completion-effects.md). An authored route takes priority.
+The source loop can opt into shaking during its authored transition by setting
+`during_transition` on its completion shake.
 
 ## Procedural completion responses
 
-Use scene-local `movement_timing` and `completion_responses` to animate a response when a task completes. Existing completion reset/events/sounds remain independent. Authored routes have priority; otherwise content may enable a synchronized slowdown, a general fallback without timing, and independently owned bone oscillation. See [complete JSON authoring and clock/cleanup rules](completion-effects.md).
+Use scene-local `movement_timing` and `completion_responses` to animate a response when a task completes. These can enable a synchronized slowdown, a general fallback without timing, and independently owned bone oscillation. Authored routes have priority. See [complete JSON authoring and clock/cleanup rules](completion-effects.md).
 
 
 ## Completion voice bindings

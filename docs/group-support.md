@@ -49,11 +49,20 @@ action to find the pair and skips a finish with ambiguous contacts.
 
 ## Solo launcher and debug picker
 
+With **SceneZOI manual start** off, the solo launcher limits the whole session
+to GENERAL scenes, including navigation and automatic transitions. With it on,
+the debug picker allows every content rating. The chosen Zoi must still match
+the scene's participant and furniture requirements. The start mode stays fixed
+for that session.
+
+For a female-only standing branch, extend `scenezoi.solo_idle_female` so that
+the stock Solo Idle opens your pack's idle menu.
+
 Use the manual picker to test your pack without writing a gameplay integration:
 
-1. Click the controlled Zoi and choose **Solo SceneZOI Session**, below **AI Emote**.
-2. In **Scene Settings → Debug**, enable **SceneZOI manual start**. This replaces
-   the solo launcher with the picker and enables entries on supported furniture.
+1. In **Scene Settings → Debug**, enable **SceneZOI manual start**. This opens
+   the picker on the next solo start and enables entries on supported furniture.
+2. Click the controlled Zoi and choose **Solo SceneZOI Session**, below **AI Emote**.
 3. Select the intended participants. The picker permits one to three total.
    A one-person selection shows **Start Solo** when a compatible start exists.
 4. Give your entry loop `starting_hub: true`, or connect it to a compatible

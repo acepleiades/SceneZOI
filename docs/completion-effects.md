@@ -4,7 +4,7 @@
 
 A sexual scene can respond to orgasm by slowing the thrust or stroke rhythm
 and adding leg shaking. Use `completion_responses` to apply these effects to
-the existing loop, without exporting a separate orgasm clip. Other tasks can
+a loop. A shake can also play during a task-routed transition. Other tasks can
 use the same effects where they fit the action.
 
 The response uses the animation's **1× baseline**, regardless of the scene
@@ -86,7 +86,9 @@ scope and independent ownership.
 
 ## Response priority
 
-For each completion update, commit every participant's completion first. If any valid scene-local `task_completion_routes` entry matches, select the existing deterministic authored route and bypass procedural responses for that update. The destination may be a loop or a transition. If a selected route fails to load, report its failure; do not silently substitute a procedural response.
+For each completion update, commit every participant's completion first. If a valid scene-local `task_completion_routes` entry matches, SceneZOI selects one authored route. Its destination may be a loop or a transition. A selected route suppresses procedural responses by default. If it fails to load, SceneZOI reports the failure.
+
+To shake during an authored transition, set `"during_transition": true` inside the enabled source loop's `completion_responses[role][task].shake`. Only the completing participant whose route wins starts this shake, and only when the destination starts playing a transition. The delay starts at playback entry and the shake ends at its configured duration or on leaving the transition, whichever comes first. Playback uses the selected scene speed.
 
 Otherwise, match `completion_responses[participant_role][exact_task_id]` to the actual completing participant. `enabled: true` explicitly opts into the supplied effects. With movement timing, a configured slowdown synchronizes to it; without timing it uses its general fallback. An omitted/disabled response causes no visual change. A shake-only response does not slow playback. Multiple tasks and any supported fixed roster, including repeated body types, use the same rules. Unknown task IDs are diagnosed and isolated at discovery. Strict source/runtime validation rejects malformed fields, unsafe values and response declarations on transition nodes.
 
@@ -141,6 +143,7 @@ The shake starts after its own game-time delay, independently of synchronization
 | `frequency_hz` | 18 | 0.001–60 |
 | `amplitude_degrees` | 1.25 | 0–45 |
 | `bones` | Required | 1–64 unique bone entries |
+| `during_transition` | false | Boolean |
 | Bone `weight` | 1 | -2–2 |
 
 Each bone entry requires `bone` and its direct `child`. Their local longitudinal axis defines the twist. Weight controls signed intensity, allowing a counter-moving opposite side. Reference-like leg profiles use upper/lower/foot weights 1, 0.4 and 0.05, with opposite-side weights multiplied by -0.8. Twisting minimizes positional disturbance; this is not a foot-locking IK solver and cannot guarantee planted contacts for every rig/pose.
@@ -155,7 +158,7 @@ See [runtime contracts](tier1-contracts.md) for cleanup implementation details.
 
 All completions remain independent. One shared slowdown may be active at a time. Simultaneous eligible requests are sorted by role/task/participant ID, using the same stable convention as authored routes. Other participants still receive their own shaking. A later completion during an existing slowdown does not stack or queue another slowdown. Each participant owns at most one shaking response; a new completion restarts that participant's shake after releasing its previous correction. Completion indices suppress duplicate requests.
 
-Outfit preparation freezes effect clocks and preserves ownership through body changes. Navigation cancels the slowdown and shaking; selected speed and session task progress remain. Exit releases every owned correction, retrying partial cleanup through the normal subsystem lifecycle. Transition nodes retain their existing all-task freeze and do not start these responses.
+Outfit preparation freezes effect clocks and preserves ownership through body changes. Leaving a node cancels its slowdown and shaking. The selected speed and session task progress remain. Exit releases every owned correction, retrying partial cleanup through the normal subsystem lifecycle. Task progress freezes throughout a transition. A routed shake starts on transition entry and belongs to that transition.
 
 `Runtime.snapshot().completion_effects` exposes plain diagnostic state: `stage`, `source` (last participant/task key), `starts`, `shaking_participants`, and optional last `error`. It contains no mutable native objects. Independent add-ons use [version-1 session/task events and get_session](addons.md); visual responses do not redispatch completion. Logs include slowdown start/finish and heartbeat status with the current integrated speed factor and shake-owner count. This is scene-local presentation; gameplay mods should subscribe to the normal task-completion API for consequences.
 

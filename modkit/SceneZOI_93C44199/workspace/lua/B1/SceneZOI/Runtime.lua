@@ -969,7 +969,10 @@ local function route_completion(current,route)
     M.diagnostic("Task route selected: from="..route.source_node_id.." role="..route.participant_role..
         " participant="..route.participant_id.." task="..route.task_id.." target="..route.target)
     route_event(current,route,"task_route_selected")
+    local shake = node.kind == "transition" and CompletionEffects.routed_shake(current.completion_effects, route)
     change_node(current,node,assets,duration,loaded)
+    -- Queue after outgoing cleanup. The transition's playback entry starts its shake clock.
+    if shake then current.completion_effects.pending_shake = shake end
 end
 
 local function finish_transition(current)

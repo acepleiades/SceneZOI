@@ -37,7 +37,9 @@ def responses(v,roles,kind):
                 if 'repeats'in s and s['repeats']%1:raise ValueError('Expected integral repeat count')
                 if s.get('low_speed',1/12)>s.get('high_speed',.5):raise ValueError('Invalid speed range')
             if 'shake'in spec:
-                s=spec['shake'];fields(s,['delay','duration','bursts','duty_cycle','frequency_hz','amplitude_degrees','bones'],['bones'])
+                s=spec['shake'];fields(s,['delay','duration','bursts','duty_cycle','frequency_hz','amplitude_degrees','bones','during_transition'],['bones'])
+                if 'during_transition' in s and type(s['during_transition']) is not bool:
+                    raise ValueError('Expected boolean during_transition')
                 for k,lo,hi in [('delay',0,30),('duration',.01,300),('bursts',1,64),('duty_cycle',.001,1),('frequency_hz',.001,60),('amplitude_degrees',0,45)]:
                     if k in s:number(s[k],lo,hi)
                 if 'bursts'in s and s['bursts']%1:raise ValueError('Expected integral burst count')

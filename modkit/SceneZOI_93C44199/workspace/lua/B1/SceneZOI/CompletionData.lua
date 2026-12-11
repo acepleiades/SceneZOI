@@ -33,7 +33,8 @@ function M.responses(value,roles,kind)
    end
    if spec.shake~=nil then
     local s=spec.shake
-    V.fields(s,{'delay','duration','bursts','duty_cycle','frequency_hz','amplitude_degrees','bones'},{'bones'})
+    V.fields(s,{'delay','duration','bursts','duty_cycle','frequency_hz','amplitude_degrees','bones','during_transition'},{'bones'})
+    if s.during_transition~=nil then V.boolean(s.during_transition)end
     optional(s,'delay',0,30);optional(s,'duration',.01,300);optional(s,'bursts',1,64,true)
     optional(s,'duty_cycle',.001,1);optional(s,'frequency_hz',.001,60);optional(s,'amplitude_degrees',0,45)
     V.array(s.bones,64);assert(#s.bones>0,'Empty shake bone list');local seen={}

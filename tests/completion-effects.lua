@@ -114,4 +114,43 @@ close(E.angle(shake,.5),0)
 local _,done=E.angle(shake,6.5);assert(done)
 local female={duration=3,bursts=1,duty_cycle=1,delay=.5}
 local _,finished=E.angle(female,3.5);assert(finished)
+
+-- Capture the winning participant before the handoff clears the old bindings.
+local routed_shake={during_transition=true,delay=.5,duration=3,bones={{bone='thigh_l',child='calf_l'}}}
+assert(pcall(D.responses,{b={charge={enabled=true,shake=routed_shake}}},roles,'loop'))
+assert(not pcall(D.responses,{b={charge={enabled=true,shake=routed_shake}}},roles,'transition'))
+routed_shake.during_transition='yes'
+assert(not pcall(D.responses,{b={charge={enabled=true,shake=routed_shake}}},roles,'loop'))
+routed_shake.during_transition=true
+session.node.task_completion_routes={a={charge='example.transition'},b={charge='example.transition'}}
+local Routes=require('SceneZOI.TaskRoutes')
+assert(not E.routed_shake(ctx,Routes.candidate(session,payload(1,3))),'Existing routes still suppress legacy shaking')
+session.node.completion_responses.b.charge.shake=routed_shake
+local route=Routes.select(session,{Routes.candidate(session,payload(2,3))})
+local pending=assert(E.routed_shake(ctx,route))
+assert(not ctx.shakes['2'],'Preparing a route has no side effects before handoff')
+E.leave_node(ctx)
+local old_node=session.node
+session.node={kind='transition',id='example.transition'}
+session.clock:reset_node()
+session.preparing=true
+ctx.pending_shake=pending
+E.guard(ctx)
+assert(not ctx.motion and next(ctx.shakes)==nil,'Route shake waits for transition playback')
+session.preparing=false
+E.enter(ctx)
+assert(ctx.shakes['2'] and not ctx.motion and not ctx.pending_shake)
+calls.apply['2']=nil
+step_effect(ctx,.1,1);E.sample(ctx)
+assert(calls.apply['2']==nil,'Delay starts with transition playback')
+step_effect(ctx,.407,1);E.sample(ctx)
+assert(calls.apply['2']~=nil and calls.apply['2']~=0,'Winning participant shakes during transition')
+assert(not E.routed_shake(ctx,route),'Transition does not itself issue another response')
+E.leave_node(ctx)
+session.node=old_node
+assert(next(ctx.shakes)==nil and calls.restore['2'],'Transition departure releases the route shake')
+assert(not E.routed_shake(ctx,route),'Same completion index cannot trigger twice')
+ctx.pending_shake=assert(E.routed_shake(ctx,Routes.candidate(session,payload(2,4))))
+E.restore(ctx)
+assert(not ctx.pending_shake and next(ctx.shakes)==nil,'Exit cancels a queued or active shake')
 print('Completion effects passed: Harem-style exact phase profile, uniform/irregular markers/wrap, fallback, frame-size invariance, native/scene speed changes and pause, 3 independent owners, arbitration, dedup, repeat, navigation/Exit and optional failure cleanup.')
