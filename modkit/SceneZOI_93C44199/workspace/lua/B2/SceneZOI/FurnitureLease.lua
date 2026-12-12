@@ -474,8 +474,12 @@ function M.tick()
 end
 ---@param owner FB2Character
 function M.release_owner(owner)
- if not owner then return end
- local who=id(owner:GetEntityId());for _,l in pairs(M.leases)do if l.owner==who then M.release(l.bed,l)end end
+ -- A load callback can supply a saved table instead of a live Zoi.
+ -- Only a verified entity may release its own slots.
+ if not next(M.leases) or not owner or type(owner.GetEntityId)~='function' then return end
+ local entityId=owner:GetEntityId()
+ if not entityId or not entityId.Value or entityId.Value<=0 then return end
+ local who=id(entityId);for _,l in pairs(M.leases)do if l.owner==who then M.release(l.bed,l)end end
 end
 ---@param owner FB2Character
 function M.restore_saved(owner,rows,token)

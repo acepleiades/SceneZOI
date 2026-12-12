@@ -23,6 +23,9 @@ throws=true;assert(not pcall(send,'partial','acquire')and M.leases['50'].acquire
 M.release('50',M.leases['50']);assert(not held)
 assert(send('after','acquire')=='held')
 M.release_owner(nil);assert(held,'A save callback without an owner cannot release another Zoi’s lease')
+M.release_owner({});assert(held,'A load payload is not a live character and cannot identify a lease owner')
+M.release_owner({GetEntityId=function()return nil end});assert(held,'A missing native ID cannot identify an owner')
+M.release_owner(other);assert(held,'An unrelated owner cannot release this lease')
 M.release_owner(owner);assert(not held);assert(send('clear','acquire')=='held');M.clear();assert(not held)
 print('Furniture lease passed: occupied rejection, exclusive whole-bed use, duplicate/stale/foreign requests, partial acquisition ownership, retryable release, watchdog and repeat use.')
 
