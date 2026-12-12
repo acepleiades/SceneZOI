@@ -21,7 +21,8 @@ head.GetNumMaterials=function()return 1 end
 head.GetMaterial=function(_,i)assert(i==0);return skin end
 head.GetSocketLocation=function(_,name)return vector(10,name=="FACIAL_L_Eye" and 8 or 12,height)end
 head.GetSocketRotation=function(_,name)assert(name=="FACIAL_C_FacialRoot");return frame end
-local actor={K2_GetComponentsByClass=function()return {head,hair,body}end}
+local face_hair=mesh("FaceHair",false)
+local actor={K2_GetComponentsByClass=function()return {hair,body,face_hair,head}end}
 local detached
 local manager={GetCurrentCameraModeType=function()
     if target and target==detached then return types.CCTV end
@@ -32,7 +33,11 @@ local top={GetName=function()return "B1TopViewPawn_1" end,GetClass=function()ret
     GetTransform=function()return original end,K2_GetComponentsByClass=function()return {}end,
     K2_SetActorTransform=function(_,t)assert(t==original)end}
 target=top
-local pc={GetControlRotation=function()return original end,SetControlRotation=function(_,r)assert(r==original)end,
+local hidden={[face_hair]=true}
+function hidden:Contains(mesh)return self[mesh]==true end
+function hidden:AddUnique(mesh)assert(not self[mesh]);self[mesh]=true end
+function hidden:RemoveItem(mesh)assert(self[mesh]);self[mesh]=nil end
+local pc={HiddenPrimitiveComponents=hidden,GetControlRotation=function()return original end,SetControlRotation=function(_,r)assert(r==original)end,
     ChangeCameraMode=function()error("First person must preserve the player's native camera and controls")end,
     GetViewTarget=function()return target end,
     GetCharacterEntityId=function()return {Value=viewer}end,GetB1Character=function()return actor end,
@@ -46,7 +51,8 @@ local function add_neck(camera,kind)
     local neck={
         SetCollisionEnabled=function(_,v)assert(v==0)end, SetGenerateOverlapEvents=function(_,v)assert(not v)end,
         SetCastShadow=function(_,v)assert(not v)end, SetTickableWhenPaused=function(_,v)assert(v)end,
-        K2_AttachToComponent=function(_,parent)assert(parent==head);return true end,K2_SetRelativeTransform=function()end,
+        K2_AttachToComponent=function(self,parent)assert(parent==head);self.parent=parent;return true end,K2_SetRelativeTransform=function()end,
+        bHiddenInGame=false,SetHiddenInGame=function(self,on,children)assert(not children);self.bHiddenInGame=on end,
         SetSkinnedAssetAndUpdate=function(self,v)self.asset=v end, SetMaterial=function(self,i,v)assert(i==0);self.skin=v end,
         CopyPoseFromSkeletalComponent=function(self,source)assert(source==head);self.pose=frame end,
         SetBoneScaleByName=function(_,name,v,space)assert(name=="Head" and space==1 and v.X==0 and v.Y==0 and v.Z==0) end}
@@ -63,7 +69,8 @@ local spawn={GetPlayerController=function()return pc end,GetPlayerCameraManager=
         return detached
     end,FinishSpawningActor=function()end}
 UE={FKey=function()return {}end,FTransform=function()return {}end,FRotator=angles,FVector=vector,
-    UGameplayStatics=spawn,ACineCameraActor=class,USceneComponent=class,USkeletalMeshComponent=class,UPoseableMeshComponent=neck_class,
+    UGameplayStatics=spawn,
+    ACineCameraActor=class,USceneComponent=class,USkeletalMeshComponent=class,UPoseableMeshComponent=neck_class,
     UKismetMathLibrary={ComposeRotators=function(local_rot, parent)return {offset=local_rot,parent=parent}end}}
 local toast_count=0
 inzoi={EB1CameraModeType=types,cli={execute=function(command)
@@ -101,7 +108,7 @@ assert(target==detached and view==types.QuarterView and lock==1 and wall=="0")
 local lens=detached:GetCineCameraComponent()
 assert(lens.bOverride_CustomNearClippingPlane and lens.near==1 and lens.fov==90)
 assert(lens.Filmback.SensorWidth/lens.Filmback.SensorHeight==16/9 and lens.bConstrainAspectRatio==false and lens.PostProcessBlendWeight==0)
-assert(head.bHiddenInGame and head.bCastHiddenShadow and not body.bHiddenInGame)
+assert(hidden[head] and hidden[hair] and not hidden[body] and not head.bHiddenInGame and head.bCastHiddenShadow)
 assert(detached.neck.asset==head_asset and detached.neck.pose==frame and detached.neck.skin==skin)
 assert(detached.neck.bUseAttachParentBound)
 dx,dy=9000,9000
@@ -123,11 +130,26 @@ assert(detached.neck.asset==head_asset and detached.neck.skin==skin and detached
 dx,dy=-9000,-9000
 tick(false);expected(85,70)
 tick();expected(-85,-60)
+-- Replacing a garment can reset visibility and replace a material or component.
+skin={};hair.bHiddenInGame=false
+tick();assert(hidden[head] and hidden[hair] and detached.neck.skin==skin and not detached.neck.bHiddenInGame)
+local old=head
+head=nil;tick();assert(detached.neck.bHiddenInGame and camera.active(session))
+assert(not hidden[old] and not old.bCastHiddenShadow)
+head=mesh("Head",false)
+for _,k in ipairs({"GetSkeletalMeshAsset","GetMaterial","GetNumMaterials","GetBoneIndex","GetSocketLocation","GetSocketRotation"}) do head[k]=old[k] end
+tick()
+assert(not hidden[old] and not old.bCastHiddenShadow and hidden[head] and detached.neck.parent==head)
+assert(not detached.neck.bHiddenInGame and detached.neck.skin==skin)
+hair.bHiddenInGame=true;head.bHiddenInGame=true;tick()
+assert(detached.neck.bHiddenInGame and not head.bCastHiddenShadow)
 held,axis=false,1
 tick();expected(-83,-60)
 viewer="43";tick()
 assert(lock==0 and view==types.QuarterView and target==top and detached.dead and not camera.active(session))
-assert(not head.bHiddenInGame and not head.bCastHiddenShadow and hair.bHiddenInGame and wall=="1")
+assert(head.bHiddenInGame and not head.bCastHiddenShadow and hair.bHiddenInGame and wall=="1")
+assert(not hidden[head] and not hidden[hair] and hidden[face_hair], "Release only this camera's exclusions")
+head.bHiddenInGame=false
 camera.focus(nil,viewer)
 click(true,"42");click(true,nil,false);assert(not camera.active(session))
 view,target=types.ShoulderView,actor

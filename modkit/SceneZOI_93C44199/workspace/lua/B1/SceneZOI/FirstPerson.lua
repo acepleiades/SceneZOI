@@ -34,28 +34,90 @@ local function pan(s, dt)
     s.pitch = clamp(s.pitch + y * mouse_degrees_per_unit + stick(pc:GetInputAnalogKeyState(s.stick_y))*100*seconds, -60, 70)
 end
 
+local head_parts = {Head=true, Hair=true, FaceHair=true}
+
+local function release_part(s, part)
+    local known, valid = pcall(function() return UE.UKismetSystemLibrary.IsValid(part.mesh) end)
+    if known and not valid then return end
+    if part.excluded then s.controller.HiddenPrimitiveComponents:RemoveItem(part.mesh) end
+    if part.enabled_shadow then part.mesh.bCastHiddenShadow = false end
+end
+
+-- Clothing rebuilds can replace meshes and reset HiddenInGame. Exclude the
+-- live components from this view without changing the outfit's visibility.
+local function head_for_view(s)
+    local head, draw_neck
+    local hidden = s.controller.HiddenPrimitiveComponents
+    for _, mesh in ipairs(s.actor:K2_GetComponentsByClass(UE.USkeletalMeshComponent:StaticClass())) do
+        local name = mesh:GetName()
+        if head_parts[name] then
+            local part = s.parts[name]
+            if not part or part.mesh ~= mesh then
+                if part then release_part(s, part) end
+                part = {mesh=mesh}
+                s.parts[name] = part
+            end
+            part.present = true
+            if not hidden:Contains(mesh) then
+                hidden:AddUnique(mesh)
+                part.excluded = true
+            end
+            local showing = part.excluded and mesh.bVisible and not mesh.bHiddenInGame
+            if showing and not mesh.bCastHiddenShadow then
+                mesh.bCastHiddenShadow = true
+                part.enabled_shadow = true
+            elseif not showing and part.enabled_shadow then
+                mesh.bCastHiddenShadow = false
+                part.enabled_shadow = false
+            end
+            if name == "Head" then head, draw_neck = mesh, showing end
+        end
+    end
+    for name, part in pairs(s.parts) do
+        if not part.present then
+            release_part(s, part)
+            s.parts[name] = nil
+        end
+        part.present = nil
+    end
+    return head, draw_neck
+end
+
 -- The native head mesh extends down over the collarbones. Keep that skin in
 -- the eye view by collapsing the skull on a camera-owned display copy. The
 -- original still supplies animated eye sockets and the complete head shadow.
-local function update_neck(s)
-    local neck, head = s.neck, s.head
-    local asset = head:GetSkeletalMeshAsset()
-    if asset ~= s.neck_asset then
-        s.neck_asset = asset
-        s.neck_supported = asset and head:GetBoneIndex("Head") >= 0
-        neck:SetSkinnedAssetAndUpdate(s.neck_supported and asset or nil, true)
-        if s.neck_supported then
-            for slot = 0, head:GetNumMaterials() - 1 do neck:SetMaterial(slot, head:GetMaterial(slot)) end
+local function update_neck(s, head, draw_neck)
+    local neck = s.neck
+    local asset = head and head:GetSkeletalMeshAsset()
+    local rebound = head ~= s.head or asset ~= s.neck_asset
+    if rebound then
+        if head and head ~= s.head then
+            assert(neck:K2_AttachToComponent(head, "None", 0, 0, 0, false))
+            neck:K2_SetRelativeTransform(UE.FTransform(), false, nil, true)
         end
+        s.head, s.neck_asset = head, asset
+        s.eye_rig = asset and head:GetBoneIndex("FACIAL_C_FacialRoot") >= 0
+            and head:GetBoneIndex("FACIAL_L_Eye") >= 0 and head:GetBoneIndex("FACIAL_R_Eye") >= 0
+        s.neck_supported = s.eye_rig and head:GetBoneIndex("Head") >= 0
+        neck:SetSkinnedAssetAndUpdate(s.neck_supported and asset or nil, true)
     end
-    if s.neck_supported then
+    local hide_neck = not (s.neck_supported and draw_neck)
+    if neck.bHiddenInGame ~= hide_neck then neck:SetHiddenInGame(hide_neck, false) end
+    if not hide_neck then
+        local skin = head:GetMaterial(0)
+        if rebound or skin ~= s.neck_skin or not s.neck_drawn then
+            for slot = 0, head:GetNumMaterials() - 1 do neck:SetMaterial(slot, head:GetMaterial(slot)) end
+            s.neck_skin = skin
+        end
         neck:CopyPoseFromSkeletalComponent(head)
         neck:SetBoneScaleByName("Head", s.zero_scale, 1) -- component space
     end
+    s.neck_drawn = not hide_neck
 end
 
 local function position(s)
-    if s.neck then update_neck(s) end
+    update_neck(s, head_for_view(s))
+    if not s.eye_rig then return false end -- Hold the view while a replacement head loads.
     local l = s.head:GetSocketLocation("FACIAL_L_Eye")
     local r = s.head:GetSocketLocation("FACIAL_R_Eye")
     local eyes = UE.FVector((l.X+r.X)*.5, (l.Y+r.Y)*.5, (l.Z+r.Z)*.5)
@@ -65,26 +127,7 @@ local function position(s)
     local face = compose(s.face_axes, s.head:GetSocketRotation("FACIAL_C_FacialRoot"))
     local rotation = compose(UE.FRotator(s.pitch, s.yaw, 0), face)
     s.camera:K2_SetActorLocationAndRotation(eyes, rotation, false, nil, true)
-end
-
-local head_parts = {Head=true, Hair=true, FaceHair=true}
-local function bind_head(s)
-    local parts = s.actor:K2_GetComponentsByClass(UE.USkeletalMeshComponent:StaticClass())
-    for _, part in ipairs(parts) do
-        if part:GetName() == "Head" and part:GetBoneIndex("FACIAL_C_FacialRoot") >= 0
-            and part:GetBoneIndex("FACIAL_L_Eye") >= 0 and part:GetBoneIndex("FACIAL_R_Eye") >= 0 then
-            s.head = part
-        end
-    end
-    assert(s.head, "Missing animated face or eye sockets")
-    for _, part in ipairs(parts) do
-        if head_parts[part:GetName()] and part.bVisible and not part.bHiddenInGame then
-            if part == s.head then s.draw_neck = true end
-            s.parts[#s.parts+1] = {mesh=part, shadow=part.bCastHiddenShadow}
-            part.bCastHiddenShadow = true
-            part:SetHiddenInGame(true, false)
-        end
-    end
+    return true
 end
 
 -- The HUD has a fourth, indoor cutaway state that the numeric wall setting
@@ -155,11 +198,8 @@ function M.leave(current, switched)
     if not lease or lease.session ~= current then return end
     local s = lease
     lease = nil
-    for _, part in ipairs(s.parts) do
-        cleanup(function()
-            part.mesh.bCastHiddenShadow = part.shadow
-            part.mesh:SetHiddenInGame(false, false)
-        end)
+    for _, part in pairs(s.parts) do
+        cleanup(function() release_part(s, part) end)
     end
     if s.walls then
         pending_walls = s.walls
@@ -176,23 +216,17 @@ end
 
 local function bind_camera(s)
     local pc = s.controller
-    bind_head(s)
     local t = UE.FTransform()
-    t.Translation = s.head:GetSocketLocation("FACIAL_C_FacialRoot")
     local spawn = UE.UGameplayStatics
     s.camera = assert(spawn.BeginDeferredActorSpawnFromClass(s.actor, UE.ACineCameraActor:StaticClass(), t, 1, nil))
     spawn.FinishSpawningActor(s.camera, t)
-    if s.draw_neck then
-        local neck = assert(s.camera:AddComponentByClass(UE.UPoseableMeshComponent:StaticClass(), true, UE.FTransform(), false))
-        s.neck, s.zero_scale = neck, UE.FVector(0, 0, 0)
-        neck:SetCollisionEnabled(0)
-        neck:SetGenerateOverlapEvents(false)
-        neck:SetCastShadow(false)
-        neck:SetTickableWhenPaused(true)
-        assert(neck:K2_AttachToComponent(s.head, "None", 0, 0, 0, false))
-        neck:K2_SetRelativeTransform(UE.FTransform(), false, nil, true)
-        neck.bUseAttachParentBound = true
-    end
+    local neck = assert(s.camera:AddComponentByClass(UE.UPoseableMeshComponent:StaticClass(), true, UE.FTransform(), false))
+    s.neck, s.zero_scale = neck, UE.FVector(0, 0, 0)
+    neck:SetCollisionEnabled(0)
+    neck:SetGenerateOverlapEvents(false)
+    neck:SetCastShadow(false)
+    neck:SetTickableWhenPaused(true)
+    neck.bUseAttachParentBound = true
     local component = s.camera:GetCineCameraComponent()
     -- Keep the original eye camera's framing without cinematic lens effects.
     local filmback = component.Filmback
@@ -203,7 +237,7 @@ local function bind_camera(s)
     component.PostProcessBlendWeight = 0
     component.bOverride_CustomNearClippingPlane = true
     component:SetCustomNearClippingPlane(eye_near_clip_cm)
-    position(s)
+    assert(position(s), "Missing animated face or eye sockets")
     pc:SetIgnoreLookInput(true)
     s.block = true
     pc:SetViewTargetWithBlend(s.camera, 0, 0, 0, false)
