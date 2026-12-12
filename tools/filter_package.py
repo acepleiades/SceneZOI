@@ -1,7 +1,7 @@
 """Filter a native package to the exact assets declared by its author inventory."""
 from pathlib import Path
 import shutil,subprocess,re,csv,json,argparse
-from package_metadata import RELEASE_MODULE, apply_dependencies, release_module_source, validate_material_dependencies
+from package_metadata import RELEASE_MODULE, apply_dependencies, release_module_source, update_container_checksums, validate_material_dependencies
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('package',type=Path,help='Raw packaged mod folder, containing mod_manifest.json')
@@ -121,6 +121,7 @@ assert len(pak_entries)==1 and f'/Mods/{plugin}/AssetRegistry.bin' in pak_entrie
 # UAT generated this registry from the migrated source, so its declared membership must agree.
 manifest_path=final/'mod_manifest.json'
 manifest=package_manifest
+update_container_checksums(manifest,final,utoc)
 assert set(manifest['Assets'])=={name.removesuffix('.uasset')for name in expected_packages},'Native manifest membership mismatch'
 assert set(hashes['assetClasses'])==set(manifest['Assets']),'Asset-class membership mismatch'
 manifest_path.write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

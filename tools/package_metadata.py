@@ -1,11 +1,25 @@
 """Release and compatibility metadata for native mod packages."""
 import copy
+import hashlib
 import json
 import re
 from pathlib import Path
 
 
 RELEASE_MODULE = Path('B1/SceneZOI/ReleaseVersion.lua')
+
+
+def update_container_checksums(manifest, directory, toc):
+    """PackageUGC hashes UTF-8 basename|size. Filtering rebuilds these two files."""
+    replacements = {}
+    for file in (toc, toc.with_suffix('.ucas')):
+        relative = file.relative_to(directory).as_posix()
+        value = hashlib.md5(f'{file.name}|{file.stat().st_size}'.encode('utf-8')).hexdigest()
+        replacements[relative] = relative + '|' + value
+    if 'FileChecksums' in manifest:
+        manifest['FileChecksums'] = [
+            replacements.get(entry.rsplit('|', 1)[0], entry) for entry in manifest['FileChecksums']
+        ]
 
 
 def release_module_source(descriptor):
