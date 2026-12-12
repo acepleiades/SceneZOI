@@ -22,6 +22,7 @@ If you have an idea for how scenes should fit into the game, you can
 
 - Use the scene panel to pick another scene, adjust playback speed, or select **Exit** to end the session. Pausing inZOI pauses playback. If an add-on started the session with **Auto-mode**, turn it off to take manual control when the add-on permits it.
 - You can switch to a free Zoi and start a second household session. Switch back to a participant to see the first session’s panel and use **Exit**.
+- Click the eye between the person and the cog to look through the controlled Zoi’s eyes. Hold the right mouse button and drag to look around, or use the right stick. The view follows the animated head. You can look up to 85° to either side, 60° down or 70° up while the Zoi continues the scene animation. Click the eye again to return to the previous camera. Switching Zois or ending the session also leaves first person. When you enter first person, SceneZOI raises the walls so you can see the ceiling and doors indoors. On return it restores your previous wall view. If you change the wall view yourself during first person, it keeps your choice.
 - Use the cog for sound, voices, task progress rates and other options. [Scene Settings](settings.md)
 
 If an installed gameplay add-on supplies a Scene Mode button or toggle, look

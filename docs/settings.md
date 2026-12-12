@@ -1,22 +1,12 @@
 # Scene settings
 
-The cog is the third scene tool, after Outfit Management and Personality
-Management. It opens Scene Settings in the same attached panel. Only one of
+The cog is the fourth scene tool, after Outfit Management, Personality
+Management and the first-person eye. It opens Scene Settings in the same attached panel. Only one of
 these panels is open at a time; task-tray ordering, resizing, compact mode,
 native-menu blocking and Exit behavior are shared.
 
 Click a number to select its current value, type the replacement, and press
 Enter or leave the field to save it.
-
-## Debug manual start
-
-Choose **Solo SceneZOI Session** below **AI Emote** on the controlled Zoi to open
-Scene Settings without a picker. This launcher allows only `GENERAL` scenes for
-the entire session, including navigation. Enable **SceneZOI manual start** under **Debug**
-to replace the solo launcher with **(Debug) SceneZOI manual start** on the
-controlled Zoi and supported available furniture. Turn the toggle off to restore the solo
-launcher. The default is off. The setting persists in `scenezoi_settings` under
-`debug_start`.
 
 ## Task progress
 
@@ -79,6 +69,20 @@ mix; boosting already loud audio can cause distortion or limiting. SceneZOI
 changes only its owned components, leaving ordinary game sounds and game-wide
 audio/background preferences untouched.
 
+## First Person Camera Sensitivity
+
+Each time you enter first person, a tip reminds you to right-click and drag to look around. The slider and number field accept whole percentages from **25% to 250%**. **100%** is the default. Both horizontal and vertical mouse movement use the same value. A change takes effect when you release the slider or commit the number and is saved for future sessions and game restarts.
+
+## Debug manual start
+
+Choose **Solo SceneZOI Session** below **AI Emote** on the controlled Zoi to open
+Scene Settings without a picker. This launcher allows only `GENERAL` scenes for
+the entire session, including navigation. Enable **SceneZOI manual start** under **Debug**
+to replace the solo launcher with **(Debug) SceneZOI manual start** on the
+controlled Zoi and supported available furniture. Turn the toggle off to restore the solo
+launcher. The default is off. The setting persists in `scenezoi_settings` under
+`debug_start`.
+
 ## Storage location
 
 SceneZOI uses the game's supported `uimod.cfg_load` / `uimod.cfg_save` commands.
@@ -92,7 +96,7 @@ On the tested retail build, the package is installed at
 
 | Subdirectory | Purpose |
 | --- | --- |
-| `scenezoi_settings/` | Global audio, task-rate and debug start preferences |
+| `scenezoi_settings/` | Global camera, audio, task-rate and debug start preferences |
 | `scenezoi_personality/` | Per-Zoi expression preferences |
 | `scenezoi_voice/` | Per-Zoi voice preferences |
 | `scenezoi_runtime/` | Runtime transport, status and diagnostics |

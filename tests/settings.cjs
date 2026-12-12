@@ -1,13 +1,13 @@
 require('./fixtures/localization.cjs');
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const elements={},docEvents={},timers=[],writes=[];
-for(const key of ['sfx','female','male','task-female','task-male'])for(const part of ['slider','number','fill','thumb'])elements['volume-'+part+'-'+key]={style:{},value:'',setAttribute(k,v){this[k]=v;},addEventListener(k,f){this[k]=f;},getBoundingClientRect(){return {left:100,width:200};}};
-for(const k of ['settings-status-audio','settings-status-task_rates','audio-volume-settings','task-rate-settings','debug-start-settings','settings-status-debug_start'])elements[k]={};
+for(const key of ['sfx','female','male','task-female','task-male','camera-sensitivity'])for(const part of ['slider','number','fill','thumb'])elements['volume-'+part+'-'+key]={style:{},value:'',setAttribute(k,v){this[k]=v;},addEventListener(k,f){this[k]=f;},getBoundingClientRect(){return {left:100,width:200};}};
+for(const k of ['settings-status-audio','settings-status-task_rates','audio-volume-settings','camera-settings','settings-status-camera','task-rate-settings','debug-start-settings','settings-status-debug_start'])elements[k]={};
 elements['setting-toggle-manual-start']={addEventListener(k,f){this[k]=f;},setAttribute(k,v){this[k]=v;}};
 for(const suffix of ['','-editor','-person','-mesh','-bone','-X','-Y','-Z','-export','-status']){
  elements['attachment-preview'+suffix]={style:{},value:'',addEventListener(k,f){this[k]=f;}};
 }
-let taskRaw='',debugRaw='',settingsReads=0;
+let taskRaw='',debugRaw='',cameraRaw='',settingsReads=0;
 let previewRaw='',previewReads=0,previewDeferred=null;
 let s={client:'test',sequence:1,revision:2,active:true,exiting:false,pendingNavigation:null},raw='',visible=true,deferred=null;
 const document={getElementById:k=>elements[k],activeElement:null,addEventListener(k,f){(docEvents[k]??=[]).push(f);}};
@@ -18,7 +18,7 @@ for(const [id,input] of Object.entries(elements)){
 }
 const context={window:{addEventListener(){}},document,setInterval(f){timers.push(f);},Number,String,Object,Math,Promise};
 vm.runInNewContext(fs.readFileSync('modkit/SceneZOI_93C44199/ui/scenezoi/settings-ui.js','utf8'),context);
-const ui=context.window.SceneZOISettingsUI.create({container:{},state:()=>s,visible:()=>visible,write(k,v){writes.push({k,v});return Promise.resolve();},cfg(command,key){if(key.startsWith('settings_'))settingsReads++;if(key==='settings_task_rates_state')return Promise.resolve({value:taskRaw});if(key==='settings_debug_start_state')return Promise.resolve({value:debugRaw});if(key==='attachment_preview_state'){previewReads++;return previewDeferred?new Promise(resolve=>{previewDeferred=resolve;}):Promise.resolve({value:previewRaw});}return deferred?new Promise(resolve=>{deferred.resolve=resolve;}):Promise.resolve({value:raw});}});
+const ui=context.window.SceneZOISettingsUI.create({container:{},state:()=>s,visible:()=>visible,write(k,v){writes.push({k,v});return Promise.resolve();},cfg(command,key){if(key.startsWith('settings_'))settingsReads++;if(key==='settings_camera_state')return Promise.resolve({value:cameraRaw});if(key==='settings_task_rates_state')return Promise.resolve({value:taskRaw});if(key==='settings_debug_start_state')return Promise.resolve({value:debugRaw});if(key==='attachment_preview_state'){previewReads++;return previewDeferred?new Promise(resolve=>{previewDeferred=resolve;}):Promise.resolve({value:previewRaw});}return deferred?new Promise(resolve=>{deferred.resolve=resolve;}):Promise.resolve({value:raw});}});
 const number=k=>elements['volume-number-'+k],slider=k=>elements['volume-slider-'+k];
 const event=x=>({button:0,clientX:x,preventDefault(){}});
 function frame(ack=0,values=[100,100,100],code='ok',rev=s.revision){return ['SZ2',s.client,s.sequence,rev,ack,code,...values].join('|');}
@@ -36,7 +36,7 @@ function enter(input,type,fields){
 }
 (async()=>{
  visible=false;
- for (const tick of timers.slice(0,4)) tick();
+ for (const tick of timers) tick();
  assert.equal(settingsReads,0,'A closed settings panel must leave settings state alone');
  visible=true;
  assert(number('sfx').disabled);raw=frame();await poll();assert(!number('sfx').disabled);
@@ -122,6 +122,13 @@ function enter(input,type,fields){
  debug.click();assert.match(writes.at(-1).v,/\|settings_debug_start\|1\|2\|1$/);
  debugRaw=frame(1,[1]);timers[2]();for(let i=0;i<10;i++)await Promise.resolve();
  assert.equal(debug['aria-checked'],'true');debug.click();assert.match(writes.at(-1).v,/\|settings_debug_start\|2\|2\|0$/);
+ cameraRaw=frame(0,[100]);timers[4]();for(let i=0;i<10;i++)await Promise.resolve();
+ assert.equal(number('camera-sensitivity').value,'100');
+ typed('camera-sensitivity','80');assert.match(writes.at(-1).v,/\|settings_camera\|1\|2\|80$/);
+ slider('camera-sensitivity').mousedown(event(300));docEvents.mouseup.forEach(f=>f());
+ assert.match(writes.at(-1).v,/\|settings_camera\|2\|2\|250$/);
+ cameraRaw=frame(2,[250]);timers[4]();for(let i=0;i<10;i++)await Promise.resolve();
+ typed('camera-sensitivity','251');assert.match(elements['settings-status-camera'].textContent,/25 to 250/);
  await checkAttachmentPreview();
  console.log('Settings UI passed: drag/keyboard/numeric input, bounded values, coalesced persistence, retry/ack ordering, stale/foreign frames, failure feedback, panel/Exit cancellation and cross-session settings.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

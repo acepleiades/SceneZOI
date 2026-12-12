@@ -29,6 +29,7 @@ local Tasks = require('SceneZOI.Tasks')
 local TaskRoutes = require('SceneZOI.TaskRoutes')
 local Furniture=require('SceneZOI.Furniture')
 local Controller=require('SceneZOI.Controller')
+local FirstPerson=require('SceneZOI.FirstPerson')
 local Save=require('SceneZOI.SaveBridge')
 local Autosave=require('SceneZOI.Autosave')
 local Addons=require('SceneZOI.AddonAPI')
@@ -158,7 +159,8 @@ local function publish_playback(current)
     if not has_panel(current) then return end
     local clock = current.clock
     local packet = Protocol.pack(current.client, current.sequence, current.last_speed_command, clock.index,
-        string.format("%.4f", clock.scale), string.format("%.4f", clock.effective))
+        string.format("%.4f", clock.scale), string.format("%.4f", clock.effective),
+        current.token, current.camera_viewer or "none", FirstPerson.active(current) and "on" or "off", current.camera_ack or 0)
     if current.playback_state == packet then return end
     local ok, message = inzoi.cli.execute(command("uimod.cfg_save", "playback_state") .. " value=" .. packet)
     if ok then current.playback_state = packet
@@ -334,6 +336,7 @@ local function request_release(old)
 end
 
 local function stop_session(old, code)
+    FirstPerson.leave(old)
     require("SceneZOI.Speech").cancel(old,nil,"session_ending")
     if old.stopping then request_release(old); return end
     -- Initialize all cleanup state before callbacks can acknowledge a release.
@@ -1163,8 +1166,15 @@ local function apply_panel_controls(focused)
     outfit_request(read("outfit"), paused)
     Settings.request(focused,"task_rates",read("settings_task_rates"))
     Settings.request(focused,"audio",read("settings_audio"))
+    Settings.request(focused,"camera",read("settings_camera"))
     Settings.request(focused,"debug_start",read("settings_debug_start"))
     Personality.request(focused,read("personality"))
+    local camera = read("first_person")
+    if camera and camera ~= focused.last_camera_packet then
+        focused.last_camera_packet = camera
+        local viewer = controlling_participant_id(focused)
+        FirstPerson.request(focused, camera, viewer, M.actors[viewer], not paused and ModeGuard.can_restore_input())
+    end
     VoicePersonality.request(focused,read("voice"))
     navigate(read("navigation"), paused)
     auto_mode_request(read("auto_mode"), paused)
@@ -1384,6 +1394,7 @@ local function update_focus()
     local known, id = pcall(Controller.controlled_id, M.actors)
     if not known or not id then return end -- An unknown lookup is not evidence of a switch.
     local target = Sessions.get(Sessions.holder(id))
+    FirstPerson.focus(target, id)
     local old = Sessions.focused()
     -- A stopped background session or a streamed-out session cannot capture the panel on return.
     if target and target.stopping and (target.stop_origin.addon_id and not target.addon_stop_observed or
@@ -1721,6 +1732,15 @@ function M.tick(dt)
     -- A failure in the shared poll must not end a scene, and one scene must not end another.
     local polled, poll_err = pcall(update, dt)
     if not polled then M.diagnostic("Runtime poll failed: " .. tostring(poll_err)) end
+    local focused = Sessions.focused()
+    if focused and FirstPerson.active(focused) then
+        local mode = ModeGuard.update(0, true)
+        local camera_ok, camera_err = pcall(FirstPerson.update_eyes, step, mode.known and not mode.blocked and Clock.game_scale() ~= 0)
+        if not camera_ok then
+            M.diagnostic("First-person camera update failed: " .. tostring(camera_err))
+            FirstPerson.leave(focused)
+        end
+    end
     for _, current in ipairs(Sessions.list()) do
         local ok, err = pcall(advance, current, step)
         if not ok then

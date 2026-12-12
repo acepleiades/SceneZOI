@@ -4,6 +4,10 @@
   "translations": {
     "en-US": {
       "messages": {
+        "Right-click and drag to look around.": "Right-click and drag to look around.",
+        "First Person Camera Sensitivity": "First Person Camera Sensitivity",
+        "Right-click drag": "Right-click drag",
+        "First-person view": "First-person view",
         "Choose a partner": "Choose a partner",
         "Invite": "Invite",
         "A SceneZOI session is already in progress. End it before starting another.": "A SceneZOI session is already in progress. End it before starting another.",
@@ -155,6 +159,10 @@
     },
     "de-DE": {
       "messages": {
+        "Right-click and drag to look around.": "Halte die rechte Maustaste gedrückt und ziehe die Maus, um dich umzusehen.",
+        "First Person Camera Sensitivity": "Kameraempfindlichkeit in der Egoperspektive",
+        "Right-click drag": "Ziehen mit der rechten Maustaste",
+        "First-person view": "Egoperspektive",
         "Choose a partner": "Partner auswählen",
         "Invite": "Einladen",
         "A SceneZOI session is already in progress. End it before starting another.": "Eine SceneZOI-Sitzung läuft bereits. Beende sie, bevor du eine neue startest.",
@@ -306,6 +314,10 @@
     },
     "fr-FR": {
       "messages": {
+        "Right-click and drag to look around.": "Maintenez le bouton droit de la souris et faites-la glisser pour regarder autour de vous.",
+        "First Person Camera Sensitivity": "Sensibilité de la caméra à la première personne",
+        "Right-click drag": "Glisser avec le bouton droit",
+        "First-person view": "Vue à la première personne",
         "Choose a partner": "Choisir un partenaire",
         "Invite": "Inviter",
         "A SceneZOI session is already in progress. End it before starting another.": "Une session SceneZOI est déjà en cours. Terminez-la avant d’en lancer une autre.",
@@ -457,6 +469,10 @@
     },
     "es-ES": {
       "messages": {
+        "Right-click and drag to look around.": "Mantén pulsado el botón derecho y mueve el ratón para mirar a tu alrededor.",
+        "First Person Camera Sensitivity": "Sensibilidad de la cámara en primera persona",
+        "Right-click drag": "Arrastrar con el botón derecho",
+        "First-person view": "Vista en primera persona",
         "Choose a partner": "Elegir una pareja",
         "Invite": "Invitar",
         "A SceneZOI session is already in progress. End it before starting another.": "Ya hay una sesión de SceneZOI en curso. Termínala antes de iniciar otra.",
@@ -608,6 +624,10 @@
     },
     "it-IT": {
       "messages": {
+        "Right-click and drag to look around.": "Tieni premuto il tasto destro e muovi il mouse per guardarti intorno.",
+        "First Person Camera Sensitivity": "Sensibilità della visuale in prima persona",
+        "Right-click drag": "Trascinamento con il tasto destro",
+        "First-person view": "Visuale in prima persona",
         "Choose a partner": "Scegli un partner",
         "Invite": "Invita",
         "A SceneZOI session is already in progress. End it before starting another.": "È già in corso una sessione di SceneZOI. Terminala prima di avviarne un’altra.",
@@ -759,6 +779,10 @@
     },
     "pt-BR": {
       "messages": {
+        "Right-click and drag to look around.": "Segure o botão direito e arraste o mouse para olhar ao redor.",
+        "First Person Camera Sensitivity": "Sensibilidade da câmera em primeira pessoa",
+        "Right-click drag": "Arrastar com o botão direito",
+        "First-person view": "Visão em primeira pessoa",
         "Choose a partner": "Escolha um par",
         "Invite": "Convidar",
         "A SceneZOI session is already in progress. End it before starting another.": "Já existe uma sessão do SceneZOI em andamento. Encerre-a antes de iniciar outra.",
@@ -910,6 +934,10 @@
     },
     "pt-PT": {
       "messages": {
+        "Right-click and drag to look around.": "Mantém o botão direito premido e arrasta o rato para olhar em redor.",
+        "First Person Camera Sensitivity": "Sensibilidade da câmara na primeira pessoa",
+        "Right-click drag": "Arrastar com o botão direito",
+        "First-person view": "Vista na primeira pessoa",
         "Choose a partner": "Escolhe um par",
         "Invite": "Convidar",
         "A SceneZOI session is already in progress. End it before starting another.": "Já está a decorrer uma sessão do SceneZOI. Termina-a antes de iniciares outra.",
@@ -1061,6 +1089,10 @@
     },
     "nl-NL": {
       "messages": {
+        "Right-click and drag to look around.": "Houd de rechtermuisknop ingedrukt en sleep om rond te kijken.",
+        "First Person Camera Sensitivity": "Cameragevoeligheid in eerstepersoonsperspectief",
+        "Right-click drag": "Slepen met de rechtermuisknop",
+        "First-person view": "Eerstepersoonsperspectief",
         "Choose a partner": "Kies een partner",
         "Invite": "Uitnodigen",
         "A SceneZOI session is already in progress. End it before starting another.": "Er loopt al een SceneZOI-sessie. Beëindig die voordat je een nieuwe start.",
@@ -1212,6 +1244,10 @@
     },
     "tr-TR": {
       "messages": {
+        "Right-click and drag to look around.": "Etrafa bakmak için farenin sağ tuşunu basılı tutup fareyi sürükleyin.",
+        "First Person Camera Sensitivity": "Birinci şahıs kamera hassasiyeti",
+        "Right-click drag": "Sağ fare tuşuyla sürükleme",
+        "First-person view": "Birinci şahıs görünümü",
         "Choose a partner": "Bir partner seçin",
         "Invite": "Davet et",
         "A SceneZOI session is already in progress. End it before starting another.": "Bir SceneZOI oturumu zaten devam ediyor. Yeni bir oturum başlatmadan önce bunu sonlandır.",
@@ -1363,6 +1399,10 @@
     },
     "pl-PL": {
       "messages": {
+        "Right-click and drag to look around.": "Przytrzymaj prawy przycisk myszy i przesuń ją, aby się rozejrzeć.",
+        "First Person Camera Sensitivity": "Czułość kamery pierwszoosobowej",
+        "Right-click drag": "Przeciąganie prawym przyciskiem myszy",
+        "First-person view": "Widok pierwszoosobowy",
         "Choose a partner": "Wybierz partnera",
         "Invite": "Zaproś",
         "A SceneZOI session is already in progress. End it before starting another.": "Sesja SceneZOI już trwa. Zakończ ją przed rozpoczęciem kolejnej.",
@@ -1514,6 +1554,10 @@
     },
     "ru-RU": {
       "messages": {
+        "Right-click and drag to look around.": "Удерживайте правую кнопку мыши и двигайте мышью, чтобы осмотреться.",
+        "First Person Camera Sensitivity": "Чувствительность камеры от первого лица",
+        "Right-click drag": "Перетаскивание правой кнопкой мыши",
+        "First-person view": "Вид от первого лица",
         "Choose a partner": "Выберите партнёра",
         "Invite": "Пригласить",
         "A SceneZOI session is already in progress. End it before starting another.": "Сеанс SceneZOI уже идёт. Завершите его, прежде чем начинать новый.",
@@ -1665,6 +1709,10 @@
     },
     "ja-JP": {
       "messages": {
+        "Right-click and drag to look around.": "マウスの右ボタンを押したままドラッグすると、周囲を見渡せます。",
+        "First Person Camera Sensitivity": "一人称カメラの感度",
+        "Right-click drag": "右ドラッグ",
+        "First-person view": "一人称視点",
         "Choose a partner": "相手を選択",
         "Invite": "招待",
         "A SceneZOI session is already in progress. End it before starting another.": "SceneZOIセッションはすでに進行中です。現在のセッションを終了してから新しいセッションを開始してください。",
@@ -1816,6 +1864,10 @@
     },
     "ko-KR": {
       "messages": {
+        "Right-click and drag to look around.": "마우스 오른쪽 버튼을 누른 채 드래그해 주위를 둘러보세요.",
+        "First Person Camera Sensitivity": "1인칭 카메라 감도",
+        "Right-click drag": "마우스 오른쪽 버튼으로 드래그",
+        "First-person view": "1인칭 시점",
         "Choose a partner": "상대 선택",
         "Invite": "초대",
         "A SceneZOI session is already in progress. End it before starting another.": "이미 SceneZOI 세션이 진행 중입니다. 새 세션을 시작하려면 현재 세션을 종료하세요.",
@@ -1967,6 +2019,10 @@
     },
     "zh-CN": {
       "messages": {
+        "Right-click and drag to look around.": "按住鼠标右键并拖动即可环顾四周。",
+        "First Person Camera Sensitivity": "第一人称镜头灵敏度",
+        "Right-click drag": "按住鼠标右键拖动",
+        "First-person view": "第一人称视角",
         "Choose a partner": "选择一位搭档",
         "Invite": "邀请",
         "A SceneZOI session is already in progress. End it before starting another.": "已有 SceneZOI 会话正在进行。请先结束当前会话，再开始新的会话。",
@@ -2118,6 +2174,10 @@
     },
     "zh-TW": {
       "messages": {
+        "Right-click and drag to look around.": "按住滑鼠右鍵並拖曳，即可環顧四周。",
+        "First Person Camera Sensitivity": "第一人稱鏡頭靈敏度",
+        "Right-click drag": "按住滑鼠右鍵拖曳",
+        "First-person view": "第一人稱視角",
         "Choose a partner": "選擇一位搭檔",
         "Invite": "邀請",
         "A SceneZOI session is already in progress. End it before starting another.": "已有 SceneZOI 工作階段正在進行。請先結束目前的工作階段，再開始新的工作階段。",

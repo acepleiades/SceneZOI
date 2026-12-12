@@ -2,8 +2,9 @@
 local Config=require('SceneZOI.Config')
 local Protocol=require('SceneZOI.Protocol')
 local M={}
-local order={'task_rates','audio','debug_start'}
+local order={'task_rates','audio','camera','debug_start'}
 local groups={task_rates={values={100,100},min=10,max=500},audio={values={100,100,100},min=0,max=200},
+ camera={values={100},min=25,max=250},
  debug_start={values={0},min=0,max=1,default=0}}
 local function decode(f,offset,size,spec,loading)
  if not f then return nil end
@@ -40,6 +41,9 @@ end
 function M.task_multiplier(body)
  local index=body=='female'and 1 or body=='male'and 2
  return index and groups.task_rates.values[index]/100 or 1
+end
+function M.camera_sensitivity_multiplier()
+ return groups.camera.values[1]/100
 end
 function M.debug_start_enabled()return groups.debug_start.values[1]==1 end
 function M.request(session,group,raw)

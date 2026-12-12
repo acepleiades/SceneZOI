@@ -54,6 +54,16 @@ S.request(s,'task_rates',P.pack('test','1','settings_task_rates',5,2,9,500));ass
 S.request(s,'task_rates',P.pack('test','1','settings_task_rates',6,2,10,500));assert(S.task_multiplier('female')==.1 and S.task_multiplier('male')==5)
 S.boot();assert(S.task_multiplier('female')==.1 and S.task_multiplier('male')==5,'New endpoints must persist and reload')
 
+assert(S.camera_sensitivity_multiplier()==1)
+local function camera_edit(count,value) S.request(s,'camera',P.pack('test','1','settings_camera',count,2,value)) end
+camera_edit(1,25);assert(S.camera_sensitivity_multiplier()==.25)
+camera_edit(2,250);S.boot();assert(S.camera_sensitivity_multiplier()==2.5)
+camera_edit(3,251);assert(s.player_settings.camera.code=='settings_invalid')
+camera_edit(4,24);assert(s.player_settings.camera.code=='settings_invalid')
+fail=true;camera_edit(5,100);fail=false
+assert(s.player_settings.camera.code=='settings_storage' and S.camera_sensitivity_multiplier()==2.5)
+S.publish(s);assert(P.unpack(saved[Config.section..'/settings_camera_state'])[6]=='250')
+
 local retired_key='scenezoi_settings/npc_scene'
 saved[retired_key]=P.pack('1',30)
 S.boot()

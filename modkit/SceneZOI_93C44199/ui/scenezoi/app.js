@@ -727,6 +727,17 @@
     speedDown.addEventListener('click', function () { selectSpeed(speedIndex - 1); });
     speedUp.addEventListener('click', function () { selectSpeed(speedIndex + 1); });
     var readingPlayback = false;
+    var eye = document.getElementById('scene-first-person');
+    var eyeToken = '', eyeViewer = '', eyeSerial = 0, eyePending = 0;
+    eye.addEventListener('click', function () {
+        if (!active || !playing || exiting || clockPaused() || eyeToken !== sessionToken || !eyeViewer || eyePending) return;
+        eyeSerial = Math.max(eyeSerial + 1, Date.now());
+        eyePending = eyeSerial;
+        eye.disabled = true;
+        var desired = eye.getAttribute('aria-pressed') === 'true' ? 'off' : 'on';
+        writePacket('first_person', ['SZ2', sessionToken, eyeViewer, eyeSerial, desired].join('|'))
+            .catch(function () { eyePending = 0; });
+    });
     setInterval(function () {
         if (!active || exiting || readingPlayback) return;
         readingPlayback = true;
@@ -737,6 +748,13 @@
             var fields = value.split('|');
             if (fields[0] !== 'SZ2' || fields[1] !== client || fields[2] !== String(sequence)) return;
             var acknowledged = Number(fields[3]), index = Number(fields[4]), scale = Number(fields[5]);
+            if (fields[7] === sessionToken) {
+                if (eyeToken !== sessionToken || eyeViewer !== fields[8] || Number(fields[10]) >= eyePending) eyePending = 0;
+                eyeToken = sessionToken;
+                eyeViewer = fields[8];
+                eye.setAttribute('aria-pressed', fields[9] === 'on' ? 'true' : 'false');
+                eye.disabled = !playing || exiting || scale === 0 || !eyeViewer || eyeViewer === 'none' || !!eyePending;
+            }
             if (!Number.isInteger(acknowledged) || acknowledged < acknowledgedPlayback ||
                 !Number.isInteger(index) || index < 1 || index > speeds.length || !Number.isFinite(scale) || scale < 0) return;
             // Pause is independent of a speed-command acknowledgement. Never leave input

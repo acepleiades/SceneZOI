@@ -154,15 +154,20 @@ including when removing a probe at the end of a test. The controls acknowledge
 the new Lua host with the same launcher identity when both UI apps stay loaded.
 A new UI instance completes its own handshake before exposing Start.
 
-1. Finish Exit and confirm the game is idle. After a mount/unmount, use
-   `luamod_reload` with `Target: all` if actor registration is missing or the
-   change affects both Lua environments.
+1. Finish Exit and confirm the game is idle. When replacing SceneZOI's Lua in
+   a running game, follow its scoped remount with `luamod_reload` using
+   `target=all`. A scoped remount alone can leave the native group picker
+   creating gameplay groups even when Solo Idle and the launcher both work.
+   A full Lua reload also recovers missing actor registration after a mount or unmount.
 2. Check that `selection_ui_ready` acknowledges the current
    `selection_host_ready` token. `selection_launcher_ready` must report ready,
    and both records must name the same controls and launcher instances. If
    readiness does not recover, remount both SceneZOI UI apps with `uimod_remount`
    for `SceneZOI_93C44199` and check that `ui_boot` changes.
-3. Reopen the native interaction menu and verify playback and Exit. If selection
+3. Reopen the native interaction menu on a supported sofa. Use Debug manual
+   start, keep the controlled Zoi selected, select a compatible second Zoi and
+   confirm. On a sofa with multiple seat pairs, choose one. Verify the two
+   Zois reach the sofa hub, no new gameplay group exists, and Exit works. If selection
    fails, inspect `selection_error` and `actor_registration`. If selection
    succeeds but preparation and restoration time out after a scoped remount,
    check `last_stop`, `last_exit` and the save journal. In `lua_module_list`,

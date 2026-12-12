@@ -328,12 +328,17 @@
         return {update:update,retry:function(){if(pending&&available())options.write('attachment_preview',pending.packet).catch(function(){});}};
     }
     window.SceneZOISettingsUI={create:function(options){
-        options.container.innerHTML='<section id="attachment-preview" style="display:none"></section><h3 class="settings-section-title"><span data-i18n="Task Progress">'+window.SceneZOILocalization.html("Task Progress")+'</span></h3><div id="task-rate-settings"></div><h3 class="settings-section-title"><span data-i18n="Audio Volume">'+window.SceneZOILocalization.html("Audio Volume")+'</span></h3><div id="audio-volume-settings"></div><h3 class="settings-section-title" data-i18n="Debug">'+window.SceneZOILocalization.html('Debug')+'</h3><div id="debug-start-settings"></div>';
+        options.container.innerHTML='<section id="attachment-preview" style="display:none"></section>'+
+            '<h3 class="settings-section-title"><span data-i18n="Task Progress">'+window.SceneZOILocalization.html("Task Progress")+'</span></h3><div id="task-rate-settings"></div>'+
+            '<h3 class="settings-section-title"><span data-i18n="Audio Volume">'+window.SceneZOILocalization.html("Audio Volume")+'</span></h3><div id="audio-volume-settings"></div>'+
+            '<h3 class="settings-section-title" data-i18n="First Person Camera Sensitivity">'+window.SceneZOILocalization.html('First Person Camera Sensitivity')+'</h3><div id="camera-settings"></div>'+
+            '<h3 class="settings-section-title" data-i18n="Debug">'+window.SceneZOILocalization.html('Debug')+'</h3><div id="debug-start-settings"></div>';
         function groupOptions(id){return {container:document.getElementById(id),state:options.state,visible:options.visible,write:options.write,cfg:options.cfg};}
         var tasks=createGroup(groupOptions('task-rate-settings'),'task_rates',['task-female','task-male'],['Female Task Progress Rate','Male Task Progress Rate'],'100% uses authored progress. Choose 10% to 500%.',10,500);
         var audio=createGroup(groupOptions('audio-volume-settings'),'audio',['sfx','female','male'],['Sound Effects','Female Voice Sets','Male Voice Sets'],'100% uses the authored volume. 0% mutes the channel.',0,200);
         var debugStart=createGroup(groupOptions('debug-start-settings'),'debug_start',['manual-start'],['SceneZOI manual start'],'Use the picker to start scenes from your Zoi or supported furniture.',0,1,{toggle:true,initial:0});
         var preview=createAttachmentPreview(groupOptions('attachment-preview'));
-        return {update:function(){preview.update();tasks.update();audio.update();debugStart.update();},retry:function(){preview.retry();tasks.retry();audio.retry();debugStart.retry();}};
+        var camera=createGroup(groupOptions('camera-settings'),'camera',['camera-sensitivity'],['Right-click drag'],null,25,250);
+        return {update:function(){preview.update();camera.update();tasks.update();audio.update();debugStart.update();},retry:function(){preview.retry();camera.retry();tasks.retry();audio.retry();debugStart.retry();}};
     }};
 })();
