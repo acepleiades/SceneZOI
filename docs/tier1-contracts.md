@@ -165,6 +165,8 @@ native and playback checks.
 
 ## Control focus and duplicate entry
 
+While the controlled Zoi participates in a session, SceneZOI hides the native world hover outline and the name next to the cursor, including when the cursor is already over an object on entry. You can still click furniture or Zois to open their usual interaction menus. Switching control to a nonparticipant or leaving the session restores the previous outline width and name opacity. This applies in the normal camera and in first person, even when the SceneZOI panel is hidden.
+
 Actual B1 controller identity, not the participant's captured entry-control trait, selects the focused session. The panel, task tray, input and autosave suspension follow that session. Control can move anywhere without ending a session. NPC-only picker starts and add-on background sessions have bounded lifetimes. Closed-panel input uses a currently registered world-context actor. A failed or missing controller lookup is not treated as a switch.
 
 Busy entry is a native toast and rejection, including stale launcher/native/runtime requests. The active session's status mailbox is preserved; duplicate rejected commands do not repeatedly toast. Optional toast failures cannot end the existing session. last_stop records the initiating reason, last_exit records final and initiating results, and controller_range retains the latest bounded distance/readiness diagnostic. An older last_error is not evidence of a new failure.

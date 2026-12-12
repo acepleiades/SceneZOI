@@ -50,11 +50,12 @@ def compile_expression_sets(paths):
                     cm[setting]=copy.deepcopy(spec[setting])
             known={(o['animation'],o['sample']):o for o in dst['options']}
             for option in spec['options']:
-                fields(option,['animation','weight','label','sample'],['animation'])
+                fields(option,['animation','weight','label','sample','start_offset'],['animation'])
                 path(option['animation']);caption=option.get('label',option['animation'].split('.')[-1]);label(caption)
-                weight,sample=option.get('weight',1),option.get('sample',0)
+                check('sample' not in option or 'start_offset' not in option,'Choose either a held sample or an animated start offset')
+                weight,sample=option.get('weight',1),option.get('sample',option.get('start_offset',0))
                 check(type(weight)in(int,float)and math.isfinite(weight)and 0<weight<=100,'Invalid expression weight')
-                check(type(sample)in(int,float)and math.isfinite(sample)and 0<=sample<=120,'Invalid expression sample')
+                check(type(sample)in(int,float)and math.isfinite(sample)and 0<=sample<=120,'Invalid expression sample or start offset')
                 normalized={'animation':option['animation'],'label':caption,'weight':weight,'sample':sample,'animated':'sample'not in option}
                 identity=(normalized['animation'],sample)
                 check(identity not in known or known[identity]==normalized,'Conflicting duplicate expression clip')

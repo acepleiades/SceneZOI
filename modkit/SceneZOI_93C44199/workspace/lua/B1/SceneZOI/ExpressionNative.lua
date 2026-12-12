@@ -92,11 +92,12 @@ function M.stop(owner)
     if #errors>0 then error(table.concat(errors,"; ")) end
     owner.montage=nil;owner.clip=nil;owner.current_lease=nil
 end
-function M.resolve(animation)
+function M.resolve(animation,start_offset)
     local asset=UE.UObject.Load(animation)
     assert(asset and usable(asset)~=false and asset:IsA(UE.UAnimSequence:StaticClass()),"Expected a facial animation sequence")
     local duration=asset:GetPlayLength()
     assert(type(duration)=="number" and duration==duration and duration>0 and duration<math.huge,"Invalid expression duration")
+    assert(not start_offset or start_offset<duration,"Expression start offset must precede the end of the clip")
     return asset,duration
 end
 
@@ -105,9 +106,9 @@ function M.play(owner,option,transition,now)
     local old=owner.current_lease
     -- Preflight can finish before the appearance rebuild. Resolve the clip at
     -- the native call so playback and head rebinds never reuse a cached handle.
-    local loaded,asset,duration=pcall(M.resolve,option.animation)
+    local loaded,asset,duration=pcall(M.resolve,option.animation,option.animated and option.sample or nil)
     if not loaded then return false,tostring(asset) end
-    local sample=math.min(option.sample,math.max(0,duration-.0001))
+    local sample=option.animated and option.sample or math.min(option.sample,math.max(0,duration-.0001))
     local ok,montage=pcall(function()
         return owner.instance:PlaySlotAnimationAsDynamicMontage(asset,"DefaultSlot",transition,transition,1,1,-1,sample)
     end)
@@ -150,7 +151,7 @@ function M.replay(owner,now)
     local position=owner.position
     local result,reason=M.play(owner,owner.clip,0,now)
     if result then
-        owner.position=math.min(position,math.max(0,owner.clip.duration-.0001))
+        owner.position=math.max(owner.position,math.min(position,owner.clip.duration-.0001))
         owner.instance:Montage_SetPosition(owner.montage,owner.position)
     end
     return result,reason
@@ -176,7 +177,9 @@ function M.hold(owner,now)
     -- Guard calls omit time and hold outgoing poses throughout preparation.
     if now then
         if owner.clip.animated and owner.animation_time then
-            owner.position=(owner.position+math.max(0,now-owner.animation_time))%owner.clip.duration
+            local start=owner.clip.sample
+            local elapsed=owner.position-start+math.max(0,now-owner.animation_time)
+            owner.position=start+elapsed%(owner.clip.duration-start)
         end
         owner.animation_time=now
     end

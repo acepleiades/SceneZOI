@@ -102,6 +102,16 @@ N.play(moving,{animation=path,sample=2,animated=false},0,0);N.hold(moving,5);ass
 N.stop(moving)
 print('Facial motion passed: advancing/looping native clips, pause, held guards, replacement recovery and explicit fixed poses.')
 
+local trimmed={animation=path,sample=2,animated=true}
+assert(N.play(moving,trimmed,.5,0) and moving.montage.position==2)
+N.hold(moving,.75);assert(moving.position==2.75)
+N.hold(moving,4.25);assert(moving.position==2.25,'A loop returned to the skipped opening')
+current=instance();N.hold(moving,4.25);assert(moving.montage.position==2.25,'Rebinding lost the offset clip phase')
+local still_owned=moving.montage
+assert(not N.play(moving,{animation=path,sample=3,animated=true},0,5) and moving.montage==still_owned,
+    'An offset at the clip end must fail before replacing the active expression')
+N.stop(moving)
+
 -- Reproduce native automatic fade near the end while sampled time loops.
 -- A strong mood is visible whenever that fade drops our owned face weight.
 current=instance();local montage_count=0

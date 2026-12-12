@@ -55,9 +55,13 @@ local function add(state,data)
   end
   array(spec.options,1,256)
   for _,option in ipairs(spec.options)do
-   fields(option,{animation=true,label=true,weight=true,sample=true},{'animation'})
+   fields(option,{animation=true,label=true,weight=true,sample=true,start_offset=true},{'animation'})
    assert(type(option.animation)=='string'and option.animation:match('^/[A-Za-z0-9_/]+%.[A-Za-z0-9_]+$'),'Invalid expression asset path')
-   local weight=option.weight;if weight==nil then weight=1 end;local sample=option.sample;if sample==nil then sample=0 end
+   assert(option.sample==nil or option.start_offset==nil,'Choose either a held sample or an animated start offset')
+   local weight=option.weight;if weight==nil then weight=1 end
+   local sample=option.sample
+   if sample==nil then sample=option.start_offset end
+   if sample==nil then sample=0 end
    local caption=option.label;if caption==nil then caption=option.animation:match('%.([^%.]+)$')end
    local item={animation=option.animation,label=caption,weight=weight,sample=sample,animated=option.sample==nil}
    label(item.label);number(item.weight,0,100);assert(item.weight>0,'Invalid expression weight');number(item.sample,0,120)

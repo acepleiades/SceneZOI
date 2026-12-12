@@ -4,14 +4,13 @@ local Keys=require('SceneZOI.ExpressionKeys')
 local Native=require('SceneZOI.ExpressionNative')
 local Pose=require('SceneZOI.FacialPose')
 local Control=require('SceneZOI.AddonControl')
-local Config=require('SceneZOI.Config')
 local Diagnostics=require('SceneZOI.Diagnostics')
 local M={}
 local function load(spec)
  local options,errors={},{}
  for _,item in ipairs(spec.options)do
   local ok,option=pcall(function()
-   Native.resolve(item.animation)
+   Native.resolve(item.animation,item.animated and item.sample or nil)
    return {animation=item.animation,label=item.label,weight=item.weight,sample=item.sample or 0,animated=item.animated}
   end)
   if ok then options[#options+1]=option else errors[#errors+1]=item.label..':'..tostring(option)end
@@ -42,7 +41,7 @@ local function play_failed(context,owner,option,reason,now,operation)
 end
 local function hold(context,owner,now)
  local _,reason=Native.hold(owner,now)
- if reason then play_failed(context,owner,owner.clip,reason,context.session.clock.session_elapsed,'replay')end
+ if reason then play_failed(context,owner,owner.clip,reason,context.session.clock.game_elapsed,'replay')end
 end
 function M.prepare(context,session)
  context.session,context.owners=session,context.owners or {};session.expressions=context;local ready=true
@@ -66,7 +65,7 @@ function M.prepare(context,session)
  return ready
 end
 function M.ready(context)return context.session~=nil end
-local function choose(scene,owner,spec,now,speed)
+local function choose(scene,owner,spec,now)
  local id=spec.expression_set or owner.person.expression_set;local context=Keys.normalize(spec.context)
  owner.selected_set=id;owner.selected_context=context
  local set=id and Library.get().sets[id]
@@ -80,13 +79,15 @@ local function choose(scene,owner,spec,now,speed)
  for _,option in ipairs(group.options)do if #group.options==1 or option~=owner.last_option then options[#options+1]=option;total=total+option.weight end end
  local value=math.random()*total;local selected=options[#options]
  for _,option in ipairs(options)do value=value-option.weight;if value<=0 then selected=option;break end end
- local played,reason=Native.play(owner,selected,group.transition/speed,now)
+ local played,reason=Native.play(owner,selected,group.transition,now)
  if played==false then
   if reason then play_failed(scene,owner,selected,reason,now,'start')else owner.next=now end
   return
  end
  owner.face_active=true;owner.load_error=nil;owner.warning=nil;owner.person.expression_error=nil;owner.last_option=selected
- owner.next=now+group.hold[1]+(group.hold[2]-group.hold[1])*math.random()
+ -- A single clip keeps its animation phase until the instruction changes.
+ if #group.options==1 then owner.next=math.huge;return end
+ owner.next=now+group.transition+group.hold[1]+(group.hold[2]-group.hold[1])*math.random()
 end
 function M.enter(context)
  local session=context.session
@@ -94,26 +95,24 @@ function M.enter(context)
  context.active=true;context.entered_revision=session.revision
  for _,person in ipairs(session.participants)do
   local owner=context.owners[person.id];owner.spec=context.node.expressions and context.node.expressions[person.role]
-  owner.last_option=nil;owner.next=0;owner.warning=nil
-  if not owner.spec then Native.stop(owner);owner.face_active=false;Pose.restore(owner)end
  end
  M.sample(context)
 end
 function M.sample(context)
  if not context.active then return end
- local now=context.session.clock.session_elapsed
+ local now=context.session.clock.game_elapsed
  for _,owner in pairs(context.owners)do
   local spec=Control.expression(context.session,owner.id)or owner.spec
-  if spec then
-   if spec.context then
-    if now>=(owner.next or 0)or owner.selected_set~=(spec.expression_set or owner.person.expression_set) or owner.selected_context~=Keys.normalize(spec.context)then choose(context,owner,spec,now,Config.playback_speeds[context.session.clock.index or 2])end
-    if owner.face_active then hold(context,owner,now)end
-   elseif owner.face_active then Native.stop(owner);owner.face_active=false;owner.selected_context=nil end
-   Pose.sample(owner,spec.facial_pose,now)
-  else
-   if owner.face_active then Native.stop(owner);owner.face_active=false;owner.selected_context=nil end
-   Pose.restore(owner)
+  if spec and spec.context then
+   if now>=(owner.next or 0) or owner.selected_set~=(spec.expression_set or owner.person.expression_set)
+     or owner.selected_context~=Keys.normalize(spec.context) then choose(context,owner,spec,now)end
+   if owner.face_active then hold(context,owner,now)end
+  elseif owner.selected_context or owner.face_active then
+   Native.stop(owner)
+   owner.face_active=false;owner.selected_context=nil;owner.selected_set=nil;owner.last_option=nil;owner.next=nil
+   owner.warning=nil;owner.load_error=nil;owner.person.expression_error=nil
   end
+  if spec then Pose.sample(owner,spec.facial_pose,now)else Pose.restore(owner)end
  end
 end
 function M.guard(context)

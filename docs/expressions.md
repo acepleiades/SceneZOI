@@ -64,10 +64,15 @@ manifest. It references a stock female facial clip used by HZoi Reference.
 ```
 
 Add more options for variety. `weight` controls their relative chance of being
-picked; `hold` gives the range of scene seconds before another selection.
-`transition` controls the blend. Without `sample`, a clip plays and retains its
+picked. `transition` sets the blend duration, and `hold` sets the range of
+gameplay seconds the expression lasts after that blend. Without `sample`, a clip plays and retains its
 authored blinking. Add `"sample": 4.5`, for example, to hold its pose at 4.5 seconds,
 including its eyelid pose. A sampled closed eye will stay closed.
+
+Use `"start_offset": 2.0` on an animated option to skip its opening two seconds.
+The face blends into the moving clip at that point. If it reaches the end while
+the option is active, it loops back to that offset. Use either `start_offset`
+or `sample` on an option. The offset is in seconds and must precede the end of the clip.
 
 Provide each context you want to support. Adding only `Pleasure` leaves scenes
 requesting `Idle` or `Kiss` without a matching clip in this set. Compare the
@@ -159,9 +164,13 @@ before extending another author's set. Ask its author or the
 ## Engine and lifecycle
 
 Every participant has independent option selection and timers. Options avoid
-immediate repetition when alternatives exist. Hold times follow the shared
-scene clock: game pause, game speed and the scene playback selector apply.
-An already-running native blend is not retimed by a later speed change.
+immediate repetition when alternatives exist. Facial motion and holds follow
+inZOI's gameplay clock. Fast-forward speeds them up and pausing freezes them.
+SceneZOI's body playback speed and completion slowdowns leave facial timing
+alone. If the next position requests the same set and context, each Zoi
+continues the current clip and its remaining hold. A change of set or context
+starts the new selection immediately. A single available clip keeps looping,
+or holds its authored sample, until the instruction changes.
 
 SceneZOI holds the outgoing expression during preparation, rebinds it after
 clothing/head changes and releases its own playback on Exit. It preserves the
@@ -171,7 +180,7 @@ reports the problem. New clips need an in-game check on the faces they support.
 
 SceneZOI resolves each sequence just before starting its montage, including
 when the head changes and playback needs to resume. If a clip fails at that
-point, the expression pauses and retries after five scene seconds. The
+point, the expression pauses and retries after five gameplay seconds. The
 underlying scene and any separate facial pose continue.
 
 A fixed pose affects only listed joints. Owning an eyeball joint temporarily

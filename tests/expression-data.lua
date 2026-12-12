@@ -28,6 +28,15 @@ for _,field in ipairs({'contexts','aliases'})do
  assert(not pcall(J.decode,raw)or #D.compile({{source='bad',data=J.decode(raw)}}).warnings==1)
 end
 local empty=D.compile({});assert(not next(empty.sets)and not next(empty.defaults))
+local trimmed=doc('/ModA/trim','trimmed','Idle','A')
+local option=trimmed.data.contexts.Idle.options[1]
+option.start_offset=2
+local compiled=D.compile({trimmed}).sets.trimmed.contexts.idle.options[1]
+assert(compiled.animated and compiled.sample==2,'Offset options must keep playing')
+option.sample=2
+assert(#D.compile({trimmed}).warnings==1,'A fixed sample and an animated offset are mutually exclusive')
+option.sample=nil;option.start_offset=false
+assert(#D.compile({trimmed}).warnings==1,'An invalid offset must not fall back to zero')
 -- Native data rows contributed by separate packs; ordinary game rows are ignored.
 local function quote(value)return '"'..value:gsub('\\','\\\\'):gsub('"','\\"')..'"'end
 local function envelope(kind,owner,data)return '{"schema_version":1,"kind":"'..kind..'","owner":"'..owner..'","data":'..data..'}'end
