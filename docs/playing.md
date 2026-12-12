@@ -9,7 +9,7 @@ A **session** lasts from entry to Exit and keeps the same participants. It can c
 ## Start a session
 
 - **With a gameplay mod**, use the interactions it adds. Leave debug start off unless you also want to pick scenes yourself.
-- **Without a gameplay mod**, open **Solo SceneZOI Session** below **AI Emote** on your controlled Zoi. Click the cog, turn on **Debug â†’ SceneZOI manual start**, and exit. Use the new picker interaction on your controlled Zoi or on supported furniture. Choose whoever should take part and start the session.
+- **Without a gameplay mod**, open **Solo SceneZOI Session** below **AI Emote** on your controlled Zoi. Click the cog, turn on **SceneZOI manual start** under **Debug**, and exit. Use the new picker interaction on your controlled Zoi or on supported furniture. Choose whoever should take part and start the session.
 
 Animation packs can add choices to the built-in solo and paired idle hubs. What you see depends on which packs are installed, which Zois you chose, and where the scene is taking place. For example, a bed scene needs a supported bed and clips made for that placement.
 
@@ -22,9 +22,8 @@ If you have an idea for how scenes should fit into the game, you can
 
 - Use the scene panel to pick another scene, adjust playback speed, or select **Exit** to end the session. Pausing inZOI pauses playback. If an add-on started the session with **Auto-mode**, turn it off to take manual control when the add-on permits it.
 - You can switch to a free Zoi and start a second household session. Switch back to a participant to see the first session’s panel and use **Exit**.
-- While you control a participant, hovering over Zois or furniture hides their outlines and names. You can still click them. Hover feedback returns when you switch to a free Zoi or exit the session.
-- Click the eye between the person and the cog to look through the controlled Zoi’s eyes. Hold the right mouse button and drag to look around, or use the right stick. The view follows the animated head. You can look up to 85° to either side, 60° down or 70° up while the Zoi continues the scene animation. Click the eye again to return to the previous camera. Switching Zois or ending the session also leaves first person. When you enter first person, SceneZOI raises the walls so you can see the ceiling and doors indoors. On return it restores your previous wall view. If you change the wall view yourself during first person, it keeps your choice.
-- Use the cog for sound, voices, task progress rates and other options. [Scene Settings](settings.md)
+- While you control a participant, moving the cursor over a Zoi, object or piece of furniture leaves the view clear of outlines and names. Clicks still open the usual menus. Hover feedback returns when you switch to a free Zoi or exit the session.
+- Click the **eye** for [first-person view](#first-person-view). The **cog** opens [Scene Settings](settings.md) for camera sensitivity, audio, task progress and manual start.
 
 If an installed gameplay add-on supplies a Scene Mode button or toggle, look
 to the right of the full panel, including any open task meters, customization
@@ -57,6 +56,29 @@ successful cleanup, **Dismiss** counts down from 10 seconds and closes the panel
 Click it to close the panel sooner. A technical failure stays visible until you
 dismiss it. Background sessions without a panel do not open one to show an ending.
 
+## First-person view
+
+The **eye icon** above the scene panel, between the person and the cog,
+lets you see the scene through the eyes of the Zoi you control. Try it
+in **Solo SceneZOI Session** or with a partner.
+
+| Action | Controls |
+| --- | --- |
+| Enter first person | With the game running in overhead or shoulder view, click the eye. |
+| Look around | Hold the right mouse button and drag, or move the right stick. |
+| Change mouse sensitivity | Open the cog and find [First Person Camera Sensitivity](settings.md#first-person-camera-sensitivity) below **Audio Volume**. |
+| Return to your previous view | Click the eye again. Switching Zois or ending the session also leaves first person. |
+
+The camera follows your Zoi’s head as the animation plays. You can look 85°
+to either side, 60° down or 70° up without turning the Zoi or changing the
+pose. The view stays with your Zoi through changes of position and outfit.
+To see the same scene from the other side, switch control to your partner
+and click the eye again.
+
+Indoors, SceneZOI raises the walls so you can see the ceiling and doors.
+It restores your previous wall view when you leave first person, unless
+you chose a different wall view during the scene.
+
 ## Voice and expression choices
 
 Open **Personality Management** from the person icon in the scene panel and
@@ -67,6 +89,11 @@ For example, give one Zoi a soft voice and subtle expressions. Give another
 Zoi a more animated voice and expression set. When a scene asks both for the
 same kind of reaction, each uses their own sets. Those choices follow each Zoi
 into later scenes and into other save files containing them.
+
+Changing the scene speed to 2× speeds up body movement while faces keep
+their usual pace. Use inZOI’s clock to speed up or pause both. When two
+positions use the same expression set and context, the current expression
+continues across the switch.
 
 SceneZOI stores these choices in its local settings by the game's Zoi ID.
 Loading an earlier save with the same Zoi keeps your current choices. A copy

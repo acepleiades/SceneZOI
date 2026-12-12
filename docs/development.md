@@ -107,7 +107,10 @@ acknowledgement or intermediate artifact.
 
 The exact owned-payload filter checks the ten inventoried framework packages,
 excludes referenced Game/Engine assets, preserves declared dependencies and
-verifies a registry-only companion pak. Use its filtered output for local testing
+verifies a registry-only companion pak. After rebuilding the Windows containers,
+the filter [refreshes the manifest checksums](../tools/package_metadata.py)
+for the filtered `.utoc` and `.ucas` files. Keep the filtered manifest with
+those files. Use the filtered output for local testing
 and distribution. Each independent content pack supplies its own inventory and
 required attribution. Raw packaging output is not an acceptable candidate.
 

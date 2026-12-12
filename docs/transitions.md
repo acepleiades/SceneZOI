@@ -98,6 +98,12 @@ idle. Set the source loop's `task_completion_routes` to the transition ID.
 The task resets and emits its completion event before the transition starts.
 [Task routes and failure handling](scene-tasks.md#scene-local-task-completion-routes)
 
+To add leg shaking during that animation, set `"during_transition": true`
+inside the source loop’s enabled `completion_responses[role][task].shake`.
+Only the participant whose route was selected shakes. The delay starts when
+the transition begins, and any remaining shake stops when it ends.
+[Response priority](completion-effects.md#response-priority)
+
 ## Events and public state
 
 Gameplay add-ons receive `transition_completed` when the one-shot reaches its

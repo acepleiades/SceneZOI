@@ -37,6 +37,10 @@ or what a gameplay mod needs to do around it.
 - **Focused session.** The session involving the Zoi the player currently
   controls. Scene Mode follows that Zoi. Other sessions can run in the
   background. [Switching the controlled Zoi](group-support.md#active-session-safeguards)
+- **First-person view (FPV).** The eye button puts the camera at the eyes of
+  the Zoi you control. Looking around moves the camera while the Zoi follows
+  the animation. Switching Zois leaves first person, even within the same
+  session. [Camera controls](playing.md#first-person-view)
 - **Scene, or node.** One entry in a pack, with a stable ID and its own JSON
   file. It describes what plays at that point in the session, including the
   tracks, participants, timing, and any expressions, task changes, or navigation.
@@ -172,6 +176,9 @@ those choices. See [a complete metadata example](content-examples.md#distinguish
   `Pleasure` or `Kiss`. The selected expression set supplies facial clips for
   that context. Two Zois can show different expressions in the same scene.
   [Expressions](expressions.md)
+- **Expression start offset.** An animated option with `start_offset: 2.0`
+  skips the first two seconds each time the clip loops. A `sample` holds
+  one pose instead. [Choosing a clip or pose](expressions.md#authoring-your-own-sets)
 - **Facial pose.** A fixed shape for selected facial joints. It can apply
   on its own or over an expression clip, leaving the other joints free to
   animate. A pose definition supplies the target transforms for compatible
@@ -225,10 +232,10 @@ An authored completion route can instead play a supplied animation.
 See [Completion effects and timing](completion-effects.md#regular-movement-timing)
 and the [worked task and response example](content-examples.md#connect-progress-to-independent-responses).
 
-**Scene playback speed** controls how fast the clips play. The **game clock**
-controls simulation time, including scene task progress and decay. It also
-pauses or fast-forwards the session with the game. Slowing an animation to
-0.5× leaves the task rate unchanged.
+**Scene playback speed** controls body and attachment tracks. The **game clock**
+controls simulation time, including facial expressions, task progress and
+decay. Slowing a scene to 0.5× leaves facial timing and task rates unchanged.
+Pausing or fast-forwarding inZOI affects both the body and the face.
 [Playback controls](playing.md#during-a-session) ·
 [Task progression](scene-tasks.md#per-scene-progression)
 

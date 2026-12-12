@@ -71,7 +71,16 @@ audio/background preferences untouched.
 
 ## First Person Camera Sensitivity
 
-Each time you enter first person, a tip reminds you to right-click and drag to look around. The slider and number field accept whole percentages from **25% to 250%**. **100%** is the default. Both horizontal and vertical mouse movement use the same value. A change takes effect when you release the slider or commit the number and is saved for future sessions and game restarts.
+Below **Audio Volume**, adjust **Right-click drag** to change how far you
+look in [first-person view](playing.md#first-person-view) for the same mouse
+movement. At **50%** you turn half as far as at the **100%** default.
+At **200%** you turn twice as far, up to the same viewing limits.
+
+The slider and number field accept whole percentages from **25% to 250%**.
+The setting applies to both mouse axes. The right stick and the normal game
+camera keep their own speeds. Release the slider or confirm the number to
+apply the change immediately. SceneZOI saves it for future sessions and
+game restarts in `scenezoi_settings/camera.cfg`.
 
 ## Debug manual start
 
@@ -115,9 +124,9 @@ closed and scene cleanup is complete. See [the developer workflow](development.m
 ## Implementation and verification
 
 `Settings.lua` owns bounded, versioned preference storage and session-scoped
-request acknowledgements. Task rates and audio have independent storage and
-request counters, so editing one group cannot overwrite the other. Settings
-persist before changing live rates or gains. Stale
+request acknowledgements. Task rates, audio, camera sensitivity and manual
+start each have separate storage and request counters. SceneZOI saves changes
+before applying them to the session. Stale
 session/revision packets cannot change the saved values; malformed records fall
 back atomically to defaults. `SoundNative.lua` applies gains once to the current
 unscaled level and isolates failed components for their ordinary retry/cleanup.

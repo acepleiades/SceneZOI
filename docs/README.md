@@ -9,7 +9,7 @@ add-on can do, start with the [gameplay mod Q&A](gameplay-mod-ideas.md).
 
 ## Play
 
-[Download and install](../README.md#player-downloads) · [Start a scene or report a problem](playing.md) · [Scene Settings](settings.md)
+[Download and install](../README.md#player-downloads) · [Start a scene](playing.md#start-a-session) · [First-person view](playing.md#first-person-view) · [Scene Settings](settings.md) · [Report a problem](playing.md#report-a-problem)
 
 ## Make an animation pack
 

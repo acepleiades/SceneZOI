@@ -12,6 +12,8 @@ changing. See the [source map](architecture.md) for entry points.
 | Binding | Explicit distinct Zoi-to-role assignments, actual appearance-body compatibility and independent control identity |
 | Catalog | Validated native scene declarations, cross-pack links and asset loading before mutation |
 | Playback / Clock | Owned montage bindings and one shared sampled animation clock on existing game instances |
+| FirstPerson | Temporary camera, viewer-specific mesh exclusions, look input and indoor wall view for the controlled participant |
+| HoverOutline | Outline width and cursor name opacity while a participant has focus |
 | Subsystems | Optional node engines, explicitly retained session resources and independent retryable cleanup |
 | Events | Deferred copied snapshots, isolated observers and best-effort native client notifications |
 | UI | Acknowledged state and absolute session/revision-scoped requests, not restoration or animation ownership |
@@ -50,13 +52,22 @@ On SDK load delivery, controls block entry and submit the journal to B1. B2 rest
 
 This recovery requires SceneZOI to remain enabled on load. Exit, finish cleanup and save outside scene mode before removal. It does not retroactively repair saves made by older builds that lack a journal, and is not a claim about unrelated save-file corruption.
 
+The B2 `release_owner` callback can receive a saved table during loading.
+It requires a live owner with a positive entity ID matching the reservation
+before releasing any slots. Journal recovery uses `restore_saved` separately.
+See [furniture lease tests](../tests/furniture-lease.lua).
+
 ## Time and navigation
 
 Animation advances by unscaled host delta × effective native game time scale × selected scene speed, during normal playback. A procedural completion response supplies its own
 rate from the authored 1× baseline, while native game time still drives
 the response and the session keeps its selected speed. Speeds are 0.50, 1.00, 1.50 and 2.00, default 1.00. Native pause freezes animation. Speed survives navigation and resets for a new session. Preparation holds do not accrue catch-up time. Heartbeats, Exit and cleanup remain independent of animation time.
 
-Task rates/decay and audio scheduling use native-game time independently of the animation selector. Positive native slow motion retains normal audio rate; pause is separate. See [tasks](scene-tasks.md), [voices](voices.md) and [SFX](sfx.md).
+Task progress, decay, expression playback and audio scheduling follow the game
+clock independently of the scene speed selector. Positive native slow motion
+retains normal audio rate. [Facial blends and holds](expressions.md#engine-and-lifecycle)
+also ignore procedural body slowdowns. See [tasks](scene-tasks.md),
+[voices](voices.md) and [SFX](sfx.md).
 
 Navigation validates/loads the destination before changing the outgoing pose. Existing zero-rate owned montages hold their shared sample through participant acknowledgements, resolved appearance, attachment readiness and arriving preparation. Revisions/counters reject stale work. At readiness, synchronized tracks switch together; original session snapshots are never recaptured. Target load failure leaves the current node intact; mutation/preparation failure requests normal cleanup.
 
@@ -170,6 +181,27 @@ While the controlled Zoi participates in a session, SceneZOI hides the native wo
 Actual B1 controller identity, not the participant's captured entry-control trait, selects the focused session. The panel, task tray, input and autosave suspension follow that session. Control can move anywhere without ending a session. NPC-only picker starts and add-on background sessions have bounded lifetimes. Closed-panel input uses a currently registered world-context actor. A failed or missing controller lookup is not treated as a switch.
 
 Busy entry is a native toast and rejection, including stale launcher/native/runtime requests. The active session's status mailbox is preserved; duplicate rejected commands do not repeatedly toast. Optional toast failures cannot end the existing session. last_stop records the initiating reason, last_exit records final and initiating results, and controller_range retains the latest bounded distance/readiness diagnostic. An older last_error is not evidence of a new failure.
+
+## First-person camera
+
+The `first_person` request identifies a session token, the controlled Zoi,
+a rising serial number and the desired state. The panel reads the viewer,
+state and acknowledgement from `playback_state`. Entry requires a running,
+interactive scene in the overhead or shoulder camera. Pause and native
+input blockers suspend panning.
+
+The camera sits between the animated eye sockets and follows the facial
+root. Look input rotates only this camera. Its 1 cm near clipping plane
+applies only to this view. SceneZOI excludes the viewer’s head, hair and
+facial hair from the view while retaining shadows for visible parts. A
+separate display mesh keeps the neck and upper chest visible. Recheck the
+live components when an outfit change replaces a mesh.
+
+Switching viewer or session, losing the camera target or ending the session
+releases the camera and its look input block. Restore the previous target only
+while SceneZOI still owns the view. Restore the wall setting when the same HUD
+returns and still shows the raised walls. Preserve a different wall setting
+chosen by the player. [Camera tests](../tests/first-person.lua)
 
 ## Overhead presentation
 

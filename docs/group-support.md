@@ -117,6 +117,11 @@ a Zoi outside every session hides it while the others keep playing. Each
 session keeps its own roster and ownership. Furniture also needs enough free
 seats for concurrent sessions. [Sofa reservations](furniture.md#sofa-authoring-and-placement)
 
+Switching Zois exits [first-person view](playing.md#first-person-view), even
+when both Zois are in the same scene. Click the eye again to watch from the
+new participant’s perspective. Hover outlines and names return when you
+control a Zoi outside all sessions.
+
 ## Participant task ownership
 
 SceneZOI temporarily disables participant autonomy, clears queued interactions

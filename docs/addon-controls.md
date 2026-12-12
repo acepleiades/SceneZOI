@@ -338,9 +338,9 @@ execution. Existing authors can add annotations to their records; this version
 does not add a separate third-party annotation-patch system.
 
 SDK helpers consume copied public data:
-`Client.roles(snapshot)` returns roleâ†’Zoi ID; `Client.actions(snapshot,id?)`
-resolves actor/target/performer IDs; `Client.partners(snapshot,id,type?)` returns
-all distinct applicable partners; `Client.task(snapshot,id,task_id)` returns the
+`Client.roles(snapshot)` maps each role to a Zoi ID. `Client.actions(snapshot,id?)`
+resolves actor, target and performer IDs. `Client.partners(snapshot,id,type?)` returns
+all distinct applicable partners. `Client.task(snapshot,id,task_id)` returns the
 normalized row; `Client.navigation(get_navigation_result)` respects host locking;
 `Client.data(record,namespace)` reads extension data. Callers use canonical action
 types from definitions/query results. No helper assumes a universal partner, gender

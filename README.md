@@ -1,6 +1,6 @@
 # SceneZOI
 
-SceneZOI is a free, open-source animation framework for **inZOI**. It keeps Zois in sync during a scene, including on supported furniture. You can switch scenes, change playback speed, and pause. Animation packs add scenes and gameplay mods decide when to start them.
+SceneZOI is a free, open-source animation framework for **inZOI**. It keeps Zois in sync during a scene, including on supported furniture. You can switch scenes, adjust playback speed, pause or [see the scene through your Zoi’s eyes](docs/playing.md#first-person-view). Animation packs add scenes and gameplay mods decide when to start them.
 
 **[Join the OStim/SceneZOI Community Discord server](https://discord.gg/RECvhVaRcU)** for player help, content creation and collaboration with other mod authors. The community covers SceneZOI, HZoi and inZOI modding, as well as OStim Standalone and related Skyrim mods.
 
@@ -21,6 +21,8 @@ SceneZOI is a free, open-source animation framework for **inZOI**. It keeps Zois
 **With a gameplay mod**, use that mod's interactions to start a scene.
 
 **Without a gameplay mod**, click your controlled Zoi and choose **Solo SceneZOI Session** below **AI Emote**. Open the cog menu, go to **Debug**, and enable **SceneZOI manual start**. Exit the solo session. You can now open the scene picker from your controlled Zoi or supported furniture.
+
+**Try first-person view** in a solo or group scene. Click the **eye icon** above the scene panel, then right-click and drag or use the right stick to look around. Click the eye again to return to your previous view. [Camera controls and sensitivity](docs/playing.md#first-person-view)
 
 SceneZOI runs on its own. Animation packs can add new scenes to its built-in idle hubs. The player guide covers [optional gameplay add-ons](docs/playing.md#optional-gameplay-add-ons), [settings and play](docs/playing.md) and [reporting a problem](docs/playing.md#report-a-problem).
 
