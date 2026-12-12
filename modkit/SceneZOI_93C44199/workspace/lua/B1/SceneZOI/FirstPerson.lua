@@ -6,6 +6,7 @@ local M = {}
 local Settings = require("SceneZOI.Settings")
 local Localization = require("SceneZOI.Localization")
 local default_mouse_degrees_per_unit = 0.625
+local eye_near_clip_cm = 1
 local lease, pending_walls
 
 local function key(name)
@@ -33,7 +34,28 @@ local function pan(s, dt)
     s.pitch = clamp(s.pitch + y * mouse_degrees_per_unit + stick(pc:GetInputAnalogKeyState(s.stick_y))*100*seconds, -60, 70)
 end
 
+-- The native head mesh extends down over the collarbones. Keep that skin in
+-- the eye view by collapsing the skull on a camera-owned display copy. The
+-- original still supplies animated eye sockets and the complete head shadow.
+local function update_neck(s)
+    local neck, head = s.neck, s.head
+    local asset = head:GetSkeletalMeshAsset()
+    if asset ~= s.neck_asset then
+        s.neck_asset = asset
+        s.neck_supported = asset and head:GetBoneIndex("Head") >= 0
+        neck:SetSkinnedAssetAndUpdate(s.neck_supported and asset or nil, true)
+        if s.neck_supported then
+            for slot = 0, head:GetNumMaterials() - 1 do neck:SetMaterial(slot, head:GetMaterial(slot)) end
+        end
+    end
+    if s.neck_supported then
+        neck:CopyPoseFromSkeletalComponent(head)
+        neck:SetBoneScaleByName("Head", s.zero_scale, 1) -- component space
+    end
+end
+
 local function position(s)
+    if s.neck then update_neck(s) end
     local l = s.head:GetSocketLocation("FACIAL_L_Eye")
     local r = s.head:GetSocketLocation("FACIAL_R_Eye")
     local eyes = UE.FVector((l.X+r.X)*.5, (l.Y+r.Y)*.5, (l.Z+r.Z)*.5)
@@ -57,6 +79,7 @@ local function bind_head(s)
     assert(s.head, "Missing animated face or eye sockets")
     for _, part in ipairs(parts) do
         if head_parts[part:GetName()] and part.bVisible and not part.bHiddenInGame then
+            if part == s.head then s.draw_neck = true end
             s.parts[#s.parts+1] = {mesh=part, shadow=part.bCastHiddenShadow}
             part.bCastHiddenShadow = true
             part:SetHiddenInGame(true, false)
@@ -157,10 +180,29 @@ local function bind_camera(s)
     local t = UE.FTransform()
     t.Translation = s.head:GetSocketLocation("FACIAL_C_FacialRoot")
     local spawn = UE.UGameplayStatics
-    s.camera = assert(spawn.BeginDeferredActorSpawnFromClass(s.actor, UE.ACameraActor:StaticClass(), t, 1, nil))
+    s.camera = assert(spawn.BeginDeferredActorSpawnFromClass(s.actor, UE.ACineCameraActor:StaticClass(), t, 1, nil))
     spawn.FinishSpawningActor(s.camera, t)
-    local component = s.camera:K2_GetComponentsByClass(UE.UCameraComponent:StaticClass())[1]
-    if component then component.bConstrainAspectRatio = false end
+    if s.draw_neck then
+        local neck = assert(s.camera:AddComponentByClass(UE.UPoseableMeshComponent:StaticClass(), true, UE.FTransform(), false))
+        s.neck, s.zero_scale = neck, UE.FVector(0, 0, 0)
+        neck:SetCollisionEnabled(0)
+        neck:SetGenerateOverlapEvents(false)
+        neck:SetCastShadow(false)
+        neck:SetTickableWhenPaused(true)
+        assert(neck:K2_AttachToComponent(s.head, "None", 0, 0, 0, false))
+        neck:K2_SetRelativeTransform(UE.FTransform(), false, nil, true)
+        neck.bUseAttachParentBound = true
+    end
+    local component = s.camera:GetCineCameraComponent()
+    -- Keep the original eye camera's framing without cinematic lens effects.
+    local filmback = component.Filmback
+    filmback.SensorWidth, filmback.SensorHeight = 36, 20.25
+    component:SetFilmback(filmback)
+    component:SetFieldOfView(90)
+    component.bConstrainAspectRatio = false
+    component.PostProcessBlendWeight = 0
+    component.bOverride_CustomNearClippingPlane = true
+    component:SetCustomNearClippingPlane(eye_near_clip_cm)
     position(s)
     pc:SetIgnoreLookInput(true)
     s.block = true

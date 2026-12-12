@@ -15,6 +15,10 @@ end
 local head,hair,body = mesh("Head",false),mesh("Hair",true),mesh("CharacterMesh0",false)
 local frame, height = angles(7,30,-12), 30
 head.GetBoneIndex=function()return 12 end
+local head_asset,skin={},{}
+head.GetSkeletalMeshAsset=function()return head_asset end
+head.GetNumMaterials=function()return 1 end
+head.GetMaterial=function(_,i)assert(i==0);return skin end
 head.GetSocketLocation=function(_,name)return vector(10,name=="FACIAL_L_Eye" and 8 or 12,height)end
 head.GetSocketRotation=function(_,name)assert(name=="FACIAL_C_FacialRoot");return frame end
 local actor={K2_GetComponentsByClass=function()return {head,hair,body}end}
@@ -36,14 +40,30 @@ local pc={GetControlRotation=function()return original end,SetControlRotation=fu
     IsInputKeyDown=function(_,k)assert(k.KeyName=="RightMouseButton");return held end,
     GetInputMouseDelta=function()return dx,dy end,GetInputAnalogKeyState=function(_,k)return k.KeyName=="Gamepad_RightX" and axis or 0 end}
 local class={StaticClass=function(self)return self end}
+local neck_class={StaticClass=class.StaticClass}
+local function add_neck(camera,kind)
+    assert(kind==neck_class)
+    local neck={
+        SetCollisionEnabled=function(_,v)assert(v==0)end, SetGenerateOverlapEvents=function(_,v)assert(not v)end,
+        SetCastShadow=function(_,v)assert(not v)end, SetTickableWhenPaused=function(_,v)assert(v)end,
+        K2_AttachToComponent=function(_,parent)assert(parent==head);return true end,K2_SetRelativeTransform=function()end,
+        SetSkinnedAssetAndUpdate=function(self,v)self.asset=v end, SetMaterial=function(self,i,v)assert(i==0);self.skin=v end,
+        CopyPoseFromSkeletalComponent=function(self,source)assert(source==head);self.pose=frame end,
+        SetBoneScaleByName=function(_,name,v,space)assert(name=="Head" and space==1 and v.X==0 and v.Y==0 and v.Z==0) end}
+    camera.neck=neck
+    return neck
+end
 local spawn={GetPlayerController=function()return pc end,GetPlayerCameraManager=function()return manager end,
-    BeginDeferredActorSpawnFromClass=function()
-        detached={K2_SetActorLocationAndRotation=function(self,pos,r)self.pos,self.rot=pos,r end,
-            K2_GetComponentsByClass=function()return {}end,K2_DestroyActor=function(self)self.dead=true end}
+    BeginDeferredActorSpawnFromClass=function(_,camera_class)
+        assert(camera_class==UE.ACineCameraActor)
+        local lens={Filmback={}, SetFilmback=function(self,v) self.Filmback=v end,
+            SetFieldOfView=function(self,v) self.fov=v end,SetCustomNearClippingPlane=function(self,v) self.near=v end}
+        detached={AddComponentByClass=add_neck,K2_SetActorLocationAndRotation=function(self,pos,r)self.pos,self.rot=pos,r end,
+            GetCineCameraComponent=function()return lens end,K2_DestroyActor=function(self)self.dead=true end}
         return detached
     end,FinishSpawningActor=function()end}
 UE={FKey=function()return {}end,FTransform=function()return {}end,FRotator=angles,FVector=vector,
-    UGameplayStatics=spawn,ACameraActor=class,UCameraComponent=class,USceneComponent=class,USkeletalMeshComponent=class,
+    UGameplayStatics=spawn,ACineCameraActor=class,USceneComponent=class,USkeletalMeshComponent=class,UPoseableMeshComponent=neck_class,
     UKismetMathLibrary={ComposeRotators=function(local_rot, parent)return {offset=local_rot,parent=parent}end}}
 local toast_count=0
 inzoi={EB1CameraModeType=types,cli={execute=function(command)
@@ -78,7 +98,12 @@ click(true)
 tick();click(true)
 assert(toast_count==1, 'Repeated on requests must not repeat the entry hint')
 assert(target==detached and view==types.QuarterView and lock==1 and wall=="0")
+local lens=detached:GetCineCameraComponent()
+assert(lens.bOverride_CustomNearClippingPlane and lens.near==1 and lens.fov==90)
+assert(lens.Filmback.SensorWidth/lens.Filmback.SensorHeight==16/9 and lens.bConstrainAspectRatio==false and lens.PostProcessBlendWeight==0)
 assert(head.bHiddenInGame and head.bCastHiddenShadow and not body.bHiddenInGame)
+assert(detached.neck.asset==head_asset and detached.neck.pose==frame and detached.neck.skin==skin)
+assert(detached.neck.bUseAttachParentBound)
 dx,dy=9000,9000
 tick();expected(0,0)
 held=true
@@ -91,8 +116,10 @@ tick();expected(18,-9) -- An edit during the same view affects the next drag on 
 dx,dy=9000,9000
 for _=1,50 do tick();expected(85,70) end
 frame,height=angles(74,-178,85),19
+head_asset,skin={},{}
 dx,dy=0,0
 tick();expected(85,70)
+assert(detached.neck.asset==head_asset and detached.neck.skin==skin and detached.neck.pose==frame)
 dx,dy=-9000,-9000
 tick(false);expected(85,70)
 tick();expected(-85,-60)
