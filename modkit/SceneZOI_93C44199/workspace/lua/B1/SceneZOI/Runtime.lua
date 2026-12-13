@@ -376,7 +376,8 @@ end
 local function publish_node(current, code)
     if not has_panel(current) then return end
     local packet = Protocol.pack(current.client, current.sequence, current.revision,
-        current.node.id, current.last_navigation, code or "ok", current.token)
+        current.node.id, current.last_navigation, code or "ok", current.token,
+        current.lovable_blocked and 0 or 1)
     if current.node_state == packet then return end
     local ok, message = inzoi.cli.execute(command("uimod.cfg_save", "navigation_state") .. " value=" .. packet)
     assert(ok, message or "Could not publish scene navigation")
@@ -410,7 +411,7 @@ end
 local function prepare_packet(current, participant)
     return Protocol.pack(current.token, current.initiator, current.node.id, current.revision,
         keep_body_unmerged(current, participant) and 1 or 0, participant.role,
-        Protocol.encode(Json.encode(Catalog.simulation(current.node,participant))))
+        Protocol.encode(Json.encode(Catalog.simulation(current.node,participant,current.participants))))
 end
 
 local function plan_allows(plan, node_id)
@@ -896,7 +897,7 @@ function M.reply(actor, content)
         end
         return
     end
-    if fields[5] and kind ~= "outfit" then M.diagnostic("Participant preparation failed: " .. fields[5]) end
+    if fields[5] and kind ~= "outfit" and kind ~= "ready" then M.diagnostic("Participant preparation failed: " .. fields[5]) end
     if current.stopping then return end
     if kind == "outfit" then OutfitControl.receive(current, actor, fields); return end
     if current.outfit_change and kind == "ready" then return end
@@ -917,6 +918,7 @@ function M.reply(actor, content)
                     body=body, control=control, elapsed=current.age, wait=Diagnostics.wait_status(current, participant)})
             end
             participant.body, participant.control, participant.node_ready = body, control, true
+            if fields[6] == "0" then current.lovable_blocked = true end
             if current.revision == 1 and participant.autonomy_at_entry == nil then
                 if fields[5] == "autonomy_entry:on" then participant.autonomy_at_entry = true end
                 if fields[5] == "autonomy_entry:off" then participant.autonomy_at_entry = false end
@@ -933,7 +935,7 @@ function M.reply(actor, content)
 end
 
 local function change_node(current, node, assets, duration, loaded_subsystems)
-    assert(Search.allowed(Catalog.get_snapshot().nodes,node,current.session_restrictions),"Scene is restricted for this session")
+    assert(Catalog.allowed(node, current), "Scene is restricted for this session")
     require("SceneZOI.Speech").cancel(current,nil,"node_leaving")
     notify(current, "node_leaving")
     current.participant_policy_swap = nil

@@ -46,8 +46,6 @@ local function summarize(report, roster, profile, pinned)
         participants[#participants + 1] = {
             id = identifier(person.id), body = identifier(person.body),
             body_age = enum_name(inzoi and inzoi.EB1BodyAgeType, person.body_age),
-            growth_step = enum_name(inzoi and inzoi.EB1GrowthStep, person.growth_step),
-            mesh_name = identifier(person.mesh_name),
         }
     end
     local examples = {}
@@ -55,12 +53,7 @@ local function summarize(report, roster, profile, pinned)
         local rule = sample.requirement
         local example = {scene_id = sample.scene_id, role = sample.role,
             pinned_id = pinned and pinned[sample.role] and identifier(pinned[sample.role]),
-            body = rule.body, body_age = rule.body_age and identifier(rule.body_age),
-            mesh_name = rule.mesh_name and identifier(rule.mesh_name)}
-        if rule.growth_steps then
-            example.growth_steps = Json.array({})
-            for i, name in ipairs(rule.growth_steps) do example.growth_steps[i] = identifier(name) end
-        end
+            body = rule.body, body_age = rule.body_age and identifier(rule.body_age)}
         local traits = require("SceneZOI.Traits")
         example.by_id = {}
         for _, person in ipairs(roster) do

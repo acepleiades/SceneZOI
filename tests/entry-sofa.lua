@@ -42,6 +42,7 @@ inzoi={EB1ManagerType={UI=1},EB1ZoiGroupType={Default=1},UB1ZoiGroupEditUIHandle
         if line:find('cfg_save',1,true)then cfg[key]=line:match(' value=(.*)');return true,''end
         return cfg[key]~=nil,'',cfg[key]
     end}}
+package.loaded['SceneZOI.Clock']={game_scale=function()return 1 end}
 local E=require('SceneZOIStarter.Entry');E.boot()
 local function request(token)
     cfg.selection_request=P.pack(token,'open','1','50');E.tick(.2,actors,false)

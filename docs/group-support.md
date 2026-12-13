@@ -7,6 +7,16 @@ needs one role, a couple scene needs two, and a three-person scene needs three.
 Same-body pairs and larger groups use the same system; the available clips and
 scene declarations determine which groups can play.
 
+Use `body_age: "Adult"` for the adult rig. In group scenes, SceneZOI
+checks inZOI's native `IsLovable` condition for every pair. The result gates
+Suggestive and Explicit scenes, including transitions that lead to them.
+General scenes remain available to a compatible roster even when a pair
+fails the check. Solo scenes have no partner check.
+
+Existing packs can still specify `growth_steps`. Different lists and partner
+conditions can link when role names, bodies, body ages and furniture match.
+Each destination keeps its own restrictions.
+
 The roster stays fixed until Exit. Every connected scene keeps the same roles,
 even if a different Zoi takes the lead. To add or remove a participant, end that
 session and start one with the new roster.

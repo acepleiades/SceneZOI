@@ -48,7 +48,10 @@ local function reply(owner, token, kind, detail, revision, diagnostic)
 end
 
 local function reply_ready(owner, lease)
-    reply(owner, lease.token, "ready", lease.body .. ":" .. lease.control, lease.revision, lease.autonomy_entry_tag)
+    local pair_status = lease.lovable == nil and "none" or (lease.lovable and "1" or "0")
+    local packet = Protocol.pack(lease.token, "ready", lease.body .. ":" .. lease.control,
+        lease.revision, lease.autonomy_entry_tag or "none", pair_status)
+    send_reply(owner:GetEntityId(), packet)
 end
 
 local function reply_released(owner, token, stay_refused, cause, diagnostic)
@@ -521,6 +524,48 @@ local function advance_prepare(self, owner, first_commit, paused, source)
     inzoi.message.send_to_client(owner:GetEntityId(), "SceneZOI.Reply", Wardrobe.inventory(owner, lease))
 end
 
+-- IsLovable is a simulation condition on a pair, not an appearance property.
+local function lovable(owner, partner)
+    local target=inzoi.FB1EntityId()
+    target.Value=tonumber(partner)
+    local context=inzoi.FB2ScriptContext(owner:GetEntityId(),target,inzoi.EB1ScriptReason.Coop)
+    local condition=inzoi.FB1Condition()
+    condition.Command=inzoi.EB1ConditionType.IsLovable
+    condition.BaseObject=inzoi.EB1BaseObject.Self
+    condition.CompareType=inzoi.EB1CompareType.Equal
+    condition.UseHand=inzoi.EB1UseHandType.Default
+    condition.S1,condition.S2="None","None"
+    condition.F1,condition.F2=0,0
+    return inzoi.FB2Script_Relationship.Condition_IsLovable(context,condition)==true
+end
+
+local function ineligible(owner,node,role)
+    local requirement=assert(node.participants[role],"Missing participant role")
+    if requirement.body_age and owner:GetBodyAgeType()~=inzoi.EB1BodyAgeType[requirement.body_age]then
+        return "body_type"
+    end
+    if requirement.growth_steps then
+        local step=owner:GetGrowthStep()
+        local permitted=false
+        for _,name in ipairs(requirement.growth_steps)do
+            if step~=nil and step==inzoi.EB1GrowthStep[name]then permitted=true end
+        end
+        if not permitted then return "eligibility" end
+    end
+end
+
+local function pair_eligibility(owner, node, role)
+    if not node.roster then return nil end
+    assert(node.roster[role] == Protocol.id(owner:GetEntityId()), "Invalid session role binding")
+    for other, partner in pairs(node.roster) do
+        if other ~= role then
+            local checked, allowed = pcall(lovable, owner, partner)
+            if not checked or not allowed then return false end
+        end
+    end
+    return true
+end
+
 local function prepare(self, owner, token, initiator, node_id, revision, unmerged, role, snapshot)
     revision = tonumber(revision)
     local decoded=assert(Protocol.decode(snapshot),"Missing scene snapshot")
@@ -530,6 +575,16 @@ local function prepare(self, owner, token, initiator, node_id, revision, unmerge
     assert(unmerged == "0" or unmerged == "1", "Invalid participant body layout")
     local requested_unmerged = unmerged == "1"
     if self.retired[token] then reply_released(owner, token, false, "retired_prepare"); return end
+    local pair_status
+    if not self.lease or (self.lease.token==token and not self.lease.releasing and revision==self.lease.revision+1) then
+        local reason=ineligible(owner,node,role)
+        if reason then reply(owner,token,"rejected",reason);return end
+        pair_status = pair_eligibility(owner, node, role)
+        if pair_status == false and (node.content_rating == "SUGGESTIVE" or node.content_rating == "EXPLICIT") then
+            reply(owner, token, "rejected", "not_lovable", revision)
+            return
+        end
+    end
     if self.lease then
         if self.lease.token ~= token then reply(owner, token, "rejected", "busy"); return end
         local lease = self.lease
@@ -537,6 +592,7 @@ local function prepare(self, owner, token, initiator, node_id, revision, unmerge
         if lease.releasing then return end
         if revision == lease.revision + 1 then
             lease.keep_unmerged = requested_unmerged
+            lease.lovable = pair_status
             lease.node, lease.revision, lease.ready = node, revision, false
             lease.overlay_scan, lease.overlay_seen, lease.overlay_poll_wait = nil, nil, nil
             assert(role == lease.role, "Session role cannot change")
@@ -562,15 +618,6 @@ local function prepare(self, owner, token, initiator, node_id, revision, unmerge
         end
         return
     end
-    local requirement=assert(node.participants[role],"Missing participant role")
-    if requirement.body_age and owner:GetBodyAgeType()~=inzoi.EB1BodyAgeType[requirement.body_age]then
-        reply(owner,token,"rejected","body_type");return
-    end
-    if requirement.growth_steps then
-        local permitted=false
-        for _,step in ipairs(requirement.growth_steps)do if owner:GetGrowthStep()==inzoi.EB1GrowthStep[step]then permitted=true end end
-        if not permitted then reply(owner,token,"rejected","eligibility");return end
-    end
     -- Tracks follow the rendered body, which can differ from simulation/bio gender.
     local appearance = owner:GetComponent(inzoi.EB2ComponentType.Appearance)
     local gender = appearance and appearance:GetAppearanceSetting().Gender
@@ -584,6 +631,7 @@ local function prepare(self, owner, token, initiator, node_id, revision, unmerge
     local inspected, autonomy_before_scene = pcall(resolved_autonomy, owner)
     local location, rotation = owner:GetLocation(), owner:GetRotation()
     self.lease = {
+        lovable = pair_status,
         token = token, role = role, body = body, control = controlled==Protocol.id(owner:GetEntityId()) and "controlled" or "npc", node = node, revision = revision, keep_unmerged = requested_unmerged, restored = {}, idle_ticks = 0,
         collision = owner:IsCollisionEnabled(), local_value = option.Value, follow_parent = option.bFollowParent,
         autonomy_entry_tag = inspected and type(autonomy_before_scene) == "boolean"

@@ -58,7 +58,6 @@ For a female body with integrated anatomy, use this declaration in `female_body.
   "label": "Female body with integrated anatomy",
   "body": "female",
   "body_age": "Adult",
-  "growth_steps": ["Youth", "Adult"],
   "mesh": "/Designer/Bodies/FemaleBody.FemaleBody"
 }
 ```
@@ -76,7 +75,6 @@ An attachment variant uses the same binding fields as an ordinary attachment.
   "label": "Medium anatomy",
   "body": "male",
   "body_age": "Adult",
-  "growth_steps": ["Youth", "Adult"],
   "attachment": {
     "mesh": "/Designer/Attachments/AnatomyMedium.AnatomyMedium",
     "component": "body",

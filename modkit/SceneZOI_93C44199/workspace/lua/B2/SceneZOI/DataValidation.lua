@@ -33,8 +33,9 @@ function M.roles(roles)
  assert(M.object(roles)and next(roles),'Scene requires participant roles')
  local n=0
  for role,spec in pairs(roles)do
-  n=n+1;M.id(role);M.fields(spec,{'body','body_age','growth_steps'},{'body'})
+  n=n+1;M.id(role);M.fields(spec,{'body','body_age','growth_steps','is_lovable'},{'body'})
   assert(spec.body=='male'or spec.body=='female','Unsupported appearance body')
+  if spec.is_lovable~=nil then M.boolean(spec.is_lovable)end
   if spec.body_age then M.name(spec.body_age)end
   if spec.growth_steps then
    M.array(spec.growth_steps,16);assert(#spec.growth_steps>0,'Empty life-stage requirement')

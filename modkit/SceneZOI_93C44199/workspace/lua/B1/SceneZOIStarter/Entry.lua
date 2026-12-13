@@ -1,5 +1,6 @@
 -- Solo entry and the debug picker adapter share the existing session start handshake.
 local Config=require("SceneZOI.Config")
+local Clock=require("SceneZOI.Clock")
 local Diagnostics=require("SceneZOI.Diagnostics")
 local MatchDiagnostics=require("SceneZOI.MatchDiagnostics")
 local Protocol=require("SceneZOI.Protocol")
@@ -43,7 +44,11 @@ local function widget()
     error("Native Zoi selector is unavailable")
 end
 local function restore_cap(p)
-    if p.asset then p.asset.MaxZoiGroupMemberNum:Add(inzoi.EB1ZoiGroupType.Default,p.old_cap);p.asset=nil end
+    if not p.asset then return end
+    if not p.waiting_for_clock then
+        p.asset.MaxZoiGroupMemberNum:Add(inzoi.EB1ZoiGroupType.Default,p.old_cap)
+    end
+    p.asset=nil
 end
 -- A lone Zoi can start only where a one-role starting scene fits its body and the clicked furniture.
 local function solo_start(actor,furniture,ratings,context)
@@ -204,12 +209,25 @@ local function update(dt,actors,busy)
                 pending={token=fields[1],actor=actor,widget=w,asset=asset,furniture=furniture,furniture_kind=furniture_kind,solo=checked and solo~=nil,
                     old_cap=asset.MaxZoiGroupMemberNum:Find(inzoi.EB1ZoiGroupType.Default),
                     option_visibility=w.BW_WBP_GroupOption:GetVisibility(),age=0,heartbeat=0}
-                asset.MaxZoiGroupMemberNum:Add(inzoi.EB1ZoiGroupType.Default,Config.picker_cap)
-                tell(pending,"open");publish(pending.token,"opening")
-            elseif fields[2]=="cancel" and pending and pending.token==fields[1] then M.stop() end
+                pending.waiting_for_clock=true
+                publish(pending.token,"opening")
+                if Clock.game_scale()==0 then
+                    Diagnostics.record("picker_waiting_for_clock", {picker_id=pending.token, furniture_id=furniture})
+                end
+            elseif fields[2]=="cancel" and pending and pending.token==fields[1] then
+                require("SceneZOI.Runtime").authorize_rejected_focus(pending.actor,pending.token)
+                publish(pending.token,"cancelled","cancelled")
+                M.stop()
+            end
         end
     end
     local p=pending;if not p then return end
+    if p.waiting_for_clock then
+        if Clock.game_scale()==0 then return end
+        p.asset.MaxZoiGroupMemberNum:Add(inzoi.EB1ZoiGroupType.Default,Config.picker_cap)
+        p.waiting_for_clock=nil
+        tell(p,"open")
+    end
     p.age,p.heartbeat=p.age+dt,p.heartbeat+dt
     if p.opened and not p.closed then
         p.menu_check=(p.menu_check or 0)-dt

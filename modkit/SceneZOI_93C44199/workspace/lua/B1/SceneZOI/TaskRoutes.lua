@@ -13,7 +13,7 @@ function M.link(nodes,warnings)
  for id,node in pairs(nodes)do for role,routes in pairs(node.task_completion_routes or {})do
   for task,target_id in pairs(routes)do
    local target=nodes[target_id]
-   if not target or not V.equal(target.participants,node.participants)or not V.equal(target.furniture,node.furniture)then
+   if not target or not V.same_layout(target.participants,node.participants)or not V.equal(target.furniture,node.furniture)then
     warnings[#warnings+1]='Unavailable or incompatible task route from '..id..' for '..role..'/'..task
     routes[task]=nil
    end

@@ -22,6 +22,7 @@ inzoi={EB1ManagerType={UI=1},EB1ZoiGroupType={Default=1},UB1ZoiGroupEditUIHandle
  end}}
 local debug_start=true
 package.loaded['SceneZOI.Settings']={debug_start_enabled=function()return debug_start end}
+package.loaded['SceneZOI.Clock']={game_scale=function()return 1 end}
 local E=require("SceneZOIStarter.Entry");E.boot()
 assert(cfg.selection_request=="none","A fresh install must create the optional request mailbox before publishing host readiness")
 cfg.selection_request=P.pack("timeout","open","1");E.tick(.2,{["1"]=actor},false);assert(cap==3)
@@ -96,7 +97,6 @@ widget.BW_WBP_ButtonOK.BW_Text={GetText=function()return 'Create'end,SetText=fun
 function widget.BW_Text_MainTitle:GetText()return 'Create Zoi Group'end
 function widget.BW_Text_TitleNum:GetText()return confirmed_count..' / 2'end
 package.loaded['SceneZOI.Localization'].text=function(text)return text end
-package.loaded['SceneZOI.Clock']={game_scale=function()return 1 end}
 local answer
 E.open_partner(actor,function(code,partner)answer={code,partner}end)
 local token=P.unpack(sent[#sent])[1]

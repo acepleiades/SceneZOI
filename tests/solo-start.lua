@@ -33,9 +33,9 @@ inzoi={EB1ManagerType={UI=1},EB1ZoiGroupType={Default=1},UB1ZoiGroupEditUIHandle
   return true,""
  end}}
 package.loaded['SceneZOI.Settings']={debug_start_enabled=function()return true end}
-local E=require("SceneZOIStarter.Entry");E.boot()
 local game_scale=0
 package.loaded["SceneZOI.Clock"]={game_scale=function()return game_scale end}
+local E=require("SceneZOIStarter.Entry");E.boot()
 local ok_open,err_open=pcall(E.open_partner,actor,noop)
 assert(not ok_open and err_open:match("game_paused$")and cap==4 and #sent==0,
     "A paused partner request leaves the native picker cap and simulation queue alone")
@@ -85,6 +85,7 @@ E.reply(actor,P.pack("menu","cancelled","none"));tick()
 open("hiddencancel");shown_as=4;menu=true;tick(.25);tick();assert(visible==false)
 cfg.selection_request=P.pack("hiddencancel","cancel");tick(.2);tick()
 assert(visible==false and has("hiddencancel","cancel")and not has("hiddencancel","solo"),"Cancelled while hidden: shown again and closed, no scene")
+assert(P.unpack(cfg.selection_state)[2]=="cancelled","The browser receives a terminal response to an explicit cancellation")
 menu=false;tick(.25);assert(visible==false,"and it does not come back")
 E.reply(actor,P.pack("hiddencancel","cancelled","none"));tick()
 shown_as=0

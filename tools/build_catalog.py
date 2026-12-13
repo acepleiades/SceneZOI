@@ -75,6 +75,10 @@ def validate_attachment_rest_rotations(value, participants):
                       'Attachment rotation requires three finite angles in [-180, 180] degrees')
 
 
+def role_layout(node):
+    return {role: (spec['body'], spec.get('body_age')) for role, spec in node['participants'].items()}
+
+
 def compile_packs(packs, link=True):
     nodes, pack_ids, extensions = {}, set(), []
     sounds = {}
@@ -124,7 +128,9 @@ def compile_packs(packs, link=True):
             check(isinstance(participants, dict) and len(participants) >= 1, 'Nodes require participant roles')
             for role, requirement in participants.items():
                 identifier(role)
-                fields(requirement, ['body','body_age','growth_steps'], ['body'])
+                fields(requirement, ['body','body_age','growth_steps','is_lovable'], ['body'])
+                if 'is_lovable' in requirement:
+                    check(isinstance(requirement['is_lovable'], bool), 'Expected boolean is_lovable')
                 if 'body_age'in requirement:label(requirement['body_age'])
                 if 'growth_steps'in requirement:
                     check(isinstance(requirement['growth_steps'],list)and requirement['growth_steps']and len(set(requirement['growth_steps']))==len(requirement['growth_steps']),'Invalid growth requirements')
@@ -241,7 +247,7 @@ def compile_packs(packs, link=True):
         target=nodes.get(node['destination'])
         if target is None:check(not link, 'Unknown transition destination '+node['destination'])
         else:
-            check(target['participants']==node['participants'] and target.get('furniture')==node.get('furniture'),'Transition destination must preserve fixed roles and placement')
+            check(role_layout(target)==role_layout(node) and target.get('furniture')==node.get('furniture'),'Transition destination must preserve fixed roles and placement')
             transition_path(target)
         visiting.remove(node['id']);checked.add(node['id'])
     for node in nodes.values():transition_path(node)
@@ -250,7 +256,7 @@ def compile_packs(packs, link=True):
             for target_id in mapping.values():
                 target=nodes.get(target_id)
                 if target is None:check(not link,'Unknown task route target '+target_id)
-                else:check(target['participants']==node['participants'] and target.get('furniture')==node.get('furniture'),'Task route must preserve fixed roles and placement')
+                else:check(role_layout(target)==role_layout(node) and target.get('furniture')==node.get('furniture'),'Task route must preserve fixed roles and placement')
     for node in nodes.values():
         for emitter in node.get('sfx',{}).values():
             if link:check(emitter['sound_set'] in sounds,'Unknown sound set')
@@ -268,7 +274,7 @@ def compile_packs(packs, link=True):
             seen.add(item['id'])
             if item['target']not in nodes and not link:continue
             check(item['target'] in nodes, 'Unknown navigation target ' + item['target'])
-            check(nodes[item['target']]['participants'] == node['participants'] and nodes[item['target']].get('furniture') == node.get('furniture'),
+            check(role_layout(nodes[item['target']]) == role_layout(node) and nodes[item['target']].get('furniture') == node.get('furniture'),
                   'Navigation must preserve fixed session roles and body requirements')
             if not (item.get('label') or '').strip():
                 item['label'] = nodes[item['target']]['label']

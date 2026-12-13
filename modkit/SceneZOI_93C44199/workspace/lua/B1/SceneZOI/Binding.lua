@@ -11,6 +11,11 @@ function M.resolve(participants, node)
     assert(count == #participants, "Node participant count does not match this session")
     for _, participant in ipairs(participants) do
         local role = M.validate(node, participant.role, participant.body)
+        local spec=node.participants[role]
+        if spec.growth_steps and participant.actor then
+            local traits=require('SceneZOI.Traits')
+            assert(traits.matches(spec,traits.capture(participant.actor)), 'Incompatible destination requirements')
+        end
         assert(not bindings[role], "Two participants cannot occupy the same role")
         bindings[role] = participant
     end

@@ -23,6 +23,7 @@
     var revision = 0;
     var lastNavigation = null;
     var currentNode = null;
+    var restrictedNavigationAllowed = false;
     var playing = false;
     var speeds = [0.50, 1.00, 1.50, 2.00];
     var speedIndex = 2;
@@ -339,6 +340,7 @@
                 hasPlan=false;autoMode=false;autoSpeed=false;lastPlan=null;
                 active=true;exiting=false;noticeInitiator=null;noticeToken=null;
                 pendingNavigation=null;quickNavigationUntil=0;navigationCount=0;revision=0;currentNode=null;playing=false;
+                restrictedNavigationAllowed = false;
                 pendingPlayback=null;playbackCounter=0;acknowledgedPlayback=0;speedIndex=2;gameScale=1;
                 heartbeat=0;pendingCommand=null;
                 openPanel();show(window.SceneZOILocalization.text('Preparing Scene Mode…'));
@@ -494,6 +496,7 @@
         counterBase = Math.floor(Date.now() / 1000);
         navigationCount = counterBase; playbackCounter = counterBase; acknowledgedPlayback = 0;
         revision = Number(f[5]) || 0;
+        restrictedNavigationAllowed = false;
         currentNode = window.SceneZOICatalog.nodes[f[6]] || null;
         openPanel();
         show(playing ? playingMessage() : window.SceneZOILocalization.text('Preparing all participants…'));
@@ -621,6 +624,9 @@
                 priority: Number.isInteger(edge.priority) ? edge.priority : 0,
                 rating: navigationRating(target, nodes)
             };
+        }).filter(function (choice) {
+            var rating = navigationRatings[choice.rating];
+            return restrictedNavigationAllowed || !rating || (rating.id !== 'SUGGESTIVE' && rating.id !== 'EXPLICIT');
         }).sort(function (a, b) {
             return a.priority - b.priority || a.rating - b.rating ||
                 (navigationCollator ? navigationCollator.compare(a.sortCaption, b.sortCaption)
@@ -686,6 +692,7 @@
             if (value === lastNavigation && node === currentNode) return;
             lastNavigation = value;
             revision = nextRevision; currentNode = node;
+            restrictedNavigationAllowed = fields[8] !== '0';
             if (pendingNavigation && acknowledged === navigationCount) pendingNavigation = null;
             if (fields[6] === 'task_route_error') show(window.SceneZOILocalization.text('The automatic scene could not load. The current scene continues.'));
             else if (fields[6] === 'navigation_error') show(window.SceneZOILocalization.text('That scene could not load. The current scene continues.'));

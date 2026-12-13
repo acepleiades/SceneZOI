@@ -14,22 +14,12 @@
     "male": {
       "body": "male",
       "body_age": "Adult",
-      "growth_steps": [
-        "Youth",
-        "Adult",
-        "Old",
-        "Elderly"
-      ]
+      "is_lovable": true
     },
     "female": {
       "body": "female",
       "body_age": "Adult",
-      "growth_steps": [
-        "Youth",
-        "Adult",
-        "Old",
-        "Elderly"
-      ]
+      "is_lovable": true
     }
   },
   "anchor_participant": "male",

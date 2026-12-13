@@ -1,7 +1,7 @@
 // Native picker handoff. Resolve the returned roster into explicit scene roles.
 (function(){
     'use strict';
-    var pending=null;
+    var pending=null, replacement=null;
     function decode(r){if(r && r.success===false)throw new Error(r.message);var d=r && r.data!==undefined?r.data:r;return typeof d==='string'?JSON.parse(d):d;}
     function cfg(cmd,key,value){var args={mod_id:wf.MOD_ID,section:'scenezoi_runtime',key:key};if(value!==undefined)args.value=value;return inzoi.cli.execute(cmd,args).then(decode);}
     function stop(p){if(pending!==p)return;pending=null;if(p.pairRequest)cfg('uimod.cfg_save','selection_pair',['SZ2',p.token,'cancel'].join('|')).catch(function(){});window.SceneZOIControls.decline(p.initiator,p.token);}
@@ -26,11 +26,19 @@
         }).catch(function(){if(pending===p)stop(p);else window.SceneZOIControls.decline(p.initiator,p.token);});
     }
     function poll(){
-        var p=pending;if(!p || p.reading)return Promise.resolve();p.reading=true;
+        var p=pending;if(!p)return Promise.resolve();
         return (p.pairReply?writePairReply(p):Promise.resolve()).then(function(){return cfg('uimod.cfg_load','selection_state');}).then(function(data){
             var raw=data && data.value!==undefined?data.value:data;
             var f=String(raw || '').split('|');
-            if(pending!==p || f[0]!=='SZ2' || f[1]!==p.token)return;
+            if(pending!==p || f[0]!=='SZ2')return;
+            // Lua can ignore a second open while the first picker is still active.
+            // Only switch once Lua has published a state for the newer token.
+            if(replacement && f[1]===replacement.token){
+                stop(p);
+                p=pending=replacement;
+                replacement=null;
+            }
+            if(f[1]!==p.token)return;
             if(f[2]==='choosing_pair'){
                 if(p.pairRequest===raw)return;p.pairRequest=raw;
                 var choices=JSON.parse(decodeURIComponent(String(f[8]||'').replace(/../g,function(byte){return '%'+byte;})));
@@ -44,17 +52,32 @@
             }
             if(f[2]==='selected')return selected(p,f[3].split('+'),f[4],f[5],f[6],f[7],f[9]);
             if(f[2]==='cancelled' || f[2]==='error' || f[2]==='unavailable')stop(p);
-        }).catch(function(){}).then(function(){p.reading=false;});
+        }).catch(function(){});
     }
     var lastRequest, hostToken, launcherToken, lastReadinessCheck=0, watching=false;
     function value(data){return String(data && data.value!==undefined?data.value:data || '');}
     function readRequest(){
-        if(pending)return poll();
         return cfg('uimod.cfg_load','selection_request').then(function(data){
-            var raw=value(data);if(raw===lastRequest)return;lastRequest=raw;
+            var raw=value(data);
+            if(raw===lastRequest)return poll();
+            lastRequest=raw;
             var f=raw.split('|');
-            if(f[0]!=='SZ2' || f[2]!=='open' || !/^\d+$/.test(f[3]) || !window.SceneZOIControls.available())return;
-            pending={token:f[1],initiator:f[3]};return poll();
+            if(f[0]!=='SZ2')return poll();
+            if(f[2]==='cancel' && pending && f[1]===pending.token){
+                stop(pending);
+                replacement=null;
+                return;
+            }
+            if(f[2]!=='open' || !/^\d+$/.test(f[3]))return poll();
+            if(!window.SceneZOIControls.available())return poll();
+            var request={token:f[1],initiator:f[3]};
+            if(pending){
+                if(f[1]!==pending.token)replacement=request;
+            }else{
+                pending=request;
+                replacement=null;
+            }
+            return poll();
         });
     }
     function watch(){
@@ -73,7 +96,10 @@
             var newHost=hostToken!==host[1];
             var token=launcher[0]==='SZ2' && /^launcher\.[0-9.]+$/.test(launcher[1])?launcher[1]:'none';
             if(newHost || launcherToken!==token){
-                if(newHost && pending)stop(pending);
+                if(newHost){
+                    if(pending)stop(pending);
+                    replacement=null;
+                }
                 var request=newHost?cfg('uimod.cfg_load','selection_request'):Promise.resolve(lastRequest);
                 return request.then(function(raw){
                     var ready=['SZ2',host[1],'ready',window.SceneZOIControls.bootId,token].join('|');

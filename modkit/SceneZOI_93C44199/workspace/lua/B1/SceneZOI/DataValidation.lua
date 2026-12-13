@@ -47,12 +47,22 @@ function M.equal(a,b)
  for k in pairs(b)do if a[k]==nil then return false end end
  return true
 end
+-- Admission rules belong to the destination. Only the rig layout must match.
+function M.same_layout(a,b)
+ for role,spec in pairs(a)do
+  local other=b[role]
+  if not other or spec.body~=other.body or spec.body_age~=other.body_age then return false end
+ end
+ for role in pairs(b)do if not a[role]then return false end end
+ return true
+end
 function M.roles(roles)
  assert(M.object(roles)and next(roles),'Scene requires participant roles')
  local n=0
  for role,spec in pairs(roles)do
-  n=n+1;M.id(role);M.fields(spec,{'body','body_age','growth_steps'},{'body'})
+  n=n+1;M.id(role);M.fields(spec,{'body','body_age','growth_steps','is_lovable'},{'body'})
   assert(spec.body=='male'or spec.body=='female','Unsupported appearance body')
+  if spec.is_lovable~=nil then M.boolean(spec.is_lovable)end
   if spec.body_age then M.name(spec.body_age)end
   if spec.growth_steps then
    M.array(spec.growth_steps,16);assert(#spec.growth_steps>0,'Empty life-stage requirement')

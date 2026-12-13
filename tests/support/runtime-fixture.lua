@@ -25,10 +25,15 @@ function M.new()
         original_visibility = noop, compatible_body = yes}
     package.loaded["SceneZOI.VariantSelection"] = {report = noop}
     local tasks = require("SceneZOI.TaskData").compile({by_kind = {}})
-    package.loaded["SceneZOI.Catalog"] = {refresh = noop, get = function() return node end,
+    local catalog = {refresh = noop, get = function() return node end,
         resolve_appearance = function(target) return target end,
         load = function() return {first = "a", second = "b"}, 4 end, simulation = function() return {} end,
         get_snapshot = function() return {nodes = {}, tasks = tasks} end, publish = noop}
+    function catalog.allowed(target, current)
+        return require("SceneZOI.SceneSearch").allowed(catalog.get_snapshot().nodes, target,
+            current and current.session_restrictions)
+    end
+    package.loaded["SceneZOI.Catalog"] = catalog
     package.loaded["SceneZOI.Binding"] = {resolve = function(people)
         local out = {}
         for _, person in ipairs(people) do out[person.role] = person end

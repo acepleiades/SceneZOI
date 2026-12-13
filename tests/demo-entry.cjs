@@ -109,6 +109,28 @@ async function run(){
  const solo=await boot(fixture());await solo.activate();await solo.poll();
  solo.set('selected','1','other.hub','solo:1','none','none','solo');await solo.poll();await flush();
  assert.equal(solo.starts[0].solo_launcher,true,'Carry the default launcher mode to Start');
+ for(const cancel of [false,true]){
+  const f=await boot(fixture());
+  f.setRequest('SZ2|old.pick|open|1|none');
+  await f.poll();f.set('selecting','none');await f.poll();
+  if(cancel){f.setRequest('SZ2|old.pick|cancel');await f.poll();}
+  f.setRequest('SZ2|new.pick|open|1|none');
+  f.set('selected','1','scenezoi.solo_idle_male','male:1');
+  await f.poll();
+  assert.equal(f.starts.length,1,'A stale picker cannot block the next solo start');
+  assert.equal(f.starts[0].node,'scenezoi.solo_idle_male');
+  assert.deepEqual(f.declineTokens,['old.pick']);
+ }
+ const doubleOpen=await boot(fixture());
+ doubleOpen.setRequest('SZ2|first.pick|open|1|none');
+ await doubleOpen.poll();doubleOpen.set('opening','none');await doubleOpen.poll();
+ doubleOpen.setRequest('SZ2|ignored.pick|open|1|none');
+ await doubleOpen.poll();
+ doubleOpen.setRequest('SZ2|first.pick|open|1|none');
+ doubleOpen.set('selected','1','scenezoi.solo_idle_male','male:1');
+ doubleOpen.setRequest('SZ2|ignored.pick|open|1|none');
+ await doubleOpen.poll();
+ assert.equal(doubleOpen.starts.length,1,'Ignore a newer open until the host accepts it');
  const repeated=await boot(fixture());
  for(let n=0;n<8;n++){
   const old=repeated.request;await repeated.activate();await flush();assert.notEqual(repeated.request,old,'Every single native activation must write a new request');

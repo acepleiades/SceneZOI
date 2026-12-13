@@ -123,10 +123,23 @@ function M.refresh(force)
  pcall(inzoi.cli.execute,'uimod.cfg_save mod_id='..Config.mod_id..' section='..Config.section..' key=catalog_discovery value=nodes:'..count..'+warnings:'..#data.warnings)
  return data
 end
+function M.allowed(node, current)
+    local nodes = M.get_snapshot().nodes
+    if not Search.allowed(nodes, node, current and current.session_restrictions) then return false end
+    if current and current.lovable_blocked then
+        while node do
+            if node.content_rating == "SUGGESTIVE" or node.content_rating == "EXPLICIT" then return false end
+            if node.kind ~= "transition" then break end
+            node = nodes[node.destination]
+        end
+    end
+    return true
+end
+
 function M.public_node(node,current)
  local navigation={}
  for _,edge in ipairs(node.navigation)do
-  if not current or Search.allowed(M.get_snapshot().nodes,M.get_snapshot().nodes[edge.target],current.session_restrictions)then local view=V.copy(edge)
+  if not current or M.allowed(M.get_snapshot().nodes[edge.target],current)then local view=V.copy(edge)
    view.label=edge._label_from_target and Localization.label('scene',edge.target,edge.label)or Localization.label('navigation',node.id..'.'..edge.id,edge.label)
    view._label_from_target=nil;navigation[#navigation+1]=view end
  end
@@ -174,23 +187,29 @@ end
 
 function M.get(id,current,skip_appearance)
     local node=V.copy(assert(M.get_snapshot().nodes[id], "Unknown scene node: " .. tostring(id)))
-    if current then assert(Search.allowed(M.get_snapshot().nodes,node,current.session_restrictions),'Scene is restricted for this session')end
+    if current then assert(M.allowed(node,current),'Scene is restricted for this session')end
     if not skip_appearance then
         local overrides = current and require('SceneZOI.AddonControl').attachment_candidates(current,nil,nil,id)
         M.resolve_appearance(node,current and current.participants,current and current.appearance_selections,overrides,current)
     end
     for index=#node.navigation,1,-1 do
         local target=M.get_snapshot().nodes[node.navigation[index].target]
-        if not target or not V.equal(node.furniture,target.furniture)or(current and not Search.allowed(M.get_snapshot().nodes,target,current.session_restrictions))then table.remove(node.navigation,index)end
+        if not target or not V.equal(node.furniture,target.furniture)or(current and not M.allowed(target,current))then table.remove(node.navigation,index)end
     end
     return node
 end
-function M.simulation(node,participant)
+function M.simulation(node,participant,participants)
  local layers,seen={},{}
  for _,spec in pairs(node.attachments or {})do
   if spec.participant==participant.role then for _,name in ipairs(spec._cleanup_layers or {})do if not seen[name]then layers[#layers+1]=name;seen[name]=true end end end
  end
- return {id=node.id,participants=node.participants,outfits=node.outfits,cleanup_layers=Json.array(layers)}
+ local roster
+ if #participants > 1 then
+  roster = {}
+  for _, person in ipairs(participants) do roster[person.role] = person.id end
+ end
+ return {id=node.id,participants=node.participants,outfits=node.outfits,cleanup_layers=Json.array(layers),
+  roster=roster,content_rating=node.content_rating}
 end
 
 function M.destination(node, option,current)
@@ -206,7 +225,7 @@ function M.task_destination(node,route,current)
         ((node.task_completion_routes or {})[route.participant_role]or {})[route.task_id]==route.target,
         "Task completion route is no longer available")
     local target=M.get(route.target,current)
-    assert(V.equal(target.participants,node.participants), "Task destination has an incompatible roster")
+    assert(V.same_layout(target.participants,node.participants), "Task destination has an incompatible roster")
     assert(V.equal(target.furniture,node.furniture), 'Destination has incompatible furniture context')
     return target
 end
@@ -214,7 +233,7 @@ end
 function M.transition_destination(node,current)
     assert(node.kind=="transition", "Scene is not a transition")
     local target=M.get(node.destination,current)
-    assert(V.equal(target.participants,node.participants), "Transition destination has an incompatible roster")
+    assert(V.same_layout(target.participants,node.participants), "Transition destination has an incompatible roster")
     assert(V.equal(target.furniture,node.furniture), 'Destination has incompatible furniture context')
     return target
 end

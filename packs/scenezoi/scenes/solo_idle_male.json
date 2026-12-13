@@ -12,13 +12,7 @@
   "participants": {
     "male": {
       "body": "male",
-      "body_age": "Adult",
-      "growth_steps": [
-        "Youth",
-        "Adult",
-        "Old",
-        "Elderly"
-      ]
+      "body_age": "Adult"
     }
   },
   "anchor_participant": "male",

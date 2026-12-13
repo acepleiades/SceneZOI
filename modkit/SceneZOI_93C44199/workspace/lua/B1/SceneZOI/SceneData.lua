@@ -186,7 +186,7 @@ function M.compile(documents,check_tracks)
   if state[id]~=nil then return state[id]==true end
   state[id]='visiting'
   local target=result.nodes[node.destination]
-  local valid=target and V.equal(target.participants,node.participants)and V.equal(target.furniture,node.furniture)and reachable(node.destination)or false
+  local valid=target and V.same_layout(target.participants,node.participants)and V.equal(target.furniture,node.furniture)and reachable(node.destination)or false
   state[id]=valid;return valid
  end
  local invalid={}
@@ -201,7 +201,7 @@ function M.compile(documents,check_tracks)
   local navigation,seen={},{}
   for _,link in ipairs(node.navigation)do
    local target=result.nodes[link.target]
-   if not seen[link.id]and target and V.equal(target.participants,node.participants)and V.equal(target.furniture,node.furniture)then
+   if not seen[link.id]and target and V.same_layout(target.participants,node.participants)and V.equal(target.furniture,node.furniture)then
     local value=V.copy(link);if not value.label or not value.label:match('%S')then value.label=target.label;value._label_from_target=true end
     navigation[#navigation+1]=value;seen[link.id]=true
    else result.warnings[#result.warnings+1]='Unavailable or incompatible navigation from '..id..': '..link.id end
@@ -216,8 +216,21 @@ function M.compile(documents,check_tracks)
  return result
 end
 function M.simulation(v)
- V.fields(v,{'id','participants','outfits','cleanup_layers'},{'id','participants'})
+ V.fields(v,{'id','participants','outfits','cleanup_layers','roster','content_rating'},{'id','participants'})
  V.id(v.id);V.roles(v.participants);V.outfits(v.outfits or {},v.participants)
+ if v.content_rating then
+  assert(v.content_rating=='GENERAL' or v.content_rating=='SUGGESTIVE' or v.content_rating=='EXPLICIT','Invalid scene rating')
+ end
+ if v.roster then
+  assert(V.object(v.roster),'Invalid session roster')
+  local seen={}
+  for role in pairs(v.roster)do assert(v.participants[role],'Unknown session role')end
+  for role in pairs(v.participants)do
+   local id=v.roster[role]
+   assert(type(id)=='string' and id:match('^%d+$') and not seen[id],'Invalid session role binding')
+   seen[id]=true
+  end
+ end
  if v.cleanup_layers then V.array(v.cleanup_layers,16);for _,name in ipairs(v.cleanup_layers)do V.name(name)end end
  return v
 end

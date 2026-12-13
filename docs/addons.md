@@ -649,8 +649,8 @@ includes a `match` summary. For Solo or manual starts, look for
 and any `unloaded_ids` first. A busy or unloaded participant can prevent
 matching from running at all.
 
-- `participants` shows each Zoi's ID, resolved appearance body, body age,
-  growth step and mesh name. Native enums may appear as numbers.
+- `participants` shows each Zoi's ID, resolved appearance body (`male` or
+  `female`) and body age. The body age may appear as a native enum number.
 - `total` counts playable catalog entries. `rejected` counts each scene once
   at the first check that excluded it. For example, `actions=27, furniture=15,
   growth_step=3` means three scenes reached role assignment and all three
@@ -658,8 +658,9 @@ matching from running at all.
   search location. `ground` means no furniture and `any` means an unrestricted
   location search without a roster.
 - `role_examples` shows one scene and its unfilled role per role failure.
-  Compare each Zoi's `by_id` result with the required body, age and growth
-  steps. `fits` describes that role alone. A `role_conflict` means a suitable
+  Compare each Zoi's `by_id` result with the required body and body age.
+  A reason code can still identify a failed legacy requirement.
+  `fits` describes that role alone. A `role_conflict` means a suitable
   Zoi could not be assigned without leaving another role unfilled. A
   `pinned_id` identifies a Zoi explicitly requested for that role.
 - For a named start, `requested_rejection` explains the requested scene.

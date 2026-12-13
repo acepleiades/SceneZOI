@@ -69,10 +69,12 @@ local request = {participants={"1","2"}, initiator="1", start_mode="start_autono
 first.GrowthStep = 128
 local line = call("stage","validate_start", request)
 assert(reply.ok and not reply.result.valid and reply.result.code=="no_matching_scenes")
-includes(line, "body=male, body_age=Adult, growth_step=Old, id=1", "furniture_kind=ground",
+includes(line, "body=male, body_age=Adult, id=1", "body=female, body_age=Adult, id=2", "furniture_kind=ground",
     "rejected={furniture=1, growth_step=2, participant_count=1}", "total=4",
-    "by_id={1=growth_step, 2=body}", "growth_steps=[Adult, Youth]", "role=first", "scene_id=demo.other")
-assert(not line:find("secret"))
+    "by_id={1=growth_step, 2=body}", "role=first", "scene_id=demo.other")
+for _, field in ipairs({"growth_step=Old", "growth_steps=", "mesh_name=", "secret"}) do
+    assert(not line:find(field,1,true), "Unexpected diagnostic detail: " .. field)
+end
 first.GrowthStep, first.BodyAgeType = 32, 0
 line = call("age","validate_start", request)
 includes(line, "body_age=Default", "body_age=2", "by_id={1=body_age, 2=body}")
