@@ -150,6 +150,8 @@ local function release(s,o,token)
  assert(not s.lease and o.collision and o.AutonomyOption.AutonomyEnable.Value and o.AutonomyOption.AutonomyEnable.bFollowParent)
 end
 
+assert(loadfile("tests/support/participant-eligibility.lua"))()(M, owner, tick, release)
+
 -- An initially acquired idle NPC remains activity-eligible even when its actual
 -- autonomy policy is off. Require the normal two idle observations, not false
 -- eligibility, and never feed that true eligibility back into notifications.

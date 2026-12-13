@@ -452,6 +452,70 @@ local function suspend_grab_poses(owner, lease)
     end
 end
 
+-- IsLovable is a simulation condition on a pair, not an appearance property.
+local function lovable(owner, partner)
+    local target=inzoi.FB1EntityId()
+    target.Value=tonumber(partner)
+    local context=inzoi.FB2ScriptContext(owner:GetEntityId(),target,inzoi.EB1ScriptReason.Coop)
+    local condition=inzoi.FB1Condition()
+    condition.Command=inzoi.EB1ConditionType.IsLovable
+    condition.BaseObject=inzoi.EB1BaseObject.Self
+    condition.CompareType=inzoi.EB1CompareType.Equal
+    condition.UseHand=inzoi.EB1UseHandType.Default
+    condition.S1,condition.S2="None","None"
+    condition.F1,condition.F2=0,0
+    return inzoi.FB2Script_Relationship.Condition_IsLovable(context,condition)==true
+end
+
+local function ineligible(owner,node,role)
+    local requirement=assert(node.participants[role],"Missing participant role")
+    if requirement.body_age then
+        local expected = inzoi.EB1BodyAgeType and inzoi.EB1BodyAgeType[requirement.body_age]
+        if expected == nil or owner:GetBodyAgeType() ~= expected then return "body_type" end
+    end
+    if requirement.growth_steps then
+        local step=owner:GetGrowthStep()
+        local permitted=false
+        for _,name in ipairs(requirement.growth_steps)do
+            if step~=nil and step==inzoi.EB1GrowthStep[name]then permitted=true end
+        end
+        if not permitted then return "eligibility" end
+    end
+end
+
+local function pair_eligibility(owner, node, role)
+    if not node.roster then return nil end
+    assert(node.roster[role] == Protocol.id(owner:GetEntityId()), "Invalid session role binding")
+    for other, partner in pairs(node.roster) do
+        if other ~= role then
+            local checked, allowed = pcall(lovable, owner, partner)
+            if not checked or not allowed then return false end
+        end
+    end
+    return true
+end
+
+local function eligibility(owner, node, role)
+    local reason = ineligible(owner, node, role)
+    if reason then return reason end
+    local pair_status = pair_eligibility(owner, node, role)
+    if pair_status == false and (node.content_rating == "SUGGESTIVE" or node.content_rating == "EXPLICIT") then
+        return "not_lovable"
+    end
+    return nil, pair_status
+end
+
+local function refresh_eligibility(self, owner, lease)
+    local reason, pair_status = eligibility(owner, lease.node, lease.role)
+    if reason then
+        release(self, owner, true, "eligibility_changed")
+        reply(owner, lease.token, "rejected", reason, lease.revision)
+        return false
+    end
+    lease.lovable = pair_status
+    return true
+end
+
 local function advance_prepare(self, owner, first_commit, paused, source)
     local lease = self.lease
     if not lease or lease.releasing or not lease.committed then return end
@@ -506,6 +570,8 @@ local function advance_prepare(self, owner, first_commit, paused, source)
         report_prepare_wait(owner, lease, "entry_save_pending")
         return
     end
+    -- The save acknowledgement and native task exit can delay readiness.
+    if not refresh_eligibility(self, owner, lease) then return end
     if not lease.scene_collision_set then owner:SetCollisionEnabled(false); lease.scene_collision_set = true end
     -- The requested layout is inert until the host cached our save snapshot.
     -- Initial acquisition and later revisions use the same committed path.
@@ -524,48 +590,6 @@ local function advance_prepare(self, owner, first_commit, paused, source)
     inzoi.message.send_to_client(owner:GetEntityId(), "SceneZOI.Reply", Wardrobe.inventory(owner, lease))
 end
 
--- IsLovable is a simulation condition on a pair, not an appearance property.
-local function lovable(owner, partner)
-    local target=inzoi.FB1EntityId()
-    target.Value=tonumber(partner)
-    local context=inzoi.FB2ScriptContext(owner:GetEntityId(),target,inzoi.EB1ScriptReason.Coop)
-    local condition=inzoi.FB1Condition()
-    condition.Command=inzoi.EB1ConditionType.IsLovable
-    condition.BaseObject=inzoi.EB1BaseObject.Self
-    condition.CompareType=inzoi.EB1CompareType.Equal
-    condition.UseHand=inzoi.EB1UseHandType.Default
-    condition.S1,condition.S2="None","None"
-    condition.F1,condition.F2=0,0
-    return inzoi.FB2Script_Relationship.Condition_IsLovable(context,condition)==true
-end
-
-local function ineligible(owner,node,role)
-    local requirement=assert(node.participants[role],"Missing participant role")
-    if requirement.body_age and owner:GetBodyAgeType()~=inzoi.EB1BodyAgeType[requirement.body_age]then
-        return "body_type"
-    end
-    if requirement.growth_steps then
-        local step=owner:GetGrowthStep()
-        local permitted=false
-        for _,name in ipairs(requirement.growth_steps)do
-            if step~=nil and step==inzoi.EB1GrowthStep[name]then permitted=true end
-        end
-        if not permitted then return "eligibility" end
-    end
-end
-
-local function pair_eligibility(owner, node, role)
-    if not node.roster then return nil end
-    assert(node.roster[role] == Protocol.id(owner:GetEntityId()), "Invalid session role binding")
-    for other, partner in pairs(node.roster) do
-        if other ~= role then
-            local checked, allowed = pcall(lovable, owner, partner)
-            if not checked or not allowed then return false end
-        end
-    end
-    return true
-end
-
 local function prepare(self, owner, token, initiator, node_id, revision, unmerged, role, snapshot)
     revision = tonumber(revision)
     local decoded=assert(Protocol.decode(snapshot),"Missing scene snapshot")
@@ -577,13 +601,9 @@ local function prepare(self, owner, token, initiator, node_id, revision, unmerge
     if self.retired[token] then reply_released(owner, token, false, "retired_prepare"); return end
     local pair_status
     if not self.lease or (self.lease.token==token and not self.lease.releasing and revision==self.lease.revision+1) then
-        local reason=ineligible(owner,node,role)
-        if reason then reply(owner,token,"rejected",reason);return end
-        pair_status = pair_eligibility(owner, node, role)
-        if pair_status == false and (node.content_rating == "SUGGESTIVE" or node.content_rating == "EXPLICIT") then
-            reply(owner, token, "rejected", "not_lovable", revision)
-            return
-        end
+        local reason
+        reason, pair_status = eligibility(owner, node, role)
+        if reason then reply(owner, token, "rejected", reason, revision); return end
     end
     if self.lease then
         if self.lease.token ~= token then reply(owner, token, "rejected", "busy"); return end
@@ -673,6 +693,7 @@ local function receive(self, owner, kind, content)
             if timing then timing.commit_received = (timing.commit_received or 0) + 1 end
             lease.last_commit_wall = os.time()
             local first_commit = not lease.committed
+            if first_commit and not refresh_eligibility(self, owner, lease) then return end
             lease.committed = true
             advance_prepare(self,owner,first_commit)
         end)
@@ -796,7 +817,7 @@ local function update(self, owner, dt)
         return
     end
     advance_prepare(self, owner, false, dt == 0, "tick")
-    if GetUp.pending(owner) then return end
+    if self.lease ~= lease or lease.releasing or GetUp.pending(owner) then return end
     -- B2 owns simulation placement; B1 separately pins the rendered actor and animation time.
     if lease.location and (not lease.entry_checkpoint or lease.entry_checkpoint_acked == lease.entry_checkpoint) then
         owner:SetLocationAndRotationOnlySimul(lease.location, lease.rotation, false)

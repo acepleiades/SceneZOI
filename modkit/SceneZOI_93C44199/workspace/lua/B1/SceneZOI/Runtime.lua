@@ -760,7 +760,7 @@ end
 local release_causes = {
     host_request = true, lease_expired = true, simulation_save = true, simulation_load = true,
     simulation_end = true, participant_update_error = true, participant_message_error = true,
-    retired_prepare = true, prepare_error = true, save_recovery = true,
+    retired_prepare = true, prepare_error = true, save_recovery = true, eligibility_changed = true,
 }
 
 local function diagnostic_seconds(value)
@@ -918,7 +918,7 @@ function M.reply(actor, content)
                     body=body, control=control, elapsed=current.age, wait=Diagnostics.wait_status(current, participant)})
             end
             participant.body, participant.control, participant.node_ready = body, control, true
-            if fields[6] == "0" then current.lovable_blocked = true end
+            participant.lovable_blocked = fields[6] == "0"
             if current.revision == 1 and participant.autonomy_at_entry == nil then
                 if fields[5] == "autonomy_entry:on" then participant.autonomy_at_entry = true end
                 if fields[5] == "autonomy_entry:off" then participant.autonomy_at_entry = false end
@@ -926,6 +926,13 @@ function M.reply(actor, content)
         end
     end
     if Session.all(current, "node_ready") then
+        current.lovable_blocked = false
+        for _, participant in ipairs(current.participants) do
+            if participant.lovable_blocked then
+                current.lovable_blocked = true
+                break
+            end
+        end
         local ok = pcall(Session.bind, current)
         if not ok then stop_session(current, "binding_error"); return end
         -- B2 readiness does not mean that B1 has finished loading/attaching the object.
@@ -1677,7 +1684,10 @@ local function advance(current, dt)
         if current.tasks and auto_allows(current, current.node.id) then Tasks.update(current.tasks, current, dt * game_scale, function(payload)
             completion_payloads[#completion_payloads+1]=payload
             local candidate=TaskRoutes.candidate(current,payload)
-            if candidate and auto_allows(current, candidate.target) then completion_routes[#completion_routes+1]=candidate end
+            if candidate and auto_allows(current, candidate.target)
+                and Catalog.allowed(Catalog.get_snapshot().nodes[candidate.target], current) then
+                completion_routes[#completion_routes+1] = candidate
+            end
             current.event_index = (current.event_index or 0) + 1
             local snapshot = Session.snapshot(current)
             snapshot.event_index = current.event_index

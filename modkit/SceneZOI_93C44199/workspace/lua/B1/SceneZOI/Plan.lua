@@ -494,7 +494,8 @@ local function walk(session,visit,from,graph,with_completion_routes)
    if eligible[id]==nil then
     local target=nodes[id]
     eligible[id]=target~=nil and V.equal(target.furniture,session.node.furniture)and
-     allowed(nodes,target,session.session_restrictions,restrictions)and pcall(Binding.resolve,session.participants,target)
+     Catalog.allowed(target,session) and (not restrictions or search().allowed(nodes,target,restrictions)) and
+     pcall(Binding.resolve,session.participants,target)
    end
    if eligible[id]then
     if outgoing then outgoing[id]=true end

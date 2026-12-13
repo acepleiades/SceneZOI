@@ -2,6 +2,9 @@ local Face=require('SceneZOI.ExpressionNative')
 local Protocol=require('SceneZOI.Protocol')
 local M={}
 local function short(value)return tostring(value or ''):match('([^:]+)$')end
+local function matches_enum(value, name, native)
+ return value ~= nil and (short(value) == name or (native and value == native[name]))
+end
 function M.capture(actor)
  local setting=assert(actor.AppearanceComponent and actor.AppearanceComponent.AppearanceSetting,'Missing participant appearance')
  local gender=setting.Gender
@@ -14,13 +17,14 @@ end
 function M.matches(requirement,traits)
  if requirement.body and requirement.body~=traits.body then return false,'body' end
  if requirement.mesh_name and requirement.mesh_name~=traits.mesh_name then return false,'mesh_name' end
- if requirement.body_age then
-  local equal=short(traits.body_age)==requirement.body_age
-  if not equal and inzoi.EB1BodyAgeType then equal=traits.body_age==inzoi.EB1BodyAgeType[requirement.body_age]end
-  if not equal then return false,'body_age' end
+ if requirement.body_age and not matches_enum(traits.body_age,requirement.body_age,inzoi.EB1BodyAgeType) then
+  return false,'body_age'
  end
  if requirement.growth_steps then
-  local found=false;for _,name in ipairs(requirement.growth_steps)do if name==short(traits.growth_step)or(inzoi.EB1GrowthStep and traits.growth_step==inzoi.EB1GrowthStep[name])then found=true end end
+  local found=false
+  for _,name in ipairs(requirement.growth_steps) do
+   if matches_enum(traits.growth_step,name,inzoi.EB1GrowthStep) then found=true;break end
+  end
   if not found then return false,'growth_step' end
  end
  return true

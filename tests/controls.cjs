@@ -486,6 +486,15 @@ async function run(){
   assert.doesNotMatch(rowMarkup('unrated'),/data-rating=/);
   assert.match(rowMarkup('route'),/class="scene-navigation-gutter"[^>]*><svg.*<\/svg><\/span><span class="scene-navigation-caption">Lead-in<\/span>/,
     'The icon slot and caption are separate siblings in the navigation row');
+  const updateEligibility = async allowed => {
+    captions.setRawNavigation(`SZ2|${captionClient}|1|1|example.standing_idle|0|ok|test.session|${allowed}`);
+    captions.timers[300](); await flush();
+  };
+  await updateEligibility(0);
+  assert.deepEqual([...ratedMenu.innerHTML.matchAll(/data-option="([^"]+)"/g)].map(match => match[1]),
+    ['general-a','general-z','unrated','general-delayed'], 'Blocked pairs lose direct and chained rated routes');
+  await updateEligibility(1);
+  assert.equal(ratedMenu.innerHTML, ratedMarkup, 'The same catalog restores the routes on a new pair verdict');
   const ratedButton = {getAttribute:name=>name === 'data-option' ? 'route' : null, parentNode:ratedMenu};
   const ratedIconPath = {getAttribute:()=>null, parentNode:{getAttribute:()=>null, parentNode:ratedButton}};
   ratedMenu.listeners.click({target:ratedIconPath}); await flush();

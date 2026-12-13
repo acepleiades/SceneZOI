@@ -123,17 +123,22 @@ function M.refresh(force)
  pcall(inzoi.cli.execute,'uimod.cfg_save mod_id='..Config.mod_id..' section='..Config.section..' key=catalog_discovery value=nodes:'..count..'+warnings:'..#data.warnings)
  return data
 end
+local function pair_rating(node, nodes)
+    local seen = {}
+    while node and not seen[node.id] do
+        if node.content_rating == "SUGGESTIVE" or node.content_rating == "EXPLICIT" then
+            return node.content_rating
+        end
+        if node.kind ~= "transition" then break end
+        seen[node.id] = true
+        node = nodes[node.destination]
+    end
+end
+
 function M.allowed(node, current)
     local nodes = M.get_snapshot().nodes
     if not Search.allowed(nodes, node, current and current.session_restrictions) then return false end
-    if current and current.lovable_blocked then
-        while node do
-            if node.content_rating == "SUGGESTIVE" or node.content_rating == "EXPLICIT" then return false end
-            if node.kind ~= "transition" then break end
-            node = nodes[node.destination]
-        end
-    end
-    return true
+    return not (current and current.lovable_blocked and pair_rating(node, nodes))
 end
 
 function M.public_node(node,current)
@@ -149,9 +154,19 @@ function M.public_node(node,current)
   navigation=Json.array(navigation),participants=V.copy(node.participants),furniture=V.copy(node.furniture),
   tags=Json.array(V.copy(node.tags or {})),participant_tags=V.copy(node.participant_tags or {}),actions=Json.array(V.copy(node.actions or {})),content_rating=node.content_rating}
 end
+-- Both the panel catalog and a prepared node can outlive the pair verdict
+-- used to build them. Cache only fixed session restrictions. The panel uses
+-- the current navigation packet, and all routing paths recheck M.allowed.
+local function cached_scope(current)
+    if current and current.session_restrictions then
+        return {session_restrictions = current.session_restrictions}
+    end
+end
+
 function M.publish(current)
  local public={nodes={}}
- for id,node in pairs(M.get_snapshot().nodes)do public.nodes[id]=M.public_node(node,current)end
+ local scope=cached_scope(current)
+ for id,node in pairs(M.get_snapshot().nodes)do public.nodes[id]=M.public_node(node,scope)end
  local payload=Json.encode(public)
  if M.public_json~=payload then
   local ok=inzoi.cli.execute('uimod.cfg_save mod_id='..Config.mod_id..' section='..Config.section..' key=catalog_state value='..Protocol.encode(payload))
@@ -192,9 +207,12 @@ function M.get(id,current,skip_appearance)
         local overrides = current and require('SceneZOI.AddonControl').attachment_candidates(current,nil,nil,id)
         M.resolve_appearance(node,current and current.participants,current and current.appearance_selections,overrides,current)
     end
-    for index=#node.navigation,1,-1 do
-        local target=M.get_snapshot().nodes[node.navigation[index].target]
-        if not target or not V.equal(node.furniture,target.furniture)or(current and not M.allowed(target,current))then table.remove(node.navigation,index)end
+    local scope = cached_scope(current)
+    for index = #node.navigation, 1, -1 do
+        local target = M.get_snapshot().nodes[node.navigation[index].target]
+        if not target or not V.equal(node.furniture, target.furniture) or (scope and not M.allowed(target, scope)) then
+            table.remove(node.navigation, index)
+        end
     end
     return node
 end
@@ -208,8 +226,14 @@ function M.simulation(node,participant,participants)
   roster = {}
   for _, person in ipairs(participants) do roster[person.role] = person.id end
  end
+ -- A direct start can name a transition. Apply the same pair rule as
+ -- navigation before simulation prepares a transition to a restricted scene.
+ local rating = node.content_rating
+ if roster and node.kind == "transition" then
+  rating = pair_rating(node, M.get_snapshot().nodes) or rating
+ end
  return {id=node.id,participants=node.participants,outfits=node.outfits,cleanup_layers=Json.array(layers),
-  roster=roster,content_rating=node.content_rating}
+  roster=roster,content_rating=rating}
 end
 
 function M.destination(node, option,current)

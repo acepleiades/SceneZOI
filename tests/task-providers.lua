@@ -79,7 +79,8 @@ assert(Plan.pick_entry(data,spec,{entry(fallback)},people,{}).scene_id==fallback
 local ok,err=pcall(Plan.pick_entry,data,spec,{entry(bad)},people,{})
 assert(not ok and tostring(err):find('task_provider_unavailable',1,true),'An unresolved-only route reports its missing dependency')
 neutral.navigation={{id='right',target=right.id}}
-package.loaded['SceneZOI.Catalog']={get_snapshot=function()return data end}
+local Catalog=require('SceneZOI.Catalog')
+Catalog.get_snapshot=function()return data end
 
 -- Tag providers and give the destination an authored initial the handoff must supersede.
 no_core.variants['alpha:charge'].completion_event='alpha_done'

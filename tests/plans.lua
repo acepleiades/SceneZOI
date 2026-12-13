@@ -5,7 +5,8 @@ local task_registry=dofile('tests/support/task-registry.lua')
 local registry=task_registry({charge={maximum=100}})
 local data={nodes=nodes,tasks=registry}
 package.loaded['SceneZOI.Settings']={task_multiplier=function()return 1 end}
-package.loaded['SceneZOI.Catalog']={get_snapshot=function()return data end}
+local Catalog=require('SceneZOI.Catalog')
+Catalog.get_snapshot=function()return data end
 local J=require('SceneZOI.Json');local Tasks=require('SceneZOI.Tasks');local Plan=require('SceneZOI.Plan');local C=require('SceneZOI.Config')
 local function refused(args,expected)
  local ok,err=pcall(Plan.parse,args,registry.definitions,{'1','2'},{tags={},actions={}})
