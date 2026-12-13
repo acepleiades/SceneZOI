@@ -69,8 +69,15 @@ check_denied('busy.after_selection','sofa_unavailable',unavailable)
 assert(sent[#sent][2]=='cancel','Close the picker lease after its selected seats become unavailable')
 available=true;eligible=false;selected('unsupported.roster')
 check_denied('unsupported.roster','sofa_no_starting_scene','The selected Zois do not match any starting scene on this sofa.')
+local denied=records[#records].data
+assert(denied.entry_mode=='manual'and table.concat(denied.selected_ids,',')=='1,2')
+assert(denied.match.furniture_kind=='sofa.pair' and denied.match.participants[2].id=='2')
+actors['2']=nil;selected('unloaded.partner')
+assert(records[#records].data.unloaded_ids[1]=='2' and not records[#records].data.match)
+actors['2']=other
 held=true;selected('participant.busy')
 check_denied('participant.busy','participant_busy','A participant is already in another session.')
+assert(not records[#records].data.match,'An occupied Zoi was not rejected by the matcher')
 held=false;eligible=true;selected('retry.valid')
 local result=P.unpack(cfg.selection_state)
 assert(result[2]=='selected'and result[4]=='test.sofa_hub'and result[7]=='left',

@@ -7,7 +7,7 @@ local M = {}
 local sequence = 0
 local request_fields = {"addon_id", "client_id", "request_id", "operation", "api_version", "expected_instance_id"}
 local argument_fields = {
-    "participants", "initiator", "furniture_id", "scene_id", "search", "session_restrictions",
+    "participants", "initiator", "furniture_id", "furniture_pair_id", "scene_id", "search", "session_restrictions",
     "bindings", "appearance", "body", "start_mode", "background", "placement", "lifetime", "goals", "restrictions", "auto_restrictions",
     "end_policy", "post_completion_stay_seconds", "skip_post_completion_stay_after_manual", "task_progress_multiplier", "stages", "stage_progress",
     "required_stages", "stage_preferences", "stage_priorities", "variety_groups", "auto_speed", "session_id", "participant_id",
@@ -101,18 +101,19 @@ local function summarize_result(value)
     return result
 end
 
-local function response(req, reply, endpoint_id, dispatched, replayed)
+local function response(req, reply, endpoint_id, dispatched, replayed, match)
     local row = select_fields(req, request_fields)
     row.kind, row.instance_id, row.endpoint_id = "call", reply.instance_id, endpoint_id
     row.dispatched, row.replayed = dispatched, replayed == true
     row.ok, row.code = reply.ok, reply.code
     row.arguments = select_fields(req.arguments, argument_fields)
     row.result = summarize_result(reply.result)
+    row.match = match
     write(row)
 end
 
-function M.response(req, reply, endpoint_id, dispatched, replayed)
-    pcall(response, req, reply, endpoint_id, dispatched, replayed)
+function M.response(req, reply, endpoint_id, dispatched, replayed, match)
+    pcall(response, req, reply, endpoint_id, dispatched, replayed, match)
 end
 
 function M.rejected(actor, req, instance_id, code, payload)

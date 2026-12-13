@@ -639,6 +639,34 @@ the same run across files. API entries include selected fields and samples of
 large result lists. The files can contain participant, furniture, and scene
 IDs. Arbitrary add-on context and raw rejected payloads are omitted.
 
+### Why a search matched no scenes
+
+Find the original call (`replayed=false`) in `api_trace.cfg`. For
+`validate_start`, check `result.valid` and `result.code` even when the API call
+itself succeeded. An empty search or a start rejected with `no_matching_scenes`
+includes a `match` summary. For Solo or manual starts, look for
+`picker_unavailable` in `scene_history.cfg`. Check `entry_mode`, `selected_ids`
+and any `unloaded_ids` first. A busy or unloaded participant can prevent
+matching from running at all.
+
+- `participants` shows each Zoi's ID, resolved appearance body, body age,
+  growth step and mesh name. Native enums may appear as numbers.
+- `total` counts playable catalog entries. `rejected` counts each scene once
+  at the first check that excluded it. For example, `actions=27, furniture=15,
+  growth_step=3` means three scenes reached role assignment and all three
+  failed the life-stage requirement. Check `furniture_kind` for the actual
+  search location. `ground` means no furniture and `any` means an unrestricted
+  location search without a roster.
+- `role_examples` shows one scene and its unfilled role per role failure.
+  Compare each Zoi's `by_id` result with the required body, age and growth
+  steps. `fits` describes that role alone. A `role_conflict` means a suitable
+  Zoi could not be assigned without leaving another role unfilled. A
+  `pinned_id` identifies a Zoi explicitly requested for that role.
+- For a named start, `requested_rejection` explains the requested scene.
+  If it says `not_in_catalog`, check the pack and excluded assets in the
+  matching environment snapshot. `restrictions` and `auto_restrictions`
+  refer to filters applied after the initial search.
+
 ### Check a failed or incomplete request
 
 Check both the API reply and the later outcome. A queued start can fail during
@@ -653,7 +681,7 @@ cleanup do not establish that the intended activity occurred.
 | `initiator_not_controlled` | Use the controlled initiator for a foreground start, or `background: true` for an eligible NPC. |
 | `participant_busy` | A requested Zoi is already reserved by another pending or active session. Use a disjoint roster or wait for cleanup. |
 | `furniture_unavailable` | The object may be occupied, unavailable or reserved. Discover supported furniture again; a previous search was not a reservation. |
-| `no_matching_scenes` | Check installed content, role/body requirements, required assets, furniture and search/session restrictions. For player starts through your add-on, [show your own message](addon-authoring.md#handle-a-start-with-no-matching-scene). |
+| `no_matching_scenes` | Read the [match summary](#why-a-search-matched-no-scenes) to see which conditions ruled out scenes. For player starts through your add-on, [show your own message](addon-authoring.md#handle-a-start-with-no-matching-scene). |
 | `goal_unreachable`, `required_stage_unavailable` | Check that the task rates and caps let every participant finish on a single reachable route. Review navigation, completion redirects and any stage you made mandatory. |
 | `scene_restricted`, or a menu has no activity choices | Inspect the session's restrictions and `get_navigation`, rather than unrestricted `get_scene` edges. The initial hub may be allowed while its activity destinations are excluded. |
 | `session_not_owned` | Use the creating add-on and client for owner-only controls. Observing a session or controlling one of its Zois does not transfer ownership. |

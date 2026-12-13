@@ -1,6 +1,7 @@
 -- Solo entry and the debug picker adapter share the existing session start handshake.
 local Config=require("SceneZOI.Config")
 local Diagnostics=require("SceneZOI.Diagnostics")
+local MatchDiagnostics=require("SceneZOI.MatchDiagnostics")
 local Protocol=require("SceneZOI.Protocol")
 local Json=require("SceneZOI.Json")
 local Settings=require("SceneZOI.Settings")
@@ -21,6 +22,8 @@ local function publish(token,kind,detail,node,bindings,context,entry_mode)
     if kind=="selected" or kind=="unavailable" or kind=="error" then
         Diagnostics.record("picker_"..kind, {picker_id=token, scene_id=node, bindings=bindings, furniture_id=furniture,
             code=kind=="unavailable" and detail or kind=="error" and "selection_error" or "ok",
+            entry_mode=source and source.entry_mode, selected_ids=source and source.selected_ids,
+            match=source and source.match, unloaded_ids=source and source.unloaded_ids,
             furniture_pair_id=source and source.furniture_pair_id})
     end
 end
@@ -43,10 +46,15 @@ local function restore_cap(p)
     if p.asset then p.asset.MaxZoiGroupMemberNum:Add(inzoi.EB1ZoiGroupType.Default,p.old_cap);p.asset=nil end
 end
 -- A lone Zoi can start only where a one-role starting scene fits its body and the clicked furniture.
-local function solo_start(actor,furniture,ratings)
+local function solo_start(actor,furniture,ratings,context)
     local profile=furniture and require("SceneZOI.Furniture").pickable(furniture) or nil
-    return require("SceneZOI.StartingScenes").choose(require("SceneZOI.Catalog").get_snapshot().nodes,
-        {require("SceneZOI.Traits").capture(actor)},nil,profile,ratings)
+    local roster={require("SceneZOI.Traits").capture(actor)}
+    -- The debug picker's initial check only determines the button caption.
+    local report=context and MatchDiagnostics.new()
+    local chosen=require("SceneZOI.StartingScenes").choose(require("SceneZOI.Catalog").get_snapshot().nodes,
+        roster,nil,profile,ratings,report)
+    if report and not chosen then context.match=report:summary(roster,profile) end
+    return chosen
 end
 local function caption(p,solo)
     if p.solo_caption==solo then return end
@@ -164,14 +172,15 @@ local function update(dt,actors,busy)
                     assert(not furniture,"Furniture starts require debug mode")
                     assert(require('SceneZOI.Controller').controlled_id(actors)==fields[3],"The controlled Zoi changed before Solo Start")
                     local held=require('SceneZOI.Sessions').holder(fields[3])
-                    local chosen=not held and solo_start(actor,nil,Config.solo_restrictions.allowed_content_ratings)
+                    local context={entry_mode="solo",selected_ids={fields[3]}}
+                    local chosen=not held and solo_start(actor,nil,Config.solo_restrictions.allowed_content_ratings,context)
                     if chosen then
                         local role,id=next(chosen.bindings)
                         publish(fields[1],"selected",id,chosen.node,role..":"..id,nil,"solo")
                     else
                         require('SceneZOI.Runtime').authorize_rejected_focus(actor,fields[1])
                         pcall(require('SceneZOI.Localization').toast,held and 'A participant is already in another session.' or 'SceneZOI could not find a suitable starting scene for the selected Zois.')
-                        publish(fields[1],"unavailable",held and "participant_busy" or "no_starting_scene")
+                        publish(fields[1],"unavailable",held and "participant_busy" or "no_starting_scene",nil,nil,context)
                     end
                     return
                 end
@@ -275,14 +284,19 @@ local function update(dt,actors,busy)
                 p.furniture_pair_id=choice[3];p.awaiting_pair=nil;p.pair_complete=true
             end
             local Catalog=require("SceneZOI.Catalog")
-            local roster,ids,loaded,with_self,held={},{},true,false,false
+            local roster,ids,with_self,held,unloaded={},{},false,false,nil
             local self_id=Protocol.id(p.actor:GetEntityId())
             for id in p.result[3]:gmatch("[^+]+")do
                 ids[#ids+1]=id
                 if id==self_id then with_self=true end
                 if require("SceneZOI.Sessions").holder(id) then held=true end
-                if actors[id] then roster[#roster+1]=require("SceneZOI.Traits").capture(actors[id]) else loaded=false end
+                if actors[id] then roster[#roster+1]=require("SceneZOI.Traits").capture(actors[id])
+                else
+                    unloaded=unloaded or {}
+                    unloaded[#unloaded+1]=id
+                end
             end
+            p.entry_mode,p.selected_ids,p.unloaded_ids="manual",ids,unloaded
             local profile
             if p.furniture then
                 local Furniture=require('SceneZOI.Furniture');local pair
@@ -302,7 +316,12 @@ local function update(dt,actors,busy)
                 end
                 p.furniture_pair_id=pair and pair.id
             end
-            local chosen=loaded and not held and require("SceneZOI.StartingScenes").choose(Catalog.get_snapshot().nodes,roster,nil,profile) or nil
+            local chosen
+            if not unloaded and not held then
+                local report=MatchDiagnostics.new()
+                chosen=require("SceneZOI.StartingScenes").choose(Catalog.get_snapshot().nodes,roster,nil,profile,nil,report)
+                if not chosen then p.match=report:summary(roster,profile) end
+            end
             -- With the controlled Zoi unselected the scene runs between the others, on the background path.
             local npc_started=chosen and not with_self and pcall(require("SceneZOI.AddonAPI").start_from_picker,p.actor,ids,chosen,p.furniture,p.furniture_pair_id)
             if npc_started then

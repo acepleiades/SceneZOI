@@ -5,6 +5,7 @@ local P=require('SceneZOI.Protocol')
 local C=require('SceneZOI.Config')
 local Catalog=require('SceneZOI.Catalog')
 local Search=require('SceneZOI.SceneSearch')
+local MatchDiagnostics=require('SceneZOI.MatchDiagnostics')
 local Events=require('SceneZOI.Events')
 local Services=require('SceneZOI.AddonServices')
 local Control=require('SceneZOI.AddonControl')
@@ -146,10 +147,13 @@ local function profile(args)
   assert(selected,'furniture_unavailable');return selected,pair
  end
 end
-local function find(args,data)
+local function find(args,data,row)
  local q=Search.criteria(data.metadata,args.search);local people=roster(args);local furniture=profile(args)
  assert(not furniture or people,'Furniture queries require participants')
- return Search.find(data,q,people,furniture,args.bindings),q
+ local report=MatchDiagnostics.new()
+ local rows=Search.find(data,q,people,furniture,args.bindings,report)
+ if #rows==0 then row.match=report:summary(people,furniture,args.bindings)end
+ return rows
 end
 local function start(actor,req,row,data,preflight)
  local args=req.arguments
@@ -186,16 +190,18 @@ local function start(actor,req,row,data,preflight)
  local mode=preflight and(args.start_mode or(args.scene_id and 'start_scene'or 'start_at_hub'))or req.operation
  assert(mode=='start_at_hub'or mode=='start_scene'or mode=='start_random_scene'or mode=='start_autonomous_scene','Invalid start mode')
  if mode=='start_at_hub'then search.starting_hub_only=true end
- local rows=Search.find(data,search,people,furniture,args.bindings);local allowed={}
+ local named=mode=='start_scene'or autonomous and args.scene_id~=nil
+ local report=MatchDiagnostics.new(named and args.scene_id)
+ local rows=Search.find(data,search,people,furniture,args.bindings,report);local allowed={}
  for _,candidate in ipairs(rows)do
-  local named=mode=='start_scene'or autonomous and args.scene_id~=nil
   local node=data.nodes[candidate.scene_id]
-  if (not named or candidate.scene_id==args.scene_id)and Search.allowed(data.nodes,node,restrictions)and
-   (not spec or not spec.auto_restrictions or Search.allowed(data.nodes,node,spec.auto_restrictions))then
-   allowed[#allowed+1]=candidate
-  end
+  if named and candidate.scene_id~=args.scene_id then report:reject('scene_id')
+  elseif not Search.allowed(data.nodes,node,restrictions)then report:reject('restrictions',candidate.scene_id)
+  elseif spec and spec.auto_restrictions and not Search.allowed(data.nodes,node,spec.auto_restrictions)then report:reject('auto_restrictions',candidate.scene_id)
+  else allowed[#allowed+1]=candidate end
  end
- if mode=='start_scene'or autonomous and args.scene_id~=nil then V.id(args.scene_id)end
+ if named then V.id(args.scene_id)end
+ if #allowed==0 then row.match=report:summary(people,furniture,args.bindings)end
  local chosen
  if autonomous then chosen=Plan.pick_entry(data,spec,allowed,people,restrictions)
  else chosen=assert(Search.random(allowed),'no_matching_scenes')end
@@ -320,7 +326,7 @@ local function execute(actor,req,row)
   local view=Catalog.public_node(node);view.scene_identity=V.copy(node._scene_identity);return view
  end
  if op=='find_scenes'or op=='choose_random_scene'then
-  V.fields(args,{'participants','furniture_id','furniture_pair_id','search','bindings'});local rows=find(args,data)
+  V.fields(args,{'participants','furniture_id','furniture_pair_id','search','bindings'});local rows=find(args,data,row)
   if op=='find_scenes'then return {scenes=rows,count=#rows}end
   return {scene=Search.random(rows)or J.null,count=#rows}
  end
@@ -373,7 +379,8 @@ function M.receive(actor,content)
    if latest[request_key(gone.req)]==gone then latest[request_key(gone.req)]=nil end
   end
  end
- Trace.response(req,response,endpoint_id,deliver(actor,'SceneZOI.API.Response',response))
+ Trace.response(req,response,endpoint_id,deliver(actor,'SceneZOI.API.Response',response),false,row.match)
+ row.match=nil
 end
 -- Bounded on purpose: anything without a player panel needs a finite life.
 -- The picker with the controlled Zoi unselected: the background path an add-on uses, nobody to answer to.
