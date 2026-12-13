@@ -8,6 +8,8 @@ local Clock = require("SceneZOI.Clock")
 local Events = require("SceneZOI.Events")
 local Diagnostics = require("SceneZOI.Diagnostics")
 local Catalog = require("SceneZOI.Catalog")
+local Binding = require("SceneZOI.Binding")
+local V = require("SceneZOI.DataValidation")
 local Appearance = require("SceneZOI.Appearance")
 local TemporaryBody = require("SceneZOI.TemporaryBody")
 local ClothingCoverage = require("SceneZOI.ClothingCoverage")
@@ -373,11 +375,27 @@ function M.stop(code, token)
     if old then stop_session(old, code) end
 end
 
-local function publish_node(current, code)
+-- Edge IDs belong to the source, even when multiple menus share a destination.
+local function panel_exclusions(current, pass)
+    local node = current.node
+    if pass.menus[node.id] then return pass.menus[node.id] end
+    local blocked = {}
+    for _, edge in ipairs(node.navigation or {}) do
+        if not Catalog.allowed(pass.scope.nodes[edge.target], current, pass) then
+            blocked[#blocked + 1] = edge.id
+        end
+    end
+    pass.menus[node.id] = "+" .. table.concat(blocked, "+")
+    return pass.menus[node.id]
+end
+
+local function publish_node(current, code, heartbeat)
     if not has_panel(current) then return end
+    local pass = Catalog.navigation_pass(current)
+    if heartbeat and pass.menus[current.node.id] then return end
     local packet = Protocol.pack(current.client, current.sequence, current.revision,
         current.node.id, current.last_navigation, code or "ok", current.token,
-        current.lovable_blocked and 0 or 1)
+        current.lovable_blocked and 0 or 1, panel_exclusions(current, pass))
     if current.node_state == packet then return end
     local ok, message = inzoi.cli.execute(command("uimod.cfg_save", "navigation_state") .. " value=" .. packet)
     assert(ok, message or "Could not publish scene navigation")
@@ -1031,7 +1049,7 @@ local function navigate(raw, paused)
     end
     -- No new action can overtake an in-flight node change. Retries wait for readiness.
     if current.preparing then return end
-    if count <= current.last_navigation then publish_node(current, current.navigation_code); return end
+    if count <= current.last_navigation then return end
     current.last_navigation = count
     if revision ~= current.revision then
         current.navigation_code = "stale_navigation"
@@ -1634,6 +1652,11 @@ local function advance(current, dt)
                 tell(participant, "SceneZOI.Outfit", outfit_packet(current))
             end
         end
+        -- A new node, focus or pair verdict publishes independently. Only
+        -- menus with live trait dependencies need an idle refresh.
+        if not current.preparing and current.navigation_cache and next(current.navigation_cache.samples) then
+            publish_node(current, current.navigation_code, true)
+        end
     end
     local game_scale = Clock.game_scale()
     require("SceneZOI.Speech").tick(current,dt,game_scale,M.actors)
@@ -2207,9 +2230,12 @@ end
 function M.api_navigation(current)
     local rows=Json.array({})
     if current.node.kind=='transition'or Plan.locked(current)then return {navigation=rows,locked=true}end
+    local pass = Catalog.navigation_pass(current)
     for _,edge in ipairs(current.node.navigation)do
-        local ok,target=pcall(Catalog.get,edge.target,current)
-        if ok and require('SceneZOI.DataValidation').equal(target.furniture,current.node.furniture)and pcall(require('SceneZOI.Binding').resolve,current.participants,target)then rows[#rows+1]=require('SceneZOI.DataValidation').copy(edge)end
+        local ok,target=pcall(Catalog.get,edge.target,current,false,pass)
+        if ok and V.equal(target.furniture,current.node.furniture) and pcall(Binding.resolve,current.participants,target,pass.samples) then
+            rows[#rows+1]=V.copy(edge)
+        end
     end
     return {navigation=rows,locked=current.preparing or current.stopping}
 end

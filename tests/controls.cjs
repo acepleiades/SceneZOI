@@ -472,6 +472,10 @@ async function run(){
   await captions.refreshCatalog();
   captions.timers[300](); await flush();
   const ratedMarkup = ratedMenu.innerHTML;
+  let ratingReads = 0;
+  Object.defineProperty(captions.readCatalog().nodes['explicit-z'], 'content_rating', {
+    get() { ratingReads++; return 'EXPLICIT'; }
+  });
   const ratedRows = [...ratedMarkup.matchAll(/data-option="([^"]+)"(.*?)<\/button>/g)];
   const rowMarkup = id => ratedRows.find(row => row[1] === id)[2];
   assert.deepEqual(ratedRows.map(row => row[1]),
@@ -486,8 +490,8 @@ async function run(){
   assert.doesNotMatch(rowMarkup('unrated'),/data-rating=/);
   assert.match(rowMarkup('route'),/class="scene-navigation-gutter"[^>]*><svg.*<\/svg><\/span><span class="scene-navigation-caption">Lead-in<\/span>/,
     'The icon slot and caption are separate siblings in the navigation row');
-  const updateEligibility = async allowed => {
-    captions.setRawNavigation(`SZ2|${captionClient}|1|1|example.standing_idle|0|ok|test.session|${allowed}`);
+  const updateEligibility = async (allowed, blocked = '') => {
+    captions.setRawNavigation(`SZ2|${captionClient}|1|1|example.standing_idle|0|ok|test.session|${allowed}${blocked}`);
     captions.timers[300](); await flush();
   };
   await updateEligibility(0);
@@ -495,9 +499,23 @@ async function run(){
     ['general-a','general-z','unrated','general-delayed'], 'Blocked pairs lose direct and chained rated routes');
   await updateEligibility(1);
   assert.equal(ratedMenu.innerHTML, ratedMarkup, 'The same catalog restores the routes on a new pair verdict');
+  await updateEligibility(1, '|+general-a+route');
+  assert.doesNotMatch(ratedMenu.innerHTML, /data-option="(?:general-a|route)"/,
+    'The host can hide a General or transition option for the current roster');
+  const hiddenOption = {getAttribute: () => 'general-a', parentNode: ratedMenu};
+  const beforeHidden = writes(captions, 'navigation').length;
+  ratedMenu.listeners.click({target: hiddenOption}); await flush();
+  assert.equal(writes(captions, 'navigation').length, beforeHidden, 'Ignore a click on stale markup');
+  await updateEligibility(1, '|+');
+  assert.equal(ratedMenu.innerHTML, ratedMarkup, 'Restore an eligible route without republishing the catalog');
+  captions.setFocus('SZ2|2|none');captions.timers[250]();await flush();
+  captions.setFocus(`SZ2|3|test.session|${captionClient}|1|1|example.standing_idle|playing`);
+  captions.timers[250]();await flush();captions.timers[300]();await flush();
+  assert.equal(ratedMenu.innerHTML, ratedMarkup, 'Restore the same menu when focus returns with an identical packet');
   const ratedButton = {getAttribute:name=>name === 'data-option' ? 'route' : null, parentNode:ratedMenu};
   const ratedIconPath = {getAttribute:()=>null, parentNode:{getAttribute:()=>null, parentNode:ratedButton}};
   ratedMenu.listeners.click({target:ratedIconPath}); await flush();
+  assert.equal(ratingReads, 0, 'Eligibility changes, focus and clicks reuse the sorted catalog choices');
   assert.match(writes(captions,'navigation').at(-1),/\|navigate\|\d+\|route\|1\|test\.session$/);
   console.log('Navigation ratings passed: priority and caption ordering, transition rating, unclassified fallback and icon clicks.');
   const wardrobe=fixture();

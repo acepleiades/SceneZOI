@@ -13,6 +13,7 @@ local M = {}
 local Localization=require('SceneZOI.Localization')
 local Meta=require('SceneZOI.Metadata')
 local Search=require('SceneZOI.SceneSearch')
+local Binding=require('SceneZOI.Binding')
 local Policies=require('SceneZOI.ParticipantPolicies')
 local function panel_icons(source, warnings)
  local icons, conflicts = {}, {}
@@ -135,16 +136,90 @@ local function pair_rating(node, nodes)
     end
 end
 
-function M.allowed(node, current)
-    local nodes = M.get_snapshot().nodes
-    if not Search.allowed(nodes, node, current and current.session_restrictions) then return false end
-    return not (current and current.lovable_blocked and pair_rating(node, nodes))
+-- The session's metadata query and the catalog are fixed across visits.
+-- A hub can have many incoming links, all subject to the same query.
+local function cached_scope(current, nodes)
+    local scope = current.navigation_scope
+    if not scope or scope.nodes ~= nodes or scope.query ~= current.session_restrictions then
+        scope = {nodes=nodes, query=current.session_restrictions, allowed={}}
+        current.navigation_scope = scope
+    end
+    return scope
 end
 
-function M.public_node(node,current)
+local function in_scope(scope, node)
+    if not node then return false end
+    if scope.allowed[node.id] == nil then
+        scope.allowed[node.id] = Search.allowed(scope.nodes, node, scope.query)
+    end
+    return scope.allowed[node.id]
+end
+
+-- One pass covers a panel, an add-on query or a walk of the navigation graph.
+-- Keep both positive and negative answers for the fixed roster. Only the
+-- participants actually consulted by a growth rule need to be sampled again.
+function M.navigation_pass(current)
+    local scope = cached_scope(current, M.get_snapshot().nodes)
+    local cache = current.navigation_cache
+    local samples
+    if cache and cache.scope == scope and cache.pair_blocked == current.lovable_blocked then
+        if not next(cache.samples) then return cache end
+        samples = {}
+        local unchanged = true
+        for participant, prior in pairs(cache.samples) do
+            if not V.equal(prior, Binding.capture_traits(participant, samples)) then
+                unchanged = false
+                break
+            end
+        end
+        if unchanged then return cache end
+    end
+    cache = {scope=scope, pair_blocked=current.lovable_blocked, samples=samples or {}, targets={}, menus={}}
+    current.navigation_cache = cache
+    return cache
+end
+
+local function roster_allowed(nodes, node, current, samples)
+    if not current then return true end
+    if current.lovable_blocked and pair_rating(node, nodes) then return false end
+    if current.participants then
+        -- Search.allowed already proved that this transition chain terminates.
+        while node do
+            for _, participant in ipairs(current.participants) do
+                local spec = node.participants and node.participants[participant.role]
+                if spec and spec.growth_steps and not Binding.matches_growth_requirements(participant, spec, samples) then
+                    return false
+                end
+            end
+            if node.kind ~= "transition" then break end
+            node = nodes[node.destination]
+        end
+    end
+    return true
+end
+
+function M.allowed(node, current, pass)
+    if not node then return false end
+    if pass then
+        if pass.targets[node.id] == nil then
+            pass.targets[node.id] = in_scope(pass.scope, node) and
+                roster_allowed(pass.scope.nodes, node, current, pass.samples)
+        end
+        return pass.targets[node.id]
+    end
+    -- An actual navigation request always gets a fresh verdict.
+    local nodes = M.get_snapshot().nodes
+    return Search.allowed(nodes, node, current and current.session_restrictions)
+        and roster_allowed(nodes, node, current)
+end
+
+function M.public_node(node,current,scope)
  local navigation={}
+ local pass=current and M.navigation_pass(current)
  for _,edge in ipairs(node.navigation)do
-  if not current or M.allowed(M.get_snapshot().nodes[edge.target],current)then local view=V.copy(edge)
+  if (not scope or in_scope(scope,scope.nodes[edge.target])) and
+     (not pass or M.allowed(pass.scope.nodes[edge.target],current,pass)) then
+   local view=V.copy(edge)
    view.label=edge._label_from_target and Localization.label('scene',edge.target,edge.label)or Localization.label('navigation',node.id..'.'..edge.id,edge.label)
    view._label_from_target=nil;navigation[#navigation+1]=view end
  end
@@ -154,19 +229,12 @@ function M.public_node(node,current)
   navigation=Json.array(navigation),participants=V.copy(node.participants),furniture=V.copy(node.furniture),
   tags=Json.array(V.copy(node.tags or {})),participant_tags=V.copy(node.participant_tags or {}),actions=Json.array(V.copy(node.actions or {})),content_rating=node.content_rating}
 end
--- Both the panel catalog and a prepared node can outlive the pair verdict
--- used to build them. Cache only fixed session restrictions. The panel uses
--- the current navigation packet, and all routing paths recheck M.allowed.
-local function cached_scope(current)
-    if current and current.session_restrictions then
-        return {session_restrictions = current.session_restrictions}
-    end
-end
-
 function M.publish(current)
  local public={nodes={}}
- local scope=cached_scope(current)
- for id,node in pairs(M.get_snapshot().nodes)do public.nodes[id]=M.public_node(node,scope)end
+ local nodes=M.get_snapshot().nodes
+ -- The catalog outlives any one pair verdict or growth stage.
+ local scope=current and current.session_restrictions and cached_scope(current,nodes)
+ for id,node in pairs(nodes)do public.nodes[id]=M.public_node(node,nil,scope)end
  local payload=Json.encode(public)
  if M.public_json~=payload then
   local ok=inzoi.cli.execute('uimod.cfg_save mod_id='..Config.mod_id..' section='..Config.section..' key=catalog_state value='..Protocol.encode(payload))
@@ -200,17 +268,19 @@ function M.variants(body)
     return result
 end
 
-function M.get(id,current,skip_appearance)
-    local node=V.copy(assert(M.get_snapshot().nodes[id], "Unknown scene node: " .. tostring(id)))
-    if current then assert(M.allowed(node,current),'Scene is restricted for this session')end
+function M.get(id,current,skip_appearance,pass)
+    local nodes=pass and pass.scope.nodes or M.get_snapshot().nodes
+    local source=assert(nodes[id], "Unknown scene node: " .. tostring(id))
+    if current then assert(M.allowed(source,current,pass),'Scene is restricted for this session')end
+    local node=V.copy(source)
     if not skip_appearance then
         local overrides = current and require('SceneZOI.AddonControl').attachment_candidates(current,nil,nil,id)
         M.resolve_appearance(node,current and current.participants,current and current.appearance_selections,overrides,current)
     end
-    local scope = cached_scope(current)
+    local scope = current and current.session_restrictions and (pass and pass.scope or cached_scope(current, nodes))
     for index = #node.navigation, 1, -1 do
-        local target = M.get_snapshot().nodes[node.navigation[index].target]
-        if not target or not V.equal(node.furniture, target.furniture) or (scope and not M.allowed(target, scope)) then
+        local target = nodes[node.navigation[index].target]
+        if not target or not V.equal(node.furniture, target.furniture) or (scope and not in_scope(scope, target)) then
             table.remove(node.navigation, index)
         end
     end

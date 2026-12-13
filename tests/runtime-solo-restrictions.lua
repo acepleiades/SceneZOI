@@ -30,6 +30,7 @@ fakeCatalog.get_snapshot=function()return catalogSnapshot end
 Catalog.get_snapshot=fakeCatalog.get_snapshot
 Catalog.resolve_appearance=fakeCatalog.resolve_appearance
 fakeCatalog.get=Catalog.get
+fakeCatalog.navigation_pass=Catalog.navigation_pass
 fakeCatalog.destination=Catalog.destination
 F.scene_allowed=Search.allowed
 

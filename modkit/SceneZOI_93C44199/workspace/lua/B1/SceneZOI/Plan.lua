@@ -474,7 +474,8 @@ end
 -- Walk authored edges with the fixed roster. Keep the first transition on each shortest path.
 local function walk(session,visit,from,graph,with_completion_routes)
  local Catalog=require('SceneZOI.Catalog');local Binding=require('SceneZOI.Binding')
- local nodes=Catalog.get_snapshot().nodes
+ local pass=Catalog.navigation_pass(session)
+ local nodes=pass.scope.nodes
  local restrictions=session.plan and session.plan.auto_restrictions
  from=from or session.node
  local visited,queue,head={[from.id]=true},{{node=from,depth=0}},1
@@ -494,8 +495,8 @@ local function walk(session,visit,from,graph,with_completion_routes)
    if eligible[id]==nil then
     local target=nodes[id]
     eligible[id]=target~=nil and V.equal(target.furniture,session.node.furniture)and
-     Catalog.allowed(target,session) and (not restrictions or search().allowed(nodes,target,restrictions)) and
-     pcall(Binding.resolve,session.participants,target)
+     Catalog.allowed(target,session,pass) and (not restrictions or search().allowed(nodes,target,restrictions)) and
+     pcall(Binding.resolve,session.participants,target,pass.samples)
    end
    if eligible[id]then
     if outgoing then outgoing[id]=true end

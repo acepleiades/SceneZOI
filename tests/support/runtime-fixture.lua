@@ -33,6 +33,9 @@ function M.new()
         return require("SceneZOI.SceneSearch").allowed(catalog.get_snapshot().nodes, target,
             current and current.session_restrictions)
     end
+    function catalog.navigation_pass()
+        return {scope={nodes=catalog.get_snapshot().nodes}, samples={}, menus={}}
+    end
     package.loaded["SceneZOI.Catalog"] = catalog
     package.loaded["SceneZOI.Binding"] = {resolve = function(people)
         local out = {}

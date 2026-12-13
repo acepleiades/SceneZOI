@@ -161,6 +161,14 @@ retains Exit.
 One shared predicate handles metadata queries, random selection and session-owned
 restrictions. The backend enforces restrictions for direct/UI navigation, automatic
 transition chains and task-completion destinations, and publishes filtered controls.
+The panel, `get_navigation` and the automatic planner share destination checks
+within one session. The first lookup checks the full transition chain. A change
+to the catalog, session restrictions, pair verdict or relevant participant
+traits invalidates the affected results. The panel checks for trait changes
+on its regular heartbeat when a route uses `growth_steps`. Each move gets a
+fresh eligibility check before playback changes. See the
+[navigation regressions](../tests/pair-eligibility-routes.lua).
+
 An action's highest declared enum rating determines the scene rating; unclassified
 scenes cannot match an explicit rating filter. [Metadata](scene-metadata.md) is inert
 and does not implement consent/gameplay decisions or detect rendered content.

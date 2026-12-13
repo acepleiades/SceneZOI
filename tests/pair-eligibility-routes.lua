@@ -4,8 +4,10 @@ package.path='modkit/SceneZOI_93C44199/workspace/lua/B1/?.lua;tests/?.lua;'..pac
 local Search = require('SceneZOI.SceneSearch')
 local Catalog = require('SceneZOI.Catalog')
 local TaskRoutes = require('SceneZOI.TaskRoutes')
+local Binding = require('SceneZOI.Binding')
 package.loaded['SceneZOI.HoverOutline'] = {tick=function() end, focus=function() end, leave=function() end}
 local F = require('support.runtime-fixture').new()
+require('SceneZOI.Binding').resolve = Binding.resolve
 local R, P, cfg = F.Runtime, F.Protocol, F.cfg
 local J = require('SceneZOI.Json')
 local Sessions = require('SceneZOI.Sessions')
@@ -18,6 +20,7 @@ Catalog.get_snapshot = function() return data end
 fixtureCatalog.get_snapshot = Catalog.get_snapshot
 Catalog.resolve_appearance = fixtureCatalog.resolve_appearance
 fixtureCatalog.allowed = Catalog.allowed
+fixtureCatalog.navigation_pass = Catalog.navigation_pass
 fixtureCatalog.get = Catalog.get
 fixtureCatalog.destination = Catalog.destination
 fixtureCatalog.task_destination = Catalog.task_destination
@@ -32,12 +35,13 @@ routeMock.candidate, routeMock.select = TaskRoutes.candidate, TaskRoutes.select
 
 local neutral = F.node
 neutral.content_rating = 'GENERAL'
+neutral.tracks = {first='a',second='b'}
 neutral.participants = {first={body='female',body_age='Adult'},second={body='female',body_age='Adult'}}
 local function node(id, rating, destination)
     local value = {
         id = id, content_rating = rating, destination = destination,
         kind = destination and 'transition' or 'loop', navigation = {},
-        participants = neutral.participants, anchor_participant = 'first'
+        participants = neutral.participants, anchor_participant = 'first', tracks = neutral.tracks
     }
     data.nodes[id] = value
     return value
@@ -49,6 +53,8 @@ local suggestive = node('test.suggestive', 'SUGGESTIVE')
 local bridge = node('test.bridge', 'GENERAL', explicit.id)
 local bridge2 = node('test.bridge2', 'GENERAL', bridge.id)
 local generalBridge = node('test.general_bridge', 'GENERAL', general.id)
+local stageRestricted = node('test.stage_restricted', 'GENERAL')
+local stageTransition = node('test.stage_transition', 'GENERAL', stageRestricted.id)
 data.nodes[neutral.id] = neutral
 neutral.navigation = {
     {id='to_explicit',target=explicit.id},{id='to_general',target=general.id},
@@ -162,6 +168,137 @@ do
     local nextNode = plan.route(current,current.plan,true)
     check(nextNode==explicit.id,'Passing pair can keep its preferred activity',nextNode)
     stop(token,ids)
+end
+do
+    local traits = require('SceneZOI.Traits')
+    local capture = traits.capture
+    local reads = 0
+    traits.capture = function(actor)
+        reads = reads + 1
+        if actor.unavailable then error('Missing appearance') end
+        return require('SceneZOI.DataValidation').copy(actor.test_traits)
+    end
+    inzoi.EB1GrowthStep = {Youth = 1, Adult = 2}
+    inzoi.EB1BodyAgeType = {Youth = 1, Adult = 2}
+    local original, original_tags = neutral.navigation, general.tags
+    general.tags, stageRestricted.tags = {'fallback'}, {'preferred'}
+    neutral.navigation = {
+        {id='stage_restricted', target=stageRestricted.id}, {id='bridge', target=stageTransition.id},
+        {id='general', target=general.id},
+    }
+    for _, bodyAge in ipairs({'Adult','Youth'}) do
+        local layout = {
+            first={body='female',body_age=bodyAge}, second={body='female',body_age=bodyAge},
+        }
+        neutral.participants, general.participants, stageTransition.participants = layout, layout, layout
+        stageRestricted.participants = {first={body='female',body_age=bodyAge,growth_steps={'Youth'}}, second=layout.second}
+        for index = 1, 2 do
+            F.actors[index].test_traits = {body='female',body_age=bodyAge,
+                growth_step=index == 1 and 'Adult' or 'Youth'}
+        end
+        local token, ids = start(timedPlan(),true)
+        local current = Sessions.get(token)
+        current.plan.stage = 2
+        current.plan.stage_priorities = {{stage=2, matches={{required_tags={'preferred'}}, {required_tags={'fallback'}}}}}
+        check(plan.route(current,current.plan,true)==general.id,'Auto navigation skips the stage mismatch')
+        R.set_auto_mode(token,false)
+        for i=1,10 do
+            local shown = P.unpack(cfg.navigation_state)
+            if shown and shown[7] == token then break end
+            R.tick(.2)
+        end
+        local packet = P.unpack(cfg.navigation_state)
+        check(packet[9]=='+stage_restricted+bridge','Panel excludes direct and chained incompatible routes for ' .. bodyAge,
+            cfg.navigation_state .. ' expected session ' .. token)
+        reads = 0
+        check(#R.api_navigation(current).navigation==1 and reads==1,
+            'Add-on API reads a role once for direct and chained destinations')
+        check(not pcall(R.navigate_to,token,stageRestricted.id) and not pcall(R.navigate_to,token,stageTransition.id),
+            'Direct API rejects the same destinations')
+        cfg.navigation=P.pack(current.client,current.sequence,'navigate',1,'bridge',1,token)
+        for i=1,5 do
+            R.tick(.1)
+            if current.last_navigation==1 then break end
+        end
+        check(current.node.id==neutral.id and current.revision==1 and not current.stopping
+            and current.navigation_code=='navigation_error',
+            'A stale panel click is refused before leaving the current scene',
+            ('node=%s revision=%d code=%s'):format(current.node.id,current.revision,tostring(current.navigation_code)))
+        cfg.navigation=nil
+        F.actors[1].test_traits.growth_step = 'Youth'
+        for i=1,10 do R.tick(.2) end
+        check(P.unpack(cfg.navigation_state)[9]=='+','Matching growth restores the options on the same revision')
+        check(#R.api_navigation(current).navigation==3,'General routes remain available with a failed pair check')
+        check(plan.route(current,current.plan,true)==stageRestricted.id,'Auto navigation can use the newly eligible option')
+        F.actors[1].unavailable = true
+        for i=1,6 do R.tick(.2) end
+        check(P.unpack(cfg.navigation_state)[9]=='+stage_restricted+bridge' and not current.stopping,
+            'A failed read hides only routes that need that participant')
+        F.actors[1].unavailable = nil
+        for i=1,6 do R.tick(.2) end
+        check(P.unpack(cfg.navigation_state)[9]=='+','A failed read is retried on a later heartbeat')
+        -- The old menu still says yes. Change the role before the next heartbeat.
+        F.actors[1].test_traits.growth_step = 'Adult'
+        current.heartbeat = 0
+        cfg.navigation=P.pack(current.client,current.sequence,'navigate',2,'bridge',1,token)
+        R.tick(.2)
+        check(current.node.id==neutral.id and current.last_navigation==2 and not current.stopping and
+            P.unpack(cfg.navigation_state)[9]=='+stage_restricted+bridge',
+            'A previously eligible click gets a fresh check immediately')
+        F.actors[1].test_traits.growth_step = 'Youth'
+        cfg.navigation=P.pack(current.client,current.sequence,'navigate',3,'stage_restricted',1,token)
+        R.tick(.2)
+        check(current.node.id==stageRestricted.id and current.revision==2,'The eligible destination starts for ' .. bodyAge)
+        cfg.navigation=nil
+        stop(token,ids)
+    end
+    -- A large menu with a shared role must not multiply native reads by
+    -- the number of links, or rescan the graph every second.
+    local searchAllowed, searches = Search.allowed, 0
+    Search.allowed = function(...)
+        searches = searches + 1
+        return searchAllowed(...)
+    end
+    for _, restricted in ipairs({false, true}) do
+        neutral.navigation = {}
+        for index=1,128 do
+            local target = node('test.choice'..index, 'GENERAL')
+            if restricted then target.participants = stageRestricted.participants end
+            neutral.navigation[index] = {id='item'..index, target=target.id}
+        end
+        reads, searches = 0, 0
+        local token, ids = start(nil,true)
+        local current = Sessions.get(token)
+        for i=1,3 do R.tick(.2) end
+        local expected = restricted and 1 or 0
+        check(P.unpack(cfg.navigation_state)[7]==token and reads==expected,
+            '128 options use '..expected..' trait captures at first display', reads)
+        current.heartbeat = 0
+        reads, searches = 0, 0
+        for i=1,20 do R.tick(.2) end
+        check(searches==0 and reads==expected*4,
+            'Four heartbeats reuse all 128 decisions', ('reads=%d searches=%d'):format(reads,searches))
+        reads = 0
+        check(#R.api_navigation(current).navigation==128 and searches==0 and reads==expected,
+            'API and panel share the destination checks')
+        local other = {id='test.other', navigation={{id='different',target='test.choice1'}}}
+        check(#Catalog.public_node(other,current).navigation==1 and searches==0,
+            'Another menu reuses a destination under a different edge ID')
+        if restricted then
+            local separate = {participants={{role='first',actor={test_traits={
+                body='female',body_age='Youth',growth_step='Adult'}}},current.bindings.second}}
+            check(#Catalog.public_node(other,separate).navigation==0 and
+                #Catalog.public_node(other,current).navigation==1,
+                'Two sessions sharing a catalog keep independent eligibility')
+        end
+        stop(token,ids)
+        for index=1,128 do data.nodes['test.choice'..index] = nil end
+    end
+    Search.allowed = searchAllowed
+    neutral.navigation, general.tags = original, original_tags
+    neutral.participants = {first={body='female',body_age='Adult'},second={body='female',body_age='Adult'}}
+    general.participants = neutral.participants
+    traits.capture = capture
 end
 do
     local token, ids = start(timedPlan(),true)

@@ -24,6 +24,8 @@
     var lastNavigation = null;
     var currentNode = null;
     var restrictedNavigationAllowed = false;
+    var blockedNavigation = new Set();
+    var visibleNavigation = new Set();
     var playing = false;
     var speeds = [0.50, 1.00, 1.50, 2.00];
     var speedIndex = 2;
@@ -341,6 +343,8 @@
                 active=true;exiting=false;noticeInitiator=null;noticeToken=null;
                 pendingNavigation=null;quickNavigationUntil=0;navigationCount=0;revision=0;currentNode=null;playing=false;
                 restrictedNavigationAllowed = false;
+                lastNavigation = null;
+                blockedNavigation.clear();
                 pendingPlayback=null;playbackCounter=0;acknowledgedPlayback=0;speedIndex=2;gameScale=1;
                 heartbeat=0;pendingCommand=null;
                 openPanel();show(window.SceneZOILocalization.text('Preparing Scene Mode…'));
@@ -497,6 +501,8 @@
         navigationCount = counterBase; playbackCounter = counterBase; acknowledgedPlayback = 0;
         revision = Number(f[5]) || 0;
         restrictedNavigationAllowed = false;
+        lastNavigation = null;
+        blockedNavigation.clear();
         currentNode = window.SceneZOICatalog.nodes[f[6]] || null;
         openPanel();
         show(playing ? playingMessage() : window.SceneZOILocalization.text('Preparing all participants…'));
@@ -592,15 +598,15 @@
             '<path d="M6.6 21c-2.8-1.4-4.3-3.6-4.3-6.3 0-2.8 1.3-4.7 2.7-6.5-.1 2.5 1.4 3.2 2.3 3.6C7 8 12.4 6.6 11.8 2c4.4 2 6 5.5 5.2 9.5 1.9-.7 2.6-2 3-3.4 1.3 1.9 1.7 4.1 1.7 6.1 0 3-1.5 5.2-4.3 6.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>' +
             '<path d="M12 22.5c-1-.7-6-3.8-6-7 0-3 3.8-4 6-1.5 2.2-2.5 6-1.5 6 1.5 0 3.2-5 6.3-6 7z"/>' }
     ];
-    var navigationCulture, navigationCollator;
+    var navigationCulture, navigationCollator, sortedNavigation = new WeakMap();
+    var ratingOrder = new Map(navigationRatings.map(function (value, index) { return [value.id, index]; }));
     function navigationRating(target, nodes) {
         var rating = -1;
         var visited = Object.create(null);
         while (target && !visited[target.id]) {
             visited[target.id] = true;
-            rating = Math.max(rating, navigationRatings.findIndex(function (value) {
-                return value.id === target.content_rating;
-            }));
+            var order = ratingOrder.get(target.content_rating);
+            if (order !== undefined) rating = Math.max(rating, order);
             if (target.kind !== 'transition' || rating === navigationRatings.length - 1) break;
             target = nodes[target.destination];
         }
@@ -608,14 +614,19 @@
     }
     function navigationChoices(node) {
         var culture = window.SceneZOILocalization.culture();
+        var nodes = window.SceneZOICatalog.nodes;
+        // Ratings, captions and ordering belong to the catalog. A change to
+        // who may enter a destination only changes the visible subset.
         if (culture !== navigationCulture) {
             navigationCulture = culture;
+            sortedNavigation = new WeakMap();
             if (typeof Intl !== 'undefined' && Intl.Collator) {
                 navigationCollator = new Intl.Collator(culture, { sensitivity: 'base' });
             }
         }
-        var nodes = window.SceneZOICatalog.nodes;
-        return node.navigation.map(function (edge, index) {
+        var previous = sortedNavigation.get(node);
+        if (previous && previous.nodes === nodes) return previous.choices;
+        var choices = node.navigation.map(function (edge, index) {
             var target = nodes[edge.target];
             var caption = typeof edge.label === 'string' && edge.label.trim()
                 ? edge.label : target ? target.label : edge.target;
@@ -624,25 +635,28 @@
                 priority: Number.isInteger(edge.priority) ? edge.priority : 0,
                 rating: navigationRating(target, nodes)
             };
-        }).filter(function (choice) {
-            var rating = navigationRatings[choice.rating];
-            return restrictedNavigationAllowed || !rating || (rating.id !== 'SUGGESTIVE' && rating.id !== 'EXPLICIT');
         }).sort(function (a, b) {
             return a.priority - b.priority || a.rating - b.rating ||
                 (navigationCollator ? navigationCollator.compare(a.sortCaption, b.sortCaption)
                     : a.sortCaption.localeCompare(b.sortCaption)) || a.index - b.index;
         });
+        sortedNavigation.set(node, {nodes:nodes, choices:choices});
+        return choices;
     }
     function renderNavigation() {
         if(furnitureChoice)return;
         var html = '';
         ensureAutoButton();
         renderAutoMode();
-        if (active && playing && !exiting && !scopedCatalogRead && !pendingNavigation && !autoMode && !outfits.busy() && currentNode && currentNode.kind !== 'transition') {
+        visibleNavigation.clear();
+        if (active && playing && !exiting && lastNavigation && !scopedCatalogRead && !pendingNavigation && !autoMode && !outfits.busy() && currentNode && currentNode.kind !== 'transition') {
             var disabled = clockPaused() ? ' disabled' : '';
             html = navigationChoices(currentNode).map(function (choice) {
-                var caption = escapeText(choice.caption);
                 var rating = navigationRatings[choice.rating];
+                if (blockedNavigation.has(choice.id) || (!restrictedNavigationAllowed && rating &&
+                    (rating.id === 'SUGGESTIVE' || rating.id === 'EXPLICIT'))) return '';
+                visibleNavigation.add(choice.id);
+                var caption = escapeText(choice.caption);
                 var label = rating ? ' aria-label="' + caption + ' (' + window.SceneZOILocalization.html(rating.label) + ')"' : '';
                 var icon = rating ? '<svg class="scene-rating-icon" data-rating="' + rating.id +
                     '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">' +
@@ -667,7 +681,7 @@
             element = element.parentNode;
         }
         if (!option || !sessionToken || !active || !playing || exiting || clockPaused() || scopedCatalogRead || pendingNavigation || autoMode || outfits.busy() || !currentNode || currentNode.kind === 'transition') return;
-        if (!currentNode.navigation.some(function (edge) { return edge.id === option; })) return;
+        if (!visibleNavigation.has(option)) return;
         pendingNavigation = ['SZ2', client, String(sequence), 'navigate', String(++navigationCount), option, String(revision), sessionToken].join('|');
         quickNavigationUntil = Date.now() + 2000;
         writePacket('navigation', pendingNavigation).catch(function () {});
@@ -693,6 +707,7 @@
             lastNavigation = value;
             revision = nextRevision; currentNode = node;
             restrictedNavigationAllowed = fields[8] !== '0';
+            blockedNavigation = new Set(fields[9] ? fields[9].split('+') : []);
             if (pendingNavigation && acknowledged === navigationCount) pendingNavigation = null;
             if (fields[6] === 'task_route_error') show(window.SceneZOILocalization.text('The automatic scene could not load. The current scene continues.'));
             else if (fields[6] === 'navigation_error') show(window.SceneZOILocalization.text('That scene could not load. The current scene continues.'));
