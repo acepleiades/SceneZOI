@@ -104,15 +104,16 @@ For help finding collaborators or working out a shared definition, ask in the
 A scene declares `id`, `label`, `kind`, `duration`, `fps`, named `participants`,
 `anchor_participant`, one entry in `tracks` per role, and `navigation`. Copy a neutral
 scene as a complete structural example and replace its identity/assets with your
-own. Roles describe responsibilities; they are not inferred from body type,
-controlled/NPC status or roster order. Body/life-stage requirements describe actual
-appearance compatibility. Mutual actions are explicitly authored in both directions.
+own. Give each role a name that describes what the participant does. Write
+mutual actions in both directions. Match `body_age` to the rig. Add
+`growth_steps` if the role is limited to particular life stages.
+[Role fields and pair eligibility](group-support.md#which-zois-can-use-this-scene)
 
 Declare `starting_hub: true` on a compatible loop to make it eligible for entry.
 The selected roster must match the entire scene. Membership and role assignments
 stay fixed; connected nodes must preserve compatible roles and furniture context.
-A hub extension links your pack into enabled framework navigation. A solo scene
-has one role and extends `scenezoi.solo_idle_female` or `scenezoi.solo_idle_male`,
+A hub extension adds your scene to an existing menu. For a solo scene,
+give it one role and extend `scenezoi.solo_idle_female` or `scenezoi.solo_idle_male`,
 with the same role name, body and body age as that hub. See
 [participants](group-support.md), [furniture](furniture.md) and
 [navigation/package extensions](package-split.md#roles-entry-and-extensions).
@@ -301,6 +302,10 @@ for executable integration rather than putting code in content declarations.
 
 ## Order the navigation buttons
 
+SceneZOI first filters the menu for the current roster and session. Check the
+[requirements along the route](group-support.md#which-zois-can-use-this-scene)
+if the button never appears. Priority only affects the order of visible links.
+
 Add an optional `priority` to an entry in a scene's `navigation` array.
 Lower whole numbers appear first, and an omitted priority counts as zero.
 Each link has its own priority, so one destination can appear in different
@@ -397,7 +402,7 @@ the installed HZoi player pack. In your native ModKit project's
 Use the [package filter](development.md#isolated-packaging) to carry these
 entries into the exported manifest. Tell players to install and enable both
 mods. Keep your package inventory limited to your own payload. Use the HZoi
-player build for audible testing. [HZoi downloads](https://www.patreon.com/skyrimaceanimations/posts/scenezoi-hzoi-174452155)
+player build for audible testing. [HZoi downloads](https://www.patreon.com/skyrimaceanimations/posts/hzoi-public-174452155)
 
 | Resource | How to reference it |
 | --- | --- |

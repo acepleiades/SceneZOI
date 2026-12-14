@@ -118,10 +118,10 @@ doesn't determine whether inZOI can represent the pregnancy.
 [Native condition](https://mod-docs.playinzoi.com/docs/modkit-docs/wiki/script-condition/cond-canpregnancy/)
 
 Let inZOI handle the pregnancy test, progression, birth and genetics.
-SceneZOI Pregnancy records each qualifying finish and draw once, waits for
-clean scene cleanup and the emergency contraception window, then rechecks
-native eligibility before starting a pregnancy. It checks native state and
-parentage afterward. Follow its save journal if your add-on also needs a
+SceneZOI Pregnancy records each qualifying finish and draw once. After
+successful cleanup it waits for any active emergency contraception window
+to close, then rechecks native eligibility before starting a pregnancy. It
+checks native state and parentage afterward. Follow its save journal if your add-on also needs a
 pending decision to survive reload without rolling twice.
 [Native handoff](../examples/addon/README.md#scenezoi-pregnancy) ·
 [Native pregnancy commands](https://mod-docs.playinzoi.com/docs/modkit-docs/wiki/script-execution/exec-pregnancy/)
@@ -148,9 +148,11 @@ on its events. [Barrier Protection source tour](../examples/addon/README.md#scen
 In SceneZOI Pregnancy, a Zoi can ask to remove a condom because a baby feels
 right, because the moment feels intimate, or because taking a risk appeals
 to that Zoi. The reaction can matter even when the encounter never qualifies
-for a pregnancy roll. The mod queues the question and reply together so
-another add-on can speak in turn, pauses the pair's Excitement tasks as needed,
-and asks Barrier Protection to apply a confirmed decision for that pair.
+for a pregnancy roll. The mod uses queued speech for autonomous exchanges
+and a native choice when the player needs to answer. It holds the pair’s
+Excitement tasks as needed and asks Barrier Protection to apply a confirmed
+decision for that pair. See [the different checks for conversation, conception
+and First Aid Kit use](https://github.com/acepleiades/SceneZOI-Pregnancy#who-qualifies).
 [Session conversation guide](session-speech.md) ·
 [Participant policy delegation](addons.md#participant-action-policies) ·
 [Native moodlets](https://mod-docs.playinzoi.com/docs/modkit-docs/wiki/script-execution/exec-addbuff/)

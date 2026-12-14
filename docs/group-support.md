@@ -2,25 +2,38 @@
 
 <a id="fixed-membership-scenes-and-manual-entry"></a>
 
-Use one named role for every Zoi in the animation. A solo masturbation scene
-needs one role, a couple scene needs two, and a three-person scene needs three.
-Same-body pairs and larger groups use the same system; the available clips and
-scene declarations determine which groups can play.
+Use one named role for every Zoi in the animation. A solo dance needs
+one role, a hug needs two and a group of three needs three. The available
+clips and scene declarations determine which groups can play.
 
-Set `body_age` to match the animation rig, such as `"Adult"` or `"Youth"`.
-Use `growth_steps` on a participant role when the scene calls for specific
-life stages. You can use both fields on the same role.
+## Which Zois can use this scene?
+
+| Participant field | What it controls |
+| --- | --- |
+| `body` | Required appearance body, `"male"` or `"female"`. Give each role its own body requirement. |
+| `body_age` | Optional rig category such as `"Adult"` or `"Youth"`. Different life stages can share a rig. |
+| `growth_steps` | Optional list of 1–16 distinct native life stages. A Zoi must match one entry as well as any declared body requirements. |
+| `is_lovable` | Optional boolean accepted on scene roles since 1.11.3. The bundled paired hubs declare it. The rating and native pair result determine access regardless of this field’s value or presence. |
+
+For example, a General group animation made for the Youth rig can use
+`body_age: "Youth"` with its own compatible starting hub. All six bundled
+hubs use the Adult rig. A body age alone does not identify a life stage.
 
 In group scenes, SceneZOI checks inZOI's native `IsLovable` condition for
 every pair. The result gates Suggestive and Explicit scenes, including
 transitions that lead to them. General scenes remain available to a
 compatible roster even when a pair fails the check. Solo scenes have no
-partner check.
+partner check. A missing or failed native result blocks routes that require
+it. See [how actions determine the rating](scene-metadata.md#content-rating).
 
 Scenes with different `growth_steps` lists can link when their role names,
 bodies, body ages and furniture match. SceneZOI shows a navigation option
 only if the current roster meets the growth-stage requirements for its
-destination and any automatic transitions along the way.
+destination and any automatic transitions along the way. For example, a
+General greeting hub can link to an activity limited to a single life stage.
+If the Zoi bound to that role does not qualify, the greeting stays playable
+and the activity button is absent. The framework never swaps the two Zois
+to make a destination fit.
 
 The roster stays fixed until Exit. Every connected scene keeps the same roles,
 even if a different Zoi takes the lead. To add or remove a participant, end that
@@ -66,22 +79,24 @@ action to find the pair and skips a finish with ambiguous contacts.
 
 With **SceneZOI manual start** off, the solo launcher limits the whole session
 to GENERAL scenes, including navigation and automatic transitions. With it on,
-the debug picker allows every content rating. The chosen Zoi must still match
-the scene's participant and furniture requirements. The start mode stays fixed
+the debug picker removes that GENERAL-only filter. The scene's role,
+pair and furniture requirements still apply. The start mode stays fixed
 for that session.
 
-For a female-only standing branch, extend `scenezoi.solo_idle_female` so that
-the stock Solo Idle opens your pack's idle menu.
+For a female-only standing branch, extend `scenezoi.solo_idle_female` to add
+a button to the stock Solo Idle menu. The same session filters apply to
+your extension.
 
-Use the manual picker to test your pack without writing a gameplay integration:
+To test your pack through the manual picker, give your entry loop
+`starting_hub: true` or connect it to a compatible existing hub. The
+selected roster must fit every role of an eligible start.
 
-1. In **Scene Settings → Debug**, enable **SceneZOI manual start**. This opens
-   the picker on the next solo start and enables entries on supported furniture.
-2. Click the controlled Zoi and choose **Solo SceneZOI Session**, below **AI Emote**.
+1. Open **Solo SceneZOI Session** below **AI Emote** on the controlled Zoi.
+   In **Scene Settings → Debug**, enable **SceneZOI manual start**, then exit.
+2. Choose **(Debug) SceneZOI manual start** on that Zoi or on available,
+   supported furniture. If manual start was already enabled, begin here.
 3. Select the intended participants. The picker permits one to three total.
    A one-person selection shows **Start Solo** when a compatible start exists.
-4. Give your entry loop `starting_hub: true`, or connect it to a compatible
-   existing hub. The selected roster must fit every role of an eligible start.
 
 The bundled paired hubs require male/female appearance roles; they do not
 provide entry for every possible roster. A same-body pair or three-person

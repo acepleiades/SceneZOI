@@ -373,7 +373,9 @@ route can reach every goal together with the selected Zois, roles and venue.
 `route_uncertain` means the check could not prove the route. Decide whether
 to try another venue or report the problem. If the Zois have to walk,
 set `check_start_distance = false` on the first preflight. Run a new preflight
-with the distance check enabled after both Zois arrive.
+with the distance check enabled after both Zois arrive. The simulation
+checks native pair eligibility during preparation. Wait for `session_started` before
+counting the encounter as started.
 [No-match handling](#handle-a-start-with-no-matching-scene) ·
 [HZoi Gameplay's plan builder](https://github.com/acepleiades/HZoi-Gameplay/blob/main/prototype/queen-bed/HZoiGameplay_4BD2AC16/lua/B2/EncounterArguments.lua)
 
@@ -503,6 +505,11 @@ sessions; the snapshot returned by `subscribe` alone is not a list of them all.
 Keep checking witnesses while a relevant scene plays, since C may arrive later.
 Limit checks to nearby loaded Zois at a modest interval instead of scanning the
 whole city every frame.
+
+HZoi Gameplay 1.2.1 excludes ghosts both on arrival and when someone
+walks in. Compare [arrival privacy](https://github.com/acepleiades/HZoi-Gameplay/blob/v1.2.1/prototype/queen-bed/HZoiGameplay_4BD2AC16/lua/B2/ArrivalPrivacy.lua)
+with [witness reactions](https://github.com/acepleiades/HZoi-Gameplay/blob/v1.2.1/prototype/queen-bed/HZoiGameplay_4BD2AC16/lua/B2/EncounterWitness.lua).
+Your add-on decides who can witness the activity and what happens next.
 
 Use `Client.actions(snapshot)` to get action records with participant IDs in
 their `actor`, `target` and `performer` fields. Build your activity rules from

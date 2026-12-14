@@ -30,7 +30,16 @@ postures can share a slot with task montages, so the slot alone is insufficient.
 Leave Smart Zoi untouched. Membership and named-role assignments remain fixed
 until Exit. The picker supports one to three Zois with compatible authored roles,
 including repeated body types. The bundled neutral library includes two solo
-standing hubs and three adult-compatible male/female paired hubs.
+standing hubs and four male/female paired hubs (standing, single bed,
+queen bed and sofa). All six declare `body_age: "Adult"`.
+
+B2 checks each role's declared body age and growth stages during preparation,
+again before the first commit and before reporting ready. For a group,
+each participant checks inZOI’s `IsLovable` against every other participant.
+A failed or unavailable result rejects a Suggestive or Explicit entry, including
+a direct transition into one. A General entry can report ready with that
+result, which filters later navigation. See the [simulation checks](../modkit/SceneZOI_93C44199/workspace/lua/B2/Zoi/SceneZOI.lua)
+and [readiness regressions](../tests/support/participant-eligibility.lua).
 
 The B1 actor registry maps each Zoi ID to its latest registered native actor.
 An ending object removes that entry only if it still owns it; late or repeated

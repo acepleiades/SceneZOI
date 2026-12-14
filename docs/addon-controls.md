@@ -271,7 +271,7 @@ with a shared group ID. It registers them when the policy's `visible` field
 becomes true. It passes `content_rating = "EXPLICIT"` for each
 control, so the dock shows them only during explicit scenes. The policy can
 retain pair choices while the controls are hidden.
-[Barrier Protection button code](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L56)
+[Barrier Protection button code](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L56)
 
 ### Supply your own icon, dial and group layout
 

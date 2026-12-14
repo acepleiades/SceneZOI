@@ -120,12 +120,12 @@ gets a queue-full response.
 - **HZoi Gameplay** queues a walk-in reaction with a speaker outside the
   roster at priority 50. It can wait for a higher-priority exchange and
   lets scene tasks continue while the witness speaks.
-  [Witness reaction code](https://github.com/acepleiades/HZoi-Gameplay/blob/v1.2.0/prototype/queen-bed/HZoiGameplay_4BD2AC16/lua/B2/EncounterWitness.lua) ·
-  [Queue submission](https://github.com/acepleiades/HZoi-Gameplay/blob/v1.2.0/prototype/queen-bed/HZoiGameplay_4BD2AC16/lua/B2/Components/VenueInvite.lua)
+  [Witness reaction code](https://github.com/acepleiades/HZoi-Gameplay/blob/v1.2.1/prototype/queen-bed/HZoiGameplay_4BD2AC16/lua/B2/EncounterWitness.lua) ·
+  [Queue submission](https://github.com/acepleiades/HZoi-Gameplay/blob/v1.2.1/prototype/queen-bed/HZoiGameplay_4BD2AC16/lua/B2/Components/VenueInvite.lua)
 - **SceneZOI Pregnancy** queues protection decisions at priority 100, holds
   the pair's Excitement tasks and uses handoff for a confirmed change that
   needs to settle before progress resumes.
-  [Speech producer](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.1/workspace/lua/B2/SceneZOIPregnancy/SessionSpeech.lua) ·
-  [Protection decisions](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.1/workspace/lua/B2/SceneZOIPregnancy/StagedProtection.lua)
+  [Speech producer](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.3/workspace/lua/B2/SceneZOIPregnancy/SessionSpeech.lua) ·
+  [Protection decisions](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.3/workspace/lua/B2/SceneZOIPregnancy/StagedProtection.lua)
 
 For other integration operations, see [live controls](addon-controls.md).

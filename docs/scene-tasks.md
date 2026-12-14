@@ -342,6 +342,7 @@ its destination scenes must exist in the installed pack:
 Use the exact role and task IDs from the source scene. For example, the
 route above listens for `vampires.feeding`, not its `vampires.fed` event label.
 Another scene can route completion of the same task to a different destination.
+[Follow two solo loops with their own return transitions](content-examples.md#follow-a-solo-task-into-a-transition).
 
 Completion uses the completing Zoi's role. Both regular loops and one-shot
 transitions can be destinations; a transition then follows its own `destination`.

@@ -5,8 +5,9 @@ setup and a first request, see [add-on authoring](addon-authoring.md) and the
 [Lua SDK](../sdk/README.md). For an active scene, see [live controls](addon-controls.md).
 
 Several sessions can run at once; see [concurrent and background sessions](#concurrent-and-background-sessions)
-and [autonomous scenes](#autonomous-scenes). Scene Settings offers the unrestricted manual picker as an opt-in debug tool. Add-ons supply gameplay decisions;
-content packs supply inert declarations; SceneZOI owns playback and cleanup.
+and [autonomous scenes](#autonomous-scenes). The [manual picker](group-support.md#solo-launcher-and-debug-picker)
+is an opt-in debug tool. Add-ons supply gameplay decisions, content packs
+supply declarations and SceneZOI owns playback and cleanup.
 
 ## Supported transport
 
@@ -109,16 +110,23 @@ Extended operations are detailed in [the controls reference](addon-controls.md):
 | `set_panel_action`, `clear_panel_action` | [Place an add-on button or toggle to the right of Scene Mode](addon-controls.md#scene-mode-panel-actions). |
 
 `get_scene` describes the library, including unrestricted authored edges. For
-session-specific choices, use `get_navigation {session_id}`; the host applies
-lifetime restrictions, furniture context and fixed-role compatibility. The
-framework's own controls already receive filtered navigation. Every actual
-navigation request is checked by the host regardless of what an add-on displays.
+a menu in a running session, use `get_navigation {session_id}`. It shares
+the panel’s checks for session restrictions, the fixed roster and the latest
+native pair result. Each destination must be reachable through every
+intermediate transition. The host rechecks the route on each move.
+[Role and pair requirements](group-support.md#which-zois-can-use-this-scene)
 
 Without participants, find/random operations search descriptive library data.
 With participants they additionally check a complete distinct role assignment,
-appearance-body/life-stage compatibility and matching furniture context. Furniture
-queries require participants and an available loaded object. Existing reservation
-checks run again when starting; a search result is not a reservation.
+each role’s appearance body, any declared body age and growth stages, and
+the furniture context. Furniture queries require participants and an available
+loaded object. Startup checks reservations again.
+
+A search or successful `validate_start` can still be followed by a rejection
+during simulation preparation. For group sessions, B2 checks inZOI’s
+`IsLovable` between every pair. If any check fails, a compatible GENERAL
+start can proceed with a reduced menu. A SUGGESTIVE or EXPLICIT start
+requires every pair to pass. [Preparation diagnostics](#why-a-search-matched-no-scenes)
 
 Scenes marked `hide_if_tracks_missing` enter the catalog only when all required
 animation and attachment assets pass the catalog checks. Discovery and random
@@ -659,7 +667,8 @@ matching from running at all.
   location search without a roster.
 - `role_examples` shows one scene and its unfilled role per role failure.
   Compare each Zoi's `by_id` result with the required body and body age.
-  A reason code can still identify a failed legacy requirement.
+  A `growth_step` reason identifies a failed `growth_steps` rule. The
+  summary omits the Zoi's actual growth stage and mesh name.
   `fits` describes that role alone. A `role_conflict` means a suitable
   Zoi could not be assigned without leaving another role unfilled. A
   `pinned_id` identifies a Zoi explicitly requested for that role.
@@ -667,6 +676,12 @@ matching from running at all.
   If it says `not_in_catalog`, check the pack and excluded assets in the
   matching environment snapshot. `restrictions` and `auto_restrictions`
   refer to filters applied after the initial search.
+
+If matching succeeded but preparation failed, look for `participant_rejected`
+in `scene_history.cfg` and match the session, revision and participant ID.
+In that record, `body_type` means a failed body-age check, `eligibility`
+means a failed growth-stage requirement, and `not_lovable` means the native
+pair check did not pass for the requested route.
 
 ### Check a failed or incomplete request
 
@@ -684,7 +699,7 @@ cleanup do not establish that the intended activity occurred.
 | `furniture_unavailable` | The object may be occupied, unavailable or reserved. Discover supported furniture again; a previous search was not a reservation. |
 | `no_matching_scenes` | Read the [match summary](#why-a-search-matched-no-scenes) to see which conditions ruled out scenes. For player starts through your add-on, [show your own message](addon-authoring.md#handle-a-start-with-no-matching-scene). |
 | `goal_unreachable`, `required_stage_unavailable` | Check that the task rates and caps let every participant finish on a single reachable route. Review navigation, completion redirects and any stage you made mandatory. |
-| `scene_restricted`, or a menu has no activity choices | Inspect the session's restrictions and `get_navigation`, rather than unrestricted `get_scene` edges. The initial hub may be allowed while its activity destinations are excluded. |
+| `scene_restricted`, or a menu has no activity choices | Check `get_navigation`, the session filters, the native pair result and the stage requirements along the route. An eligible hub can lead to a hidden destination. |
 | `session_not_owned` | Use the creating add-on and client for owner-only controls. Observing a session or controlling one of its Zois does not transfer ownership. |
 | `session_not_ready` | Wait for preparation or the current clothing/appearance change to finish before sending another change. |
 | A selection call succeeds but the default mesh appears | Read the appearance result, readiness and runtime warnings. An optional variant may have fallen back; a resolved declaration alone does not prove the rendered mesh changed. See [appearance variants](appearance-variants.md). |

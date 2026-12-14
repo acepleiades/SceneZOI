@@ -39,7 +39,8 @@ external pack's tests, supply its checkout:
 python tools/test.py --modkit-root $modkitRoot --content-root "C:/Path/To/content-checkout"
 ```
 
-HZoi Reference supplies [scene definitions, rest-pose animation placeholders, silent audio and checks](https://github.com/acepleiades/HZoi-Reference/blob/main/docs/reference-assets.md#run-the-reference-checks).
+Use SceneZOI 1.11.3 or newer with HZoi Reference 1.6.1. The reference supplies
+[scene definitions, rest-pose animation placeholders, silent audio and checks](https://github.com/acepleiades/HZoi-Reference/blob/main/docs/reference-assets.md#run-the-reference-checks).
 For public content examples, use [the framework pack](../packs/scenezoi.json),
 [neutral scene files](../packs/scenezoi/scenes/) and the
 [authoring documentation](authoring.md), or follow the optional

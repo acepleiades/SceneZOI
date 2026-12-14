@@ -8,7 +8,7 @@ HZoi's remain available as a fallback.
 
 A **body variant** selects a whole skeletal body mesh. An **attachment variant**
 selects a separate skeletal mesh, its binding and optional scene-specific clips.
-Both choices follow the assets' native body type, age and life-stage requirements.
+Each variant can declare its own body-age and life-stage requirements.
 An attachment can fit a male body, a female body or both. Selecting it keeps the
 scene's role and body-animation requirements in effect. The role can have any
 name; it does not have to be called `male` to use male genitals.
@@ -94,6 +94,12 @@ Give a larger size its own ID and mesh path, such as `designer.anatomy_large`.
 Use `body: "male"` or `body: "female"` if it fits only that native body type.
 Omit `body` when it fits both. A compatible penis mesh can therefore be selected
 for a female Zoi. Register separate variants when the bodies need different fits.
+
+Use `body_age` for the rig category and `growth_steps` for a list of permitted
+life stages. When both are present the Zoi must match both. Barrier Protection
+1.2.1 declares `body: "male"` and `body_age: "Adult"` on its [attachment variant](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier/latex.json).
+A variant describes one Zoi. Keep `is_lovable` out of variant JSON.
+[Scene role requirements](group-support.md#which-zois-can-use-this-scene)
 
 `body_profile` describes the skin region being replaced; `material_profile`
 describes how the attachment matches its skin and hair. SceneZOI supplies
@@ -318,8 +324,8 @@ policy takes priority over compatible cosmetic leases when its replacement
 can be selected. If the skeleton differs, the resolver chooses the next
 compatible attachment and the policy can still report `on = true` for
 gameplay observers.
-[Variant JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier/latex.json) ·
-[Participant policy JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier/external.json)
+[Variant JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier/latex.json) ·
+[Participant policy JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier/external.json)
 
 The request returns `attachment_variant_not_found` for an unregistered ID
 and `attachment_variant_incompatible` for other selection failures, such as the
@@ -381,8 +387,8 @@ change. These operations use the ordinary preparation path.
 `get_appearance.resolved` identifies the chosen declaration. Actual mesh checks
 can still keep the native body and log a warning, so inspect the visible result
 and the diagnostics as well. Listing variants supplies their compatibility
-metadata. SceneZOI checks the actual Zoi's native body, age and life stage before
-playback, then checks the assets.
+metadata. SceneZOI matches the selected Zoi against the variant's declared
+requirements before checking its assets.
 
 | Reply or result | What to check |
 | --- | --- |

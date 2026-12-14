@@ -45,8 +45,11 @@ This is a complete scene-node example, to put in your pack's `scene_directory`:
 }
 ```
 
-All connected nodes keep the same role IDs and requirements. If they use
-furniture, keep the appropriate furniture declaration and authored plane too.
+Keep role IDs, `body` and `body_age` identical across linked nodes. If they use
+furniture, keep the furniture declaration and authored plane consistent too.
+Each node can specify different `growth_steps`. The button appears only if
+the fixed cast qualifies along the whole chain, including the final loop.
+[Role and pair checks](group-support.md#which-zois-can-use-this-scene)
 A transition accepts the usual outfits, attachments, gaze, expressions, voices
 and sounds. Its manual `navigation` stays empty; it cannot be a hub or a
 `starting_hub`. A loop cannot declare `destination`.

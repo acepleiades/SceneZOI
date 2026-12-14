@@ -9,7 +9,7 @@ add-on can do, start with the [gameplay mod Q&A](gameplay-mod-ideas.md).
 
 ## Play
 
-[Download and install](../README.md#player-downloads) · [Start a scene](playing.md#start-a-session) · [First-person view](playing.md#first-person-view) · [Scene Settings](settings.md) · [Report a problem](playing.md#report-a-problem)
+[Download and install](../README.md#player-downloads) · [Start a scene](playing.md#start-a-session) · [Missing scenes](playing.md#why-is-a-scene-missing) · [First-person view](playing.md#first-person-view) · [Scene Settings](settings.md) · [Report a problem](playing.md#report-a-problem)
 
 ## Make an animation pack
 
@@ -19,7 +19,7 @@ add-on can do, start with the [gameplay mod Q&A](gameplay-mod-ideas.md).
 
 | I'm adding… | Read |
 | --- | --- |
-| Another role, furniture placement or a link from a hub | [Participants](group-support.md) · [Furniture](furniture.md) · [Pack declarations and hub extensions](package-split.md) |
+| Another role, furniture placement or a link from a hub | [Participant requirements](group-support.md#which-zois-can-use-this-scene) · [Furniture](furniture.md) · [Pack declarations and hub extensions](package-split.md) |
 | Tags, actions or translated names | [Metadata and ratings](scene-metadata.md) · [Localization](localization.md) |
 | Where Zois look and how they react | [Gaze](gaze.md) · [Expression contexts](expressions.md#responsibilities-and-data) · [Facial poses](facial-poses.md) |
 | Voice and sound in a scene | [Voice instructions](voices.md#scene-instructions) · [Sound effects](sfx.md) |

@@ -9,12 +9,30 @@ A **session** lasts from entry to Exit and keeps the same participants. It can c
 ## Start a session
 
 - **With a gameplay mod**, use the interactions it adds. Leave debug start off unless you also want to pick scenes yourself.
-- **Without a gameplay mod**, open **Solo SceneZOI Session** below **AI Emote** on your controlled Zoi. Click the cog, turn on **SceneZOI manual start** under **Debug**, and exit. Use the new picker interaction on your controlled Zoi or on supported furniture. Choose whoever should take part and start the session.
+- **Without a gameplay mod**, open **Solo SceneZOI Session** below **AI Emote** on your controlled Zoi. Click the cog, turn on **SceneZOI manual start** under **Debug**, and exit. Choose **(Debug) SceneZOI manual start** on your controlled Zoi or on supported furniture. Select the participants and start the session.
 
 Animation packs can add choices to the built-in solo and paired idle hubs. What you see depends on which packs are installed, which Zois you chose, and where the scene is taking place. For example, a bed scene needs a supported bed and clips made for that placement.
 
 If you have an idea for how scenes should fit into the game, you can
 [build your own gameplay add-on](addon-authoring.md) with the SceneZOI API.
+
+## Why is a scene missing?
+
+- **Solo Idle opens without a picker.** The default solo launcher keeps the
+  whole session at GENERAL. Enable manual start, exit and start a new session
+  to use the picker.
+- **No scenes match at this spot.** The built-in paired starts need one male
+  and one female appearance body, both using the Adult rig. A different
+  pairing or a trio needs a pack with a matching starting scene. A bed or
+  sofa also needs to be supported and available.
+- **The idle works, but a button is missing.** A pack can limit a scene to
+  specific life stages. A gameplay mod can also limit the session. For a group
+  to enter a Suggestive or Explicit scene, every pair must pass inZOI's
+  relationship check. A compatible General scene can still play. SceneZOI
+  checks the whole route, including any one-shot animation on the way.
+- **A whole pack is missing.** Check that the pack and its dependencies are
+  enabled, then restart inZOI after installing or updating files. For HZoi,
+  check the [required versions](#optional-hzoi-pack).
 
 <a id="while-a-scene-is-playing"></a>
 
@@ -75,9 +93,11 @@ pose. The view stays with your Zoi through changes of position and outfit.
 To see the same scene from the other side, switch control to your partner
 and click the eye again.
 
-Your Zoi keeps wearing glasses, headphones and other head accessories.
-The camera hides them from your own view so they stay out of the way.
-You can still see your partner’s accessories.
+The camera hides your own glasses, headphones, earrings, masks and
+separate hats. Your partner’s accessories stay visible. Looking down, you
+should see your own neckline follow the motion, including after changing
+outfits or moving between scenes. Leaving first person restores your view
+of the outfit without re-equipping anything.
 
 Indoors, SceneZOI raises the walls so you can see the ceiling and doors.
 It restores your previous wall view when you leave first person, unless
@@ -106,18 +126,29 @@ packs with those sets enabled to use them. [Settings storage](settings.md#storag
 
 ## Optional HZoi pack
 
-[HZoi](https://www.patreon.com/skyrimaceanimations/posts/scenezoi-hzoi-174452155) adds adult animations. To use it, install its player ZIP in the same Mods folder, check for `HZoi_660649D8/mod_manifest.json`, and enable both mods. Use the instructions on that post for optional assets. The public HZoi Reference repository is for authors studying scene files.
+[HZoi](https://www.patreon.com/skyrimaceanimations/posts/hzoi-public-174452155)
+adds adult animations. **HZoi 1.6.1 requires SceneZOI 1.11.3 or newer.**
+Install the HZoi player ZIP in the same Mods folder, check for
+`HZoi_660649D8/mod_manifest.json`, and enable both mods. See the download
+post for optional assets.
+
+[HZoi Reference](https://github.com/acepleiades/HZoi-Reference) contains
+placeholder animations and silent audio for authors. It shares HZoi's mod ID.
+Use only the player pack in your game.
 
 ## Optional gameplay add-ons
 
 - **HZoi Gameplay** lets players and NPCs start staged encounters through
   gameplay interactions. [Download and install](https://acepleiades.github.io/HZoi-Gameplay/)
 - **SceneZOI Barrier Protection** adds automatic and manual condom controls.
+  It requires the HZoi player pack for its attachment assets.
   [Download and requirements](https://www.nexusmods.com/inzoi/mods/1991)
 - **SceneZOI Pregnancy** adds protection conversations, a chance of pregnancy
   from eligible encounters, and emergency contraception through First Aid Kits.
-  It uses Barrier Protection and also works with the manual scene picker.
-  If you're adding it to an existing save, save once after the household loads.
+  It requires Barrier Protection and HZoi. You can use the manual picker
+  without HZoi Gameplay. When adding Pregnancy to a save,
+  save once after the household loads to activate the journal.
+  [When conversations and First Aid Kits are available](https://github.com/acepleiades/SceneZOI-Pregnancy#who-qualifies) ·
   [Download and requirements](https://www.nexusmods.com/inzoi/mods/1999)
 
 ## Report a problem

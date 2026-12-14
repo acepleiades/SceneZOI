@@ -59,6 +59,13 @@ or what a gameplay mod needs to do around it.
   body requirements separately, so two different roles can use the same body
   type. The roster and bindings stay fixed until Exit. See
   [Participants and group scenes](group-support.md).
+- **Body age and growth stage.** `body_age` describes the animation rig.
+  `growth_steps` lists which life stages can take a role. Several stages
+  can use the same rig, and a role can require both conditions.
+- **Pair eligibility.** inZOI’s `IsLovable` checks two Zois. In a group,
+  every pair must pass for a Suggestive or Explicit route. A General route
+  can remain available. Solo scenes have no pair check.
+  [Role fields and examples](group-support.md#which-zois-can-use-this-scene)
 - **Loop.** A scene that plays its motion repeatedly until another scene takes
   over or the session ends. Match the final pose to the opening pose so the
   repeat is continuous.

@@ -1,9 +1,9 @@
 # Read a complete content pack
 
-[HZoi Reference](https://github.com/acepleiades/HZoi-Reference) preserves the
-scene definitions for standing, beds and sofas. Its animation assets are rest-pose
-placeholders and its audio files are silent; the repository does not include
-HZoi's authored motion or original recordings. Its
+[HZoi Reference 1.6.1](https://github.com/acepleiades/HZoi-Reference/releases/tag/v1.6.1)
+contains 41 scene definitions, including five solo nodes. Use SceneZOI
+1.11.3 or newer to read the participant fields. The reference ships as
+source with rest-pose animation placeholders and silent audio. Its
 [authoring walkthrough](https://github.com/acepleiades/HZoi-Reference/blob/main/docs/authoring-walkthrough.md) explains
 why it uses the features below and how to test them. Check its [asset rights](https://github.com/acepleiades/HZoi-Reference/blob/main/README.md#rights-and-attribution)
 before reusing material. Use the [HZoi player pack](authoring.md#reuse-hzoi-resources-through-a-dependency)
@@ -24,6 +24,21 @@ The [manifest](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzo
 [HZoi idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/01_standing_idle.json) links back to the
 framework hub and branches to three other scenes. That is how an independent
 pack adds navigation without editing SceneZOI. [Hub extensions](package-split.md#roles-entry-and-extensions)
+
+## Follow a solo task into a transition
+
+The same manifest extends `scenezoi.solo_idle_female`. Start with the
+[solo menu](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/solo/solo_standing_idle.json).
+Its two activity buttons lead to separate loops. In the
+[first loop](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/solo/solo_standing_masturbation.json),
+`task_completion_routes.female.excitement` points to a
+[five-second transition](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/solo/solo_standing_masturbation_climax.json).
+Read its `destination` to see how the animation returns to the same loop.
+The other variation has its own transition node. Both transitions reuse
+one clip, but each returns to the loop that triggered it.
+
+[Task completion routes](scene-tasks.md#scene-local-task-completion-routes) ·
+[One-shot transitions](transitions.md)
 
 ## Add a furniture branch and optional tracks
 

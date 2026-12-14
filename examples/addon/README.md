@@ -11,20 +11,26 @@ goal-driven playback and ways to react to outcomes. Use the
 [API reference](../../docs/addons.md) to look up requests and events, and
 [live controls](../../docs/addon-controls.md) for running-session changes.
 
+The examples below follow the releases built for **SceneZOI 1.11.3** and
+**HZoi 1.6.1**. Use the [player pack](https://www.patreon.com/skyrimaceanimations/posts/hzoi-public-174452155)
+for playback and [HZoi Reference](../../docs/content-examples.md) to study
+the declarations. The framework and Hello SceneZOI run on their own.
+
 ## SceneZOI Barrier Protection
 
 [SceneZOI Barrier Protection](https://github.com/acepleiades/SceneZOI-Barrier-Protection)
 adds an ON/OFF button and an AUTO dial beside Scene Mode during explicit
 scenes. When protection is ON, its male genital variant with a condom
-replaces the selected attachment on a compatible skeleton. For version
-1.2.0, use SceneZOI 1.10.0 or newer and HZoi.
+replaces the selected attachment on a compatible skeleton. Version 1.2.1
+matches the wearer by appearance body and body age. A skeleton mismatch keeps
+the original mesh and the committed policy value still describes protection.
 [Download Barrier Protection](https://github.com/acepleiades/SceneZOI-Barrier-Protection/releases/latest)
 
 | I want to adapt… | Start with |
 | --- | --- |
-| A button and dial grouped by Zoi | The [`button` function](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L43) registers two rating-gated bottom-dock actions for each wearer and binds both to the same participant policy. The same module subscribes to sessions that other mods start. |
-| An automatic rule with manual choices per pair | The [policy declaration](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier/external.json) picks the wearer by action, binds the ON state to a variant and scopes player decisions to the wearer and partner. The [pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier.json) registers the policy, variant and icon. |
-| A replacement that reuses the scene's animation | The [attachment variant](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier/latex.json) specifies the skeletal mesh, shared crotch coverage and HZoi material profile. It relies on replace-only resolution to reuse a compatible base track. |
+| A button and dial grouped by Zoi | The [`button` function](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L43) registers two rating-gated bottom-dock actions for each wearer and binds both to the same participant policy. The same module subscribes to sessions that other mods start. |
+| An automatic rule with manual choices per pair | The [policy declaration](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier/external.json) picks the wearer by action, binds the ON state to a variant and scopes player decisions to the wearer and partner. The [pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier.json) registers the policy, variant and icon. |
+| A replacement that reuses the scene's animation | The [attachment variant](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier/latex.json) specifies the skeletal mesh, shared crotch coverage and HZoi material profile. It relies on replace-only resolution to reuse a compatible base track. |
 | Another mod that reads the confirmed state | The [integration guide](https://github.com/acepleiades/SceneZOI-Barrier-Protection#integration) gives the event field and shows which Zoi to look up. See [SceneZOI Pregnancy](#scenezoi-pregnancy) for a consumer that reads the value at task completion. |
 
 Give your add-on its own namespace and IDs. For a different replacement,
@@ -44,15 +50,15 @@ to choose which actions retain each partner's ON and OFF decisions.
 GPL-3.0-only add-on that observes encounters and can apply a native gameplay
 result later. Its rules, save journal and emergency contraception window
 belong to the add-on. SceneZOI provides the scene facts, dialogue queue and
-cleanup result. Pregnancy 1.0.1 works with SceneZOI 1.10.0, Barrier Protection
-1.2.0 and HZoi. HZoi Gameplay 1.2.0 adds staged encounters.
+cleanup result. These examples use Pregnancy 1.0.3 with Barrier Protection
+1.2.1. Try the manual picker or add HZoi Gameplay 1.2.1 for staged encounters.
 [Download Pregnancy](https://github.com/acepleiades/SceneZOI-Pregnancy/releases/latest)
 
 | I want to adapt… | Start with |
 | --- | --- |
-| React to a directed action at task completion | [Observer.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.1/workspace/lua/B2/SceneZOIPregnancy/Observer.lua) reads the actual participants, actions and committed protection from the event. [SceneTrust.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.1/workspace/lua/B2/SceneZOIPregnancy/SceneTrust.lua) distinguishes a manual start from a player or NPC invitation through HZoi Gameplay. |
-| Queue a conversation and wait for a confirmed change | [SessionSpeech.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.1/workspace/lua/B2/SceneZOIPregnancy/SessionSpeech.lua) queues an exchange at priority 100 with holds on the pair's tasks. [StagedProtection.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.1/workspace/lua/B2/SceneZOIPregnancy/StagedProtection.lua) uses those exchanges to apply an agreement for that pair. |
-| Save a pending consequence and apply it once | [AttemptQueue.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.1/workspace/lua/B2/SceneZOIPregnancy/AttemptQueue.lua) tracks the outcome through cleanup and save-backed acknowledgement. [NativePregnancy.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.1/workspace/lua/B2/SceneZOIPregnancy/NativePregnancy.lua) checks eligibility, then verifies the native result and genetic parent. |
+| React to a directed action at task completion | [Observer.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.3/workspace/lua/B2/SceneZOIPregnancy/Observer.lua) reads the actual participants, actions and committed protection from the event. [SceneTrust.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.3/workspace/lua/B2/SceneZOIPregnancy/SceneTrust.lua) distinguishes a manual start from a player or NPC invitation through HZoi Gameplay. |
+| Queue a conversation and wait for a confirmed change | [SessionSpeech.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.3/workspace/lua/B2/SceneZOIPregnancy/SessionSpeech.lua) queues an exchange at priority 100 with holds on the pair's tasks. [StagedProtection.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.3/workspace/lua/B2/SceneZOIPregnancy/StagedProtection.lua) uses those exchanges to apply an agreement for that pair. |
+| Save a pending consequence and apply it once | [AttemptQueue.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.3/workspace/lua/B2/SceneZOIPregnancy/AttemptQueue.lua) tracks the outcome through cleanup and save-backed acknowledgement. [NativePregnancy.lua](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.3/workspace/lua/B2/SceneZOIPregnancy/NativePregnancy.lua) checks eligibility, then verifies the native result and genetic parent. |
 
 Read the [gameplay rules and algorithms](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/main/docs/gameplay-and-algorithms.md)
 before changing the odds, conversation rules or what qualifies. Fork the
@@ -66,7 +72,9 @@ can change its policy. Reading event snapshots requires no delegate permission.
 [HZoi Gameplay](https://github.com/acepleiades/HZoi-Gameplay) starts encounters
 from native player invitations and from NPC autonomy. Its authoring guide
 follows an invitation through venue selection, staged playback, witness
-reactions and relationship outcomes. Version 1.2.0 reports where an invitation
-came from and shares the conversation queue with add-ons such as Pregnancy.
+reactions and relationship outcomes. Version 1.2.1 reports the invitation’s
+origin and shares the conversation queue with add-ons such as Pregnancy.
+See how it [filters witnesses](../../docs/addon-authoring.md#a-romantic-partner-catches-the-encounter)
+before requesting a reaction.
 [Authoring walkthrough](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/gameplay-authoring.md) ·
 [Staged start request](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/autonomous-scene-start.md)

@@ -184,6 +184,11 @@ use the hardcoded enum `GENERAL`, `SUGGESTIVE`, or `EXPLICIT`. The scene's publi
 rating is the highest of all its actions: GENERAL < SUGGESTIVE < EXPLICIT.
 An affectionate tag cannot lower it. Unknown enum values fail validation.
 
+In group sessions the rating also determines when inZOI’s `IsLovable`
+check must pass for every pair. A GENERAL entry with a SUGGESTIVE or
+EXPLICIT destination may open even when that destination is hidden.
+[Participant requirements and navigation](group-support.md#which-zois-can-use-this-scene)
+
 Scenes without actions remain unclassified, not implicitly GENERAL. Scenes omitting optional action metadata
 can still load unrestricted, but rating-restricted searches/sessions exclude them.
 Authors must describe all rating-relevant activities; omitted activities cannot

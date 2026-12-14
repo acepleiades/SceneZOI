@@ -66,7 +66,7 @@ manifests. Each `data_files` entry has a `kind` and relative JSON `file`.
 Barrier Protection uses `data_files` to register its `participant_policy`,
 `attachment_variant` and `panel_icon`. Its Lua binds the controls to the policy
 and selects the icon by ID in sessions started by any add-on. [Icon format and example](addon-controls.md#supply-your-own-icon-dial-and-group-layout)
-[Barrier Protection pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.0/packs/barrier.json) ·
+[Barrier Protection pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier.json) ·
 [Participant action policies](addons.md#participant-action-policies)
 
 From the SceneZOI checkout, stage the framework or an independent author's pack:
@@ -97,9 +97,10 @@ Any eligible loop may declare `starting_hub: true`, separately from its navigati
 using appearance body and optional body-age/growth requirements, then selects an
 eligible start uniformly. Roles are independent of body type and control status.
 
-The bundled paired hubs require adult-compatible male/female appearance roles.
-Two bundled solo hubs provide standing idle scenes. Character entry selects
-standing scenes and furniture entry selects scenes with a matching profile.
+All six bundled hubs use `body_age: "Adult"`. Two are solo standing idles.
+Four have one male and one female role for standing, single beds, queen beds
+and sofas. Character entry selects ground scenes. Furniture entry selects
+scenes with a matching profile.
 The manual picker supports one to three Zois with compatible authored data. The
 add-on API supports larger fixed rosters. No match shows
 an explanatory notification and restores input without creating a session.
@@ -114,7 +115,11 @@ A pack can extend a framework hub without editing its JSON:
 }]
 ```
 
-The target must be supplied by the pack and meet compatibility/restriction checks.
+Supply the target in your pack. Copy the hub's role names, `body`, `body_age`
+and furniture context. Your destination may use its own `growth_steps`.
+SceneZOI checks [participant requirements](group-support.md#which-zois-can-use-this-scene)
+across the whole automatic route before showing the link.
+
 An extension can include an integer `priority` to
 [order its button](authoring.md#order-the-navigation-buttons) alongside the hub's other choices.
 Extensions link in memory only while enabled. Membership, role bindings, original

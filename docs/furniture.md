@@ -22,8 +22,9 @@ gameplay mod should finish walking and setup before asking for playback.
 A scene declares `furniture: {"kind":"bed.single", "surface_height_cm":0}`,
 `bed.queen`, or `sofa.pair`. Height describes the support plane in the authored animation, not
 the destination's global height. Entry matches furniture kind, available state
-and the complete participant roster. Current bundled hubs use adult-compatible
-male/female appearance roles; the runtime keeps generic named-role support.
+and the complete participant roster. The bundled furniture hubs have one male
+and one female role with `body_age: "Adult"`. For other casts, supply a
+[matching starting hub](group-support.md#which-zois-can-use-this-scene).
 
 Schema-1 `furniture_profile` declarations contain `id`, `kind`, nonempty unique
 native Object row IDs in `objects`, `surface_height_cm`, optional `offset_cm`

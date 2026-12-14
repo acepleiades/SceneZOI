@@ -84,8 +84,8 @@ game restarts in `scenezoi_settings/camera.cfg`.
 
 ## Debug manual start
 
-Choose **Solo SceneZOI Session** below **AI Emote** on the controlled Zoi to open
-Scene Settings without a picker. This launcher allows only `GENERAL` scenes for
+Choose **Solo SceneZOI Session** below **AI Emote** on the controlled Zoi,
+then click the cog to open Scene Settings. This launcher allows only `GENERAL` scenes for
 the entire session, including navigation. Enable **SceneZOI manual start** under **Debug**
 to replace the solo launcher with **(Debug) SceneZOI manual start** on the
 controlled Zoi and supported available furniture. Turn the toggle off to restore the solo

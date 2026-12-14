@@ -14,17 +14,21 @@ SceneZOI is a free, open-source animation framework for **inZOI**. It keeps Zois
 
 **[Download SceneZOI](https://acepleiades.github.io/SceneZOI/)** · [Older releases](https://github.com/acepleiades/SceneZOI/releases) · [Report a problem](https://github.com/acepleiades/SceneZOI/issues/new/choose)
 
-1. Download the packaged SceneZOI ZIP. Close inZOI and extract it into `Documents\inZOI\Mods`.
+1. Download the packaged Windows ZIP from the release assets. The GitHub source archives are for development. Close inZOI and extract it into `Documents\inZOI\Mods`.
 2. Open `SceneZOI_93C44199` and check that `mod_manifest.json` is directly inside. When updating, replace the old mod folder.
 3. Enable **SceneZOI** in the game's mod menu, then load your save.
 
 **With a gameplay mod**, use that mod's interactions to start a scene.
 
-**Without a gameplay mod**, click your controlled Zoi and choose **Solo SceneZOI Session** below **AI Emote**. Open the cog menu, go to **Debug**, and enable **SceneZOI manual start**. Exit the solo session. You can now open the scene picker from your controlled Zoi or supported furniture.
+**Without a gameplay mod**, click your controlled Zoi and choose **Solo SceneZOI Session** below **AI Emote**. Open the cog menu, go to **Debug**, and enable **SceneZOI manual start**. Exit the solo session. Choose **(Debug) SceneZOI manual start** on your controlled Zoi or supported furniture to open the picker.
 
 **Try first-person view** in a solo or group scene. Click the **eye icon** above the scene panel, then right-click and drag or use the right stick to look around. Click the eye again to return to your previous view. [Camera controls and sensitivity](docs/playing.md#first-person-view)
 
-SceneZOI runs on its own. Animation packs can add new scenes to its built-in idle hubs. The player guide covers [optional gameplay add-ons](docs/playing.md#optional-gameplay-add-ons), [settings and play](docs/playing.md) and [reporting a problem](docs/playing.md#report-a-problem).
+SceneZOI runs on its own. It includes two solo idles and paired starting scenes for standing, single beds, double beds and sofas. Animation packs add choices to those menus. [Why some scene choices are missing](docs/playing.md#why-is-a-scene-missing)
+
+If you use [HZoi](https://www.patreon.com/skyrimaceanimations/posts/hzoi-public-174452155) 1.6.1, install **SceneZOI 1.11.3 or newer** so the framework can read the pack's participant declarations.
+
+The player guide covers [optional gameplay add-ons](docs/playing.md#optional-gameplay-add-ons), [settings and play](docs/playing.md) and [reporting a problem](docs/playing.md#report-a-problem).
 
 ## Make a mod for SceneZOI
 
