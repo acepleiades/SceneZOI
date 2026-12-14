@@ -1,12 +1,14 @@
 -- Scene-owned viewpoint. Only the camera actor receives a transform from look input.
 local Protocol = require("SceneZOI.Protocol")
 local Diagnostics = require("SceneZOI.Diagnostics")
+local HeadTick = require("SceneZOI.HeadTick")
 local Json = require("SceneZOI.Json")
 local M = {}
 local Settings = require("SceneZOI.Settings")
 local Localization = require("SceneZOI.Localization")
 local default_mouse_degrees_per_unit = 0.625
 local eye_near_clip_cm = 1
+local post_update_work = 5 -- ETickingGroup::TG_PostUpdateWork
 local lease, pending_walls
 
 local function key(name)
@@ -34,83 +36,255 @@ local function pan(s, dt)
     s.pitch = clamp(s.pitch + y * mouse_degrees_per_unit + stick(pc:GetInputAnalogKeyState(s.stick_y))*100*seconds, -60, 70)
 end
 
-local head_parts = {Head=true, Hair=true, FaceHair=true}
+local function visible(mesh)
+    return mesh and mesh.bVisible and not mesh.bHiddenInGame
+end
+
+local function eye_rig(mesh)
+    return mesh:GetBoneIndex("FACIAL_C_FacialRoot") >= 0
+        and mesh:GetBoneIndex("FACIAL_L_Eye") >= 0 and mesh:GetBoneIndex("FACIAL_R_Eye") >= 0
+end
+
+local function neck_rig(mesh)
+    return mesh:GetBoneIndex("neck_01") >= 0 or mesh:GetBoneIndex("neck_02") >= 0
+end
+
+-- Resolve the viewer's current parts, including a replaced or renamed head.
+-- We can only trust a slot if the component still belongs to this actor.
+local function view_parts(actor)
+    local meshes = actor:K2_GetComponentsByClass(UE.USkeletalMeshComponent:StaticClass())
+    local appearance = actor.AppearanceComponent
+    local slots = appearance and appearance.NamedComponents
+    local mapped_head = slots and slots:Find("Head")
+    local mapped_neck = slots and slots:Find("Neck")
+    local body = actor.Mesh
+    local head, preferred, separate, hair, beard
+    for _, mesh in ipairs(meshes) do
+        local name = mesh:GetName()
+        if name == "Hair" then hair = mesh
+        elseif name == "FaceHair" then beard = mesh
+        elseif mesh ~= body then
+            if name == "Head" then head = mesh end
+            if mesh == mapped_head and visible(mesh) and mesh:GetSkeletalMeshAsset() and eye_rig(mesh) then
+                preferred = mesh
+            elseif (mesh == mapped_neck or name == "Neck") and visible(mesh)
+                and mesh:GetSkeletalMeshAsset() and neck_rig(mesh) then
+                separate = mesh
+            end
+        end
+    end
+    if preferred then head = preferred
+    elseif not visible(head) or not head:GetSkeletalMeshAsset() then
+        -- Facial hair can carry the same eye bones. Only accept a unique
+        -- live face, never the torso, a hair component or an arbitrary rig.
+        local merged = appearance and appearance.MergedHeadMesh
+        local candidate
+        for _, mesh in ipairs(meshes) do
+            if mesh ~= body and mesh ~= hair and mesh ~= beard and mesh ~= separate and visible(mesh) then
+                local asset = mesh:GetSkeletalMeshAsset()
+                if asset and (asset == merged or mesh:GetMaterialIndex("shader_head_shader") >= 0) and eye_rig(mesh) then
+                    if candidate then candidate = nil; break end
+                    candidate = mesh
+                end
+            end
+        end
+        head = candidate or head
+    end
+    return head, hair, beard, separate
+end
 
 local function release_part(s, part)
     local known, valid = pcall(function() return UE.UKismetSystemLibrary.IsValid(part.mesh) end)
     if known and not valid then return end
     if part.excluded then s.controller.HiddenPrimitiveComponents:RemoveItem(part.mesh) end
     if part.enabled_shadow then part.mesh.bCastHiddenShadow = false end
+    HeadTick.release(part)
 end
 
 -- Clothing rebuilds can replace meshes and reset HiddenInGame. Exclude the
 -- live components from this view without changing the outfit's visibility.
-local function head_for_view(s)
-    local head, draw_neck
+local function exclude_part(s, name, mesh)
+    local part = s.parts[name]
+    if part and part.mesh ~= mesh then
+        release_part(s, part)
+        s.parts[name], part = nil, nil
+    end
+    if not mesh then return end
+    if not part then
+        part = {mesh=mesh}
+        s.parts[name] = part
+    end
     local hidden = s.controller.HiddenPrimitiveComponents
-    for _, mesh in ipairs(s.actor:K2_GetComponentsByClass(UE.USkeletalMeshComponent:StaticClass())) do
-        local name = mesh:GetName()
-        if head_parts[name] then
-            local part = s.parts[name]
-            if not part or part.mesh ~= mesh then
-                if part then release_part(s, part) end
-                part = {mesh=mesh}
-                s.parts[name] = part
-            end
-            part.present = true
-            if not hidden:Contains(mesh) then
-                hidden:AddUnique(mesh)
-                part.excluded = true
-            end
-            local showing = part.excluded and mesh.bVisible and not mesh.bHiddenInGame
-            if showing and not mesh.bCastHiddenShadow then
-                mesh.bCastHiddenShadow = true
-                part.enabled_shadow = true
-            elseif not showing and part.enabled_shadow then
-                mesh.bCastHiddenShadow = false
-                part.enabled_shadow = false
-            end
-            if name == "Head" then head, draw_neck = mesh, showing end
-        end
+    if not hidden:Contains(mesh) then
+        hidden:AddUnique(mesh)
+        part.excluded = true
     end
-    for name, part in pairs(s.parts) do
-        if not part.present then
-            release_part(s, part)
-            s.parts[name] = nil
-        end
-        part.present = nil
+    local showing = part.excluded and visible(mesh)
+    if showing and not mesh.bCastHiddenShadow then
+        mesh.bCastHiddenShadow = true
+        part.enabled_shadow = true
+    elseif not showing and part.enabled_shadow then
+        mesh.bCastHiddenShadow = false
+        part.enabled_shadow = false
     end
-    return head, draw_neck
+    return showing
 end
 
--- The native head mesh extends down over the collarbones. Keep that skin in
--- the eye view by collapsing the skull on a camera-owned display copy. The
--- original still supplies animated eye sockets and the complete head shadow.
+-- inZOI mounts glasses, headphones and other accessories as separate
+-- static meshes. A controller's exclusion of the parent doesn't hide them.
+local head_slots = {Glasses=true, Earring=true, HairAccessory=true, Piercing=true, Mask=true}
+
+local function head_socket(socket)
+    local name = tostring(socket):lower()
+    return name == "head" or name == "soc_head_top" or name == "glasses" or name == "soc_m_glasses"
+        or name == "facialroot" or name == "noseupper" or name == "nostril" or name == "liplower"
+        or name:match("^soc_facial_") or name:match("^facial_")
+        or name:match("^[lr]_ear%d+$") or name:match("^[lr]_foreheadout$")
+end
+
+local function exclude_worn(s, mesh, merged)
+    if not mesh or not mesh:IsValid() or mesh:GetOwner() ~= s.actor or mesh == s.actor.Mesh then return end
+    local name = mesh:GetName()
+    -- Never remove a combined outfit just to hide its hat.
+    if name == "Garment" or (merged and mesh:IsA(UE.USkeletalMeshComponent:StaticClass())
+        and mesh:GetSkeletalMeshAsset() == merged) then return end
+    local key = "wear:" .. name
+    exclude_part(s, key, mesh)
+    s.parts[key].worn = true
+end
+
+local function exclude_accessory(s, group, head_slot)
+    local entries = group.SocketMeshComponents
+    for i = 1, entries:Num() do
+        local entry = entries:Get(i)
+        -- A printed accessory can attach different pieces to the head and hands.
+        if head_slot or head_socket(entry.SocketName) then exclude_worn(s, entry.MeshComponent) end
+    end
+end
+
+local function headwear_for_view(s)
+    local appearance = s.actor.AppearanceComponent
+    if appearance then
+        local accessories = appearance.AccessoryComponents
+        if accessories then
+            for slot, group in pairs(accessories:ToTable()) do
+                exclude_accessory(s, group, head_slots[slot])
+            end
+        end
+        local prints = appearance.PrintedAccessoryComponents
+        if prints then
+            for i = 1, prints:Num() do exclude_accessory(s, prints:Get(i)) end
+        end
+        local garments = appearance.GarmentMeshComponents
+        local hat = garments and garments:Find(inzoi.EB1GarmentType.Hat)
+        if hat then
+            local pieces = hat.MeshComponents
+            for i = 1, pieces:Num() do
+                exclude_worn(s, pieces:Get(i), appearance.MergedGarmentMesh)
+            end
+        end
+    end
+    for key, part in pairs(s.parts) do
+        if part.worn == false then
+            release_part(s, part)
+            s.parts[key] = nil
+        elseif part.worn then
+            part.worn = false
+        end
+    end
+end
+
+local function head_for_view(s)
+    local head, hair, beard, separate = view_parts(s.actor)
+    exclude_part(s, "Hair", hair)
+    exclude_part(s, "FaceHair", beard)
+    local showing = exclude_part(s, "Head", head)
+    headwear_for_view(s)
+    if head then HeadTick.hold(s.parts.Head, head) end
+    -- Only a neck hidden along with the face needs a display copy.
+    return head, showing and not separate
+end
+
+-- Keep the viewer's own collar by collapsing the skull on a display copy.
+-- The original supplies the animated eye sockets and the full head shadow.
+local function make_neck(s)
+    local neck = assert(s.camera:AddComponentByClass(UE.UPoseableMeshComponent:StaticClass(), true, UE.FTransform(), false))
+    neck:SetHiddenInGame(true, false)
+    neck:SetCollisionEnabled(0)
+    neck:SetGenerateOverlapEvents(false)
+    neck:SetCastShadow(false)
+    neck:SetTickableWhenPaused(true)
+    -- The default component tick can consume the previous pose before B1
+    -- writes this frame's bones. Evaluate after the character and B1.
+    neck:SetTickGroup(post_update_work)
+    neck.bUseAttachParentBound = true
+    return neck
+end
+
+local function attach_neck(neck, head)
+    assert(neck:K2_AttachToComponent(head, "None", 0, 0, 0, false))
+    neck:K2_SetRelativeTransform(UE.FTransform(), false, nil, true)
+end
+
+local function dress_neck(neck, head)
+    for slot = 0, head:GetNumMaterials() - 1 do neck:SetMaterial(slot, head:GetMaterial(slot)) end
+end
+
+local function copy_neck(s, neck, head)
+    neck:CopyPoseFromSkeletalComponent(head)
+    neck:SetBoneScaleByName("Head", s.zero_scale, 1) -- component space
+    -- A poseable mesh can stop accepting writes while still ticking and
+    -- displaying its last pose. Check the write, never motion or loop time.
+    return neck:GetBoneScaleByName("Head", 1).X == 0
+end
+
 local function update_neck(s, head, draw_neck)
     local neck = s.neck
     local asset = head and head:GetSkeletalMeshAsset()
     local rebound = head ~= s.head or asset ~= s.neck_asset
     if rebound then
-        if head and head ~= s.head then
-            assert(neck:K2_AttachToComponent(head, "None", 0, 0, 0, false))
-            neck:K2_SetRelativeTransform(UE.FTransform(), false, nil, true)
+        if head then attach_neck(neck, head) end
+        -- Poseable meshes can retain the old RequiredBones when two
+        -- different assets have the same bone count. Break that binding.
+        if s.neck_asset and asset and asset ~= s.neck_asset then
+            neck:SetSkinnedAssetAndUpdate(nil, true)
         end
         s.head, s.neck_asset = head, asset
-        s.eye_rig = asset and head:GetBoneIndex("FACIAL_C_FacialRoot") >= 0
-            and head:GetBoneIndex("FACIAL_L_Eye") >= 0 and head:GetBoneIndex("FACIAL_R_Eye") >= 0
-        s.neck_supported = s.eye_rig and head:GetBoneIndex("Head") >= 0
+        s.eye_rig = asset and eye_rig(head)
+        s.neck_supported = s.eye_rig and head:GetBoneIndex("Head") >= 0 and neck_rig(head)
         neck:SetSkinnedAssetAndUpdate(s.neck_supported and asset or nil, true)
     end
     local hide_neck = not (s.neck_supported and draw_neck)
+    if s.next_neck and (rebound or hide_neck) then
+        s.next_neck:K2_DestroyComponent(s.camera)
+        s.next_neck = nil
+    end
     if neck.bHiddenInGame ~= hide_neck then neck:SetHiddenInGame(hide_neck, false) end
     if not hide_neck then
         local skin = head:GetMaterial(0)
         if rebound or skin ~= s.neck_skin or not s.neck_drawn then
-            for slot = 0, head:GetNumMaterials() - 1 do neck:SetMaterial(slot, head:GetMaterial(slot)) end
+            dress_neck(neck, head)
+            if s.next_neck then dress_neck(s.next_neck, head) end
             s.neck_skin = skin
         end
-        neck:CopyPoseFromSkeletalComponent(head)
-        neck:SetBoneScaleByName("Head", s.zero_scale, 1) -- component space
+        local pending = s.next_neck
+        if pending then
+            -- Socket transforms reflect the evaluated pose. Keep the last
+            -- collar visible until the replacement has actually hidden its skull.
+            if copy_neck(s, pending, head) and pending:GetSocketTransform("Head", 2).Scale3D.X == 0 then
+                pending:SetHiddenInGame(false, false)
+                neck:K2_DestroyComponent(s.camera)
+                s.neck, s.next_neck = pending, nil
+                Diagnostics.record("first_person_neck_recovered", {session_id=s.session.token, viewer_id=s.id})
+            end
+        elseif not copy_neck(s, neck, head) then
+            pending = make_neck(s)
+            attach_neck(pending, head)
+            pending:SetSkinnedAssetAndUpdate(asset, true)
+            dress_neck(pending, head)
+            copy_neck(s, pending, head)
+            s.next_neck = pending
+        end
     end
     s.neck_drawn = not hide_neck
 end
@@ -220,13 +394,7 @@ local function bind_camera(s)
     local spawn = UE.UGameplayStatics
     s.camera = assert(spawn.BeginDeferredActorSpawnFromClass(s.actor, UE.ACineCameraActor:StaticClass(), t, 1, nil))
     spawn.FinishSpawningActor(s.camera, t)
-    local neck = assert(s.camera:AddComponentByClass(UE.UPoseableMeshComponent:StaticClass(), true, UE.FTransform(), false))
-    s.neck, s.zero_scale = neck, UE.FVector(0, 0, 0)
-    neck:SetCollisionEnabled(0)
-    neck:SetGenerateOverlapEvents(false)
-    neck:SetCastShadow(false)
-    neck:SetTickableWhenPaused(true)
-    neck.bUseAttachParentBound = true
+    s.neck, s.zero_scale = make_neck(s), UE.FVector(0, 0, 0)
     local component = s.camera:GetCineCameraComponent()
     -- Keep the original eye camera's framing without cinematic lens effects.
     local filmback = component.Filmback

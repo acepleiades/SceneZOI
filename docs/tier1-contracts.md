@@ -202,8 +202,39 @@ The camera sits between the animated eye sockets and follows the facial
 root. Look input rotates only this camera. Its 1 cm near clipping plane
 applies only to this view. SceneZOI excludes the viewer’s head, hair and
 facial hair from the view while retaining shadows for visible parts. A
-separate display mesh keeps the neck and upper chest visible. Recheck the
-live components when an outfit change replaces a mesh.
+camera-owned mesh shows the collar when it belongs to the hidden face.
+Use the viewer's equipped head asset and live materials. Resolve an attached
+appearance slot first, then the actor's Head component. If both are missing
+or hidden, require a unique visible face with eye sockets and a matching
+merged mesh or skin slot. Facial hair can have the same bones. Leave the
+body and any separate visible Neck component in place. Skip the copy for
+a separate neck or a face without neck bones.
+
+Use the viewer's appearance components for glasses, earrings, masks, hair
+accessories, piercings and separate hat meshes. Printed items can span
+multiple sockets, so exclude only the pieces on the head or face. Leave
+the combined outfit, body and other actors alone. Reconcile replacements
+and removals during playback. Restore only exclusions and shadow flags
+owned by this view. The outfit inventory never changes on camera entry.
+
+The hidden head drives both the eye sockets and the display mesh. Keep its bones
+updating even when offscreen. Recheck the tick policy during playback since
+navigation or clothing changes can reset it on the same component. When an
+outfit replaces the head, release the old component and follow the new one.
+First person and fixed facial poses share this policy. The last user of the
+head restores its prior setting.
+
+Evaluate the display mesh in `TG_PostUpdateWork` so it consumes the pose
+that B1 copied this frame. Keep its transform aligned with the source.
+Clear the old skinned asset before binding a different one, since two
+different skeletons can have the same bone count.
+
+The display copy can independently stop accepting pose updates. Verify
+the skull scale written to the copy, even if the component still ticks.
+Keep the old collar visible until a hidden replacement has evaluated with
+the skull collapsed. Discard a pending replacement if the head, asset or
+visibility changes. A still pose, a pause or a loop boundary alone must
+never trigger a replacement.
 
 Switching viewer or session, losing the camera target or ending the session
 releases the camera and its look input block. Restore the previous target only

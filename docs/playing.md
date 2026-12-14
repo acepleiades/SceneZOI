@@ -75,6 +75,10 @@ pose. The view stays with your Zoi through changes of position and outfit.
 To see the same scene from the other side, switch control to your partner
 and click the eye again.
 
+Your Zoi keeps wearing glasses, headphones and other head accessories.
+The camera hides them from your own view so they stay out of the way.
+You can still see your partner’s accessories.
+
 Indoors, SceneZOI raises the walls so you can see the ceiling and doors.
 It restores your previous wall view when you leave first person, unless
 you chose a different wall view during the scene.

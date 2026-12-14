@@ -1,5 +1,6 @@
 -- Deterministic partial facial pose, independent of the current expression family.
 local Head=require('SceneZOI.GazeNative')
+local HeadTick=require('SceneZOI.HeadTick')
 local Q=require('SceneZOI.GazeMath')
 local M={}
 local FORCED_LOD=1
@@ -41,16 +42,16 @@ local function hold_head(o,h,copied)
     o.fixed_heads=o.fixed_heads or {};local lease
     for _,value in ipairs(o.fixed_heads)do if value.head==h and not value.restored then lease=value end end
     if not lease then
-        lease={head=h,lod=h:GetForcedLOD(),tick=h.VisibilityBasedAnimTickOption}
+        lease={head=h,lod=h:GetForcedLOD()}
         if copied and o.fixed_head_settings then
             if lease.lod==FORCED_LOD then lease.lod=o.fixed_head_settings.lod end
-            if lease.tick==0 then lease.tick=o.fixed_head_settings.tick end
+            lease.tick=o.fixed_head_settings.tick
         end
         o.fixed_heads[#o.fixed_heads+1]=lease
     end
     o.fixed_head_settings=lease
     if h:GetForcedLOD()~=FORCED_LOD then h:SetForcedLOD(FORCED_LOD)end
-    h.VisibilityBasedAnimTickOption=0
+    lease.tick=HeadTick.hold(lease,h,lease.tick)
 end
 local function apply(o,h)
     local post=h:GetPostProcessInstance();if not post then return end
@@ -133,7 +134,7 @@ function M.restore(o)
         local good,message=pcall(function()
             if dead(lease.head)then return end
             if lease.head:GetForcedLOD()==FORCED_LOD then lease.head:SetForcedLOD(lease.lod)end
-            if lease.head.VisibilityBasedAnimTickOption==0 then lease.head.VisibilityBasedAnimTickOption=lease.tick end
+            HeadTick.release(lease)
         end)
         if good then lease.restored=true else errors[#errors+1]=tostring(message)end
     end end
