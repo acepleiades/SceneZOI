@@ -127,7 +127,7 @@ packs with those sets enabled to use them. [Settings storage](settings.md#storag
 ## Optional HZoi pack
 
 [HZoi](https://www.patreon.com/skyrimaceanimations/posts/hzoi-public-174452155)
-adds adult animations. **HZoi 1.6.1 requires SceneZOI 1.11.3 or newer.**
+adds adult animations, voice and expression sets, sound effects and more.
 Install the HZoi player ZIP in the same Mods folder, check for
 `HZoi_660649D8/mod_manifest.json`, and enable both mods. See the download
 post for optional assets.
