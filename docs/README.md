@@ -19,6 +19,7 @@ add-on can do, start with the [gameplay mod Q&A](gameplay-mod-ideas.md).
 
 | I'm adding… | Read |
 | --- | --- |
+| Scene JSON with an AI agent | [Questionnaire for sexually explicit animations](first-animation.md#questionnaire-for-sexually-explicit-animations) |
 | Another role, furniture placement or a link from a hub | [Participant requirements](group-support.md#which-zois-can-use-this-scene) · [Furniture](furniture.md) · [Pack declarations and hub extensions](package-split.md) |
 | Tags, actions or translated names | [Metadata and ratings](scene-metadata.md) · [Localization](localization.md) |
 | Where Zois look and how they react | [Gaze](gaze.md) · [Expression contexts](expressions.md#responsibilities-and-data) · [Facial poses](facial-poses.md) |

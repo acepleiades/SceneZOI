@@ -236,7 +236,11 @@ pose take effect.
 
 ## Hand an animation pack to an AI agent
 
-Give the agent this repository and the following inputs.
+For sexually explicit animations, copy the [scene questionnaire](first-animation.md#questionnaire-for-sexually-explicit-animations)
+and answer by number. Describe what happens and how each role should react.
+The agent can look up the matching tags, actions and resources.
+
+For help with the whole pack, give the agent this repository and the following inputs.
 
 - **Animation files.** Provide one exported FBX per participant and any animated
   attachments. Include the role for each file, the shared frame range and frame
@@ -252,8 +256,7 @@ Give the agent this repository and the following inputs.
 - **What the scene depicts.** Describe the beats, who does what to whom, and
   each role's posture and contact points so the agent can choose accurate
   actions and tags. Specify gaze targets, facial expression contexts, voice
-  contexts or silence, and any sound effects and their timing. Use the
-  [scene brief](first-animation.md#5-describe-the-scene-for-the-agent).
+  contexts or silence, and any sound effects and their timing.
 
 New tags belong in SceneZOI's
 [shared tag dictionary](../packs/scenezoi/metadata/tags.json). Ask the agent to

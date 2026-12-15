@@ -215,46 +215,174 @@ for that scene. Use a separate animation clip when it needs movement of its own.
 
 ## 5. Describe the scene for the agent
 
-Give the agent your FBXs, a preview, the intended role bindings, and a description
-of what actually happens. The agent can draft the JSON from your description.
-Review its tags and directed actions before building. [Metadata and ratings](scene-metadata.md) · [Worked examples](content-examples.md)
+### Questionnaire for sexually explicit animations
 
-Describe sexual actions directly: who penetrates whom, who gives or receives
-oral sex, and whether the movement is mutual. Describe affectionate contact
-just as clearly. Accurate actions let SceneZOI classify the scene and let
-gameplay mods find the interaction they need; an `intimate` mood tag alone
-does not describe what happens.
+Copy the whole block into your agent's chat. Answer by number in plain
+language. Give the agent this repository, your pack, the clips or import
+records, and a preview if you have one. You can name an existing scene and
+list just the differences. If you're starting from scratch, pick a close
+example from [HZoi Reference](content-examples.md).
 
-Copy and fill in this brief:
+Use **none** to switch something off, **match [scene]** to reuse a choice,
+and **check the files** for facts the agent can measure or look up. Give
+each role a consistent name. Repeat the relevant answers for each role,
+action, sound or variation. Skip anything that doesn't apply.
+
+For example, three answers for [Standing Handjob](content-examples.md#connect-progress-to-independent-responses)
+would read like this.
+
+> **14.** She uses the breathing voice. He stays silent.
+>
+> **16.** Use HZoi's kutyu sound on contact, between her right hand and his pelvis. She owns the sound.
+>
+> **18.** He gains 1 point per second up to 100%. She gains 0.5 up to 50%. Only he can finish here.
 
 ```text
-Scene name, pack namespace and intended in-game entry
-Standing or furniture type, alignment and anchor role
-Loop or one-shot transition, FPS, export range and imported duration
-Each role's appearance body, age requirements and FBX filename
-Each skeletal attachment, its owning role, mesh, skeleton and separate FBX, if animated
-Opening pose, main beats and final pose
-Who does what to whom, who drives the movement, and whether it is mutual
-Scene-wide mood and each role's posture, orientation and contact points
-Where each role should look and any head or eye movement already keyed
-Facial expression context for each role and any fixed facial pose
-Voice context for each speaker, or silence
-Sound effects, their source and when they should play, or none
-Scene tasks for each role, progression and effects at completion, if any
-Any props, outfit changes, required libraries and navigation destinations
+Please turn my answers into SceneZOI scene JSON for my pack. Read step 5 of
+docs/first-animation.md in SceneZOI, including the checks after this form.
+Inspect my pack and the closest compatible example first. Use the reference
+for defaults and my answers for overrides. Group any remaining questions
+that affect the result into one message. Never guess asset paths, resource
+IDs, anatomy, actions or timing.
+
+Scene and clips
+1. Which pack and project are we working in? What should players see as
+   the scene name? Is this a new scene, an edit or a variation of another?
+2. Which existing scene should guide the setup? What should differ? Which
+   resources may come from HZoi or another pack? Which libraries are optional?
+3. Is this a loop or a one-shot transition? Where are its clips and preview?
+   What are the first and last frames, FPS and imported length in seconds?
+4. Who is in the scene? For each adult role, which body, rig, eligibility
+   requirements and body clip go together? Whose position anchors the scene?
+5. Is it free-standing, on a single bed, queen bed, sofa or another supported
+   surface? Which versions do you need? Where is the support plane in the
+   game clips, in cm, and how should the cast face or line up with the hub?
+
+Actions and contact
+6. What happens at the start, through one basic cycle and at the end?
+   What changes over the longer loop? What mood applies to the whole scene?
+7. For each role, what is their posture and attitude? Which way do they face,
+   where are they relative to each partner, and what supports their weight?
+   Which contacts stay fixed, move or break? Which side is involved?
+8. What sexual activity is actually shown? For each act, who does what to
+   whom or to themselves? Which body parts or props are involved? Is there
+   external stimulation, oral contact or penetration? Where and by what?
+   Who drives the movement, the giver, the receiver or both?
+9. What else happens at the same time, such as kissing, embracing or holding
+   a wrist? Where is each hand? Who does each thing? Is it reciprocated,
+   or just a resting pose?
+
+Appearance and sound, for each role
+10. What should come off and what should stay on? Consider one-piece outfits,
+    underwear, stockings, shoes and accessories separately.
+11. Which anatomy, tongue or prop meshes belong to this role? When should
+    each appear? Which profile or mesh, skeleton and attachment point does
+    it use? Does it have a separate clip, fixed angles or a rest pose?
+12. Where should the eyes look? Name the role and body part, or say forward.
+    Is eye contact mutual? What head or eye movement is already animated?
+13. What expression should play (e.g. Pleasure or Kiss)? Should any part of
+    the face hold a fixed pose, such as an open mouth?
+14. What should we hear from this role during playback (e.g. breathing,
+    kissing, sex, fellatio or silence)? Should that change in another clip?
+
+Rhythm and effects
+15. At normal speed, how many basic strokes or thrusts fit in a full loop?
+    Which frames mark the start, peak and next start of one cycle? If the
+    rhythm changes, when does each peak occur?
+16. For each sound effect, what should play (e.g. piston, kutyu or kiss),
+    which role owns it and where should it sound from? Should it repeat
+    continuously with a gap or play on contact?
+17. For contact, which two moving points should trigger it? Give the roles,
+    body parts and sides. How many sounds should occur per loop, and when?
+    Any volume, spacing or sensitivity adjustments to the reference?
+
+Excitement and orgasm
+18. For each role, should Excitement rise, hold, decay or decrease? At what
+    rate and up to what percentage? Who can reach orgasm in this loop?
+19. When each eligible role finishes, should the loop continue, slow down,
+    or switch to another clip? How many cycles should slow, and at what pose?
+20. Should that role's legs shake? How strongly, how soon, for how long and
+    in how many bursts? Should it also happen during a climax transition?
+21. Who should make a vocal response to that orgasm, if anyone? Which reaction
+    should each speaker give? If two reactions compete, which takes priority?
+22. Should a separate one-shot sound play? Which sound, from which part of
+    the completing role, and at what volume?
+23. If there's a climax clip, which roles and tracks does it use, what changes
+    during it, and which loop should follow it for each starting variation?
+
+Menus and delivery
+24. How should players reach each loop? Is it a debug entry or does a hub
+    or scene offer it? What buttons should it offer? Where does Return... lead?
+    Which choices need custom captions or a particular order?
+25. Which languages should the titles and buttons support? Should the agent
+    edit the pack directly or return ready-to-save files in chat?
+
+Produce one complete scene per JSON file. Give the paths and include any
+edits needed for entry links, attachment profiles, dependencies and
+translations. Edit only the requested pack. Check the result against SceneZOI.
+Summarize the derived rating, route through the menus and each role's
+completion behavior. Tell me what still needs testing.
 ```
 
-Name the gaze target concretely, such as the partner's face or the initiator's
-own raised hand. Describe a two-way action in both directions so the agent
-can record each one. Mention if the clip already animates head movement so you
-can review how the gaze settings interact with it. If you need presentation
-assets, the authoring guide explains how to use an installed HZoi dependency.
-[Gaze](gaze.md) · [Expressions](expressions.md) · [Voices](voices.md) · [Sound effects](sfx.md) · [HZoi resources](authoring.md#reuse-hzoi-resources-through-a-dependency)
+### How the agent should use the answers
 
-For a sexual scene, you can use SceneZOI's shared **Excitement** task. Specify
-which roles gain progress, when they can complete it, and the sounds, voices
-and movement effects you want at completion. HZoi Reference provides complete
-scene examples. [Scene tasks](scene-tasks.md) · [Completion effects](completion-effects.md)
+- **Match the clips and the entry.** Resolve each body FBX to its imported
+  Unreal object path in `tracks`. Verify `duration` and `fps` against the
+  imports. Keep role IDs, bodies, rig ages and furniture compatible along
+  the route. Check life stages separately from rig age. Follow the hub's
+  `is_lovable` convention. Native pair eligibility still applies. Use a
+  separate scene ID for each supported bed kind, even when they share clips.
+  Check the exported support plane against the hub. For optional libraries,
+  check whether the scene needs `hide_if_tracks_missing`.
+  [Participants](group-support.md) ·
+  [Furniture](furniture.md) · [Optional tracks](authoring.md#optional-animation-assets)
+- **Describe what's visible.** Look up [tags](../packs/scenezoi/metadata/tags.json)
+  and [actions](../packs/scenezoi/metadata/actions.json). Put shared facts in
+  `tags` and individual posture, orientation and contact in `participant_tags`.
+  Use each action's definition for `actor` and `target`. The role driving the
+  motion is the `performer`, which can be the target. For self-directed acts,
+  all three can be the same role. Record both directions of a reciprocal act.
+  If both drive one directed act, keep its direction and record each performer.
+  Report the highest action rating. Omit `content_rating` from scene JSON.
+  Check the actions against the described activity. An `intimate` mood alone
+  cannot classify a scene as Explicit. Flag missing vocabulary or an
+  unexpected rating for review.
+  [Metadata and ratings](scene-metadata.md)
+- **Set up each role.** Map clothing to `outfits` and bind each attachment to
+  its owner. Check profile `node_animations` for every new scene ID. Forward
+  gaze means omitting that role from `gaze`. Eye contact needs two targets.
+  Check each expression context, optional `facial_pose`, voice context and
+  response against its provider. [Attachments](content-examples.md#trace-an-attachment-through-its-profiles) ·
+  [Gaze](gaze.md) · [Expressions](expressions.md) · [Facial poses](facial-poses.md) ·
+  [Voices](voices.md) · [HZoi resources](authoring.md#reuse-hzoi-resources-through-a-dependency)
+- **Check the beat.** For example, frames 1–601 at 60 fps span 10 seconds.
+  A cycle from 1 to 121 with a peak at 61 gives `cycles_per_second` 0.5 and
+  `peak_phase` 0.5. For uneven cycles use `peak_times` in seconds from the
+  first frame, excluding the repeated endpoint. For each `sfx` emitter, check
+  its source separately from its detector. For `bone_distance`, choose points
+  that approach and separate once per intended sound. Check the count over the
+  loop seam. Five motion cycles can produce extra distance reversals.
+  [Movement timing](completion-effects.md#regular-movement-timing) · [Sound effects](sfx.md)
+- **Follow each completion.** In `tasks`, `rate` is points per game second.
+  Zero holds progress, omission allows decay and a cap below 100% limits
+  gain. Key `task_completion_voices` and `task_completion_sounds` by the
+  completing role and `excitement`. Name each speaker separately. An authored
+  `task_completion_routes` entry takes precedence over procedural effects.
+  For a shake during that transition, set `during_transition` in the source
+  loop's enabled `completion_responses` shake. A transition has empty
+  `navigation` and one fixed `destination`. Use distinct transition IDs when
+  one clip returns to different variations. [Scene tasks](scene-tasks.md) ·
+  [Completion effects](completion-effects.md) · [Solo example](content-examples.md#follow-a-solo-task-into-a-transition)
+- **Check the whole route.** Follow the pack's naming and menu conventions.
+  Add the incoming link or hub extension where needed. Lower `priority`
+  values appear first. HZoi gives **Return...** priority `-1000`. Check each
+  path back and keep English fallbacks. Validate the pack with the catalog builder
+  when the project is available. Report unresolved dependencies and separate
+  file checks from playback checks. [Pack setup](authoring.md#files-and-native-project) ·
+  [Button order](authoring.md#order-the-navigation-buttons) · [Localization](localization.md) ·
+  [Worked HZoi examples](content-examples.md)
+
+### Other scene tasks
 
 A non-sexual example is vampire feeding, inspired by *Vampire: The Masquerade
 — Bloodlines*. The vampire could fill a **Feeding** task while the target fills
