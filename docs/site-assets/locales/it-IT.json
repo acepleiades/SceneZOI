@@ -20,7 +20,7 @@
   "picker": "Usa l’avvio di debug sullo Zoi che controlli o su un mobile compatibile per aprire il selettore e avviare una scena.",
   "withGameplay": "{1:Con una mod di gameplay:} Avvia le scene con le interazioni aggiunte da {2}. Hai un’idea per una tua mod? {3:Crea un add-on di gameplay per SceneZOI}.",
   "hzoiHeading": "Pacchetto di contenuti HZoi",
-  "hzoi": "HZoi 1.6.1 richiede SceneZOI 1.11.3 o una versione successiva. HZoi è un {1:pacchetto separato di contenuti per adulti} per SceneZOI. Aggiunge contenuti sessualmente espliciti, come animazioni, effetti sonori, voci, espressioni facciali e mesh dei genitali maschili. Estrai HZoi nella stessa cartella Mods, controlla che {2} contenga il proprio {3} e {4:attiva entrambe le mod}. {5:Scarica HZoi}",
+  "hzoi": "HZoi è un {1:pacchetto separato di contenuti per adulti} per SceneZOI. Aggiunge contenuti sessualmente espliciti, come animazioni, effetti sonori, voci, espressioni facciali e mesh dei genitali maschili. Estrai HZoi nella stessa cartella Mods, controlla che {2} contenga il proprio {3} e {4:attiva entrambe le mod}. {5:Scarica HZoi}",
   "body": "SceneZOI non include modelli di corpi nudi. Per i contenuti per adulti si consiglia un sostituto del corpo compatibile come {1} o {2}. {3:La fisica dei movimenti del corpo è consigliata.} SceneZOI supporta automaticamente i sostituti maschili compatibili. {4:Segnala un problema di compatibilità}",
   "whatsNew": "Novità",
   "notesFallback": "Leggi le ultime modifiche su GitHub.",

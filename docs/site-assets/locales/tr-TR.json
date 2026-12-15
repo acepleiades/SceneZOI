@@ -20,7 +20,7 @@
   "picker": "Seçiciyi açıp sahne başlatmak için kontrol ettiğiniz Zoi’de veya desteklenen mobilyada hata ayıklama başlatma seçeneğini kullanın.",
   "withGameplay": "{1:Oynanış moduyla:} Sahneleri {2} tarafından eklenen etkileşimlerle başlatın. Kendi modunuzu yapmak ister misiniz? {3:SceneZOI için bir oynanış eklentisi geliştirin}.",
   "hzoiHeading": "HZoi içerik paketi",
-  "hzoi": "HZoi 1.6.1 için SceneZOI 1.11.3 veya daha yeni bir sürüm gerekir. HZoi, SceneZOI için {1:yetişkinlere yönelik ayrı bir içerik paketidir}. Animasyonlar, ses efektleri, karakter sesleri, yüz ifadeleri ve erkek cinsel organı modelleri gibi açık cinsel içerikler ekler. HZoi’yi aynı Mods klasörüne çıkarın, {2} içinde kendi {3} dosyasının bulunduğunu kontrol edin ve {4:iki modu da etkinleştirin}. {5:HZoi’yi indir}",
+  "hzoi": "HZoi, SceneZOI için {1:yetişkinlere yönelik ayrı bir içerik paketidir}. Animasyonlar, ses efektleri, karakter sesleri, yüz ifadeleri ve erkek cinsel organı modelleri gibi açık cinsel içerikler ekler. HZoi’yi aynı Mods klasörüne çıkarın, {2} içinde kendi {3} dosyasının bulunduğunu kontrol edin ve {4:iki modu da etkinleştirin}. {5:HZoi’yi indir}",
   "body": "SceneZOI çıplak vücut modelleri içermez. Yetişkin içeriği için {1} veya {2} gibi uyumlu bir vücut modu önerilir. {3:Vücut salınımı fiziği önerilir.} SceneZOI, uyumlu erkek vücut modlarını otomatik olarak destekler. {4:Uyumluluk sorunu bildir}",
   "whatsNew": "Yenilikler",
   "notesFallback": "En son değişiklikleri GitHub’da okuyun.",
