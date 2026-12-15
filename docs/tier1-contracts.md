@@ -94,6 +94,19 @@ garment from the starting outfit using the native order of its active layers.
 A later node's explicit removal can override a manual restore. Exit removes
 SceneZOI's layer and restores the outfit.
 
+During preparation, an unchanged request can still have a different native
+result. If the scene layer disappeared or a removed garment returned, B2
+rebuilds only its own layer once per node revision and wardrobe state.
+Normalized base underwear is exempt. Retrying the same node respects manual
+edits. The `outfit_recovery` record in `scene_history.cfg` identifies the
+participant and reason, with the first conflicting slot and garment IDs
+when available.
+
+If a garment persists after the repair, a conditional `when_undressed`
+attachment with a body profile can prepare hidden when the live garment
+matches B2's current result and the profile confirms coverage. Required
+attachments, unconfirmed garments and uncovered regions still wait.
+
 Requests, resolved appearance and session-entry originals are distinct. B2 acknowledges the game's resolved garment results, including native underwear normalization. B1 waits for those results, a stable game instance and optional material/body readiness. Outfit edits hold the current pose/time, then resume without restarting the node. Counters/revisions prevent stale acknowledgements; Exit discards pending UI retries and releases the original state through independent cleanup.
 
 Coverage attachments are declared by content through coverage_attachment, body_profile and material_profile. Resolved garment coverage controls conditional attachments at entry, after manual outfit edits and during playback. If coverage changes after entry, the existing attachment updates its visibility at the same playback position. Scene transitions keep the outgoing visibility until the incoming appearance is ready. The shared male profile also reads the resolved underwear mesh's native covering regions. This handles underwear that covers the attachment while leaving its body-region mask clear. Custom profiles use their declared coverage bits. The retired attachment_extensions authoring field is rejected.

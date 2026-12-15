@@ -75,18 +75,38 @@ local function remove_layer(appearance)
     assert(not has_scene_layer(appearance), "The scene outfit layer has not been removed")
 end
 
+-- An unchanged request does not guarantee an unchanged native outfit. Check
+-- only during preparation, and never compete with the resolver every retry.
+local function drift(appearance, lease, slots)
+    if lease.outfit_repair and lease.outfit_repair.revision == lease.revision then return end
+    local missing = not has_scene_layer(appearance)
+    local outfit = appearance:GetAppearanceSetting().FinalStyle.Outfit
+    for _, slot in ipairs(slots) do
+        if not State.base_slot(slot) then
+            local id = Wardrobe.garment_id(outfit, slot)
+            if id then return {revision=lease.revision, missing=missing, slot=slot, before=id} end
+        end
+    end
+    if missing then return {revision=lease.revision, missing=true} end
+end
+
 ---@param owner FB2Character
 function M.apply(owner, lease, slots)
     local removed = State.merge(lease.removed_slots, slots)
     slots = State.slots(removed)
     local signature = table.concat(slots, ":") .. ":manual" .. (lease.wardrobe and lease.wardrobe.version or 0)
+    local appearance, repair
     if signature == (lease.outfit_signature or ":manual0") then
-        refresh_body_if_needed(owner, lease)
-        return
+        if lease.outfit and lease.revision then
+            appearance = assert(owner:GetComponent(inzoi.EB2ComponentType.Appearance))
+            repair = drift(appearance, lease, slots)
+        end
+        if not repair then
+            refresh_body_if_needed(owner, lease, appearance)
+            return
+        end
     end
-    -- Expanding our sparse layer is the only node change that needs an appearance refresh.
-    -- Omitted instructions keep the current layer and its already-built body mesh.
-    local appearance = assert(owner:GetComponent(inzoi.EB2ComponentType.Appearance),
+    appearance = appearance or assert(owner:GetComponent(inzoi.EB2ComponentType.Appearance),
         "Participant has no appearance component")
     -- Drop only our previous revision or a leftover layer from an earlier scene.
     remove_layer(appearance)
@@ -117,6 +137,7 @@ function M.apply(owner, lease, slots)
     -- Emplace edits simulation data only; explicitly send the resolved appearance to B1.
     if lease.body_merge then M.keep_unmerged(owner, lease) end
     refresh(appearance, lease)
+    lease.outfit_repair = repair
     lease.outfit_signature, lease.removed_slots = signature, removed
 end
 
@@ -151,7 +172,7 @@ function M.restore(owner, lease)
         refresh(appearance, lease)
         lease.refresh_pending = nil
     end
-    lease.body_merge = nil
+    lease.body_merge, lease.outfit_repair, lease.directive_revision = nil, nil, nil
     lease.outfit, lease.outfit_signature, lease.removed_slots = false, nil, nil
 end
 

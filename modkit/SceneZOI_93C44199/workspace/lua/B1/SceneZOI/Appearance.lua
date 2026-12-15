@@ -38,7 +38,8 @@ function M.ready(session)
         end
         local map = garments(participant.actor)
         local directive = session.node.outfits and session.node.outfits[participant.role]
-        local removed = session.outfit_change and participant.removed_slots or
+        local acknowledged = participant.outfit_revision and participant.outfit_revision == session.revision
+        local removed = (session.outfit_change or acknowledged) and participant.removed_slots or
             State.merge(participant.removed_slots, directive and directive.remove_slots)
         participant.removed_slots = removed
         for _, slot in ipairs(SLOTS) do

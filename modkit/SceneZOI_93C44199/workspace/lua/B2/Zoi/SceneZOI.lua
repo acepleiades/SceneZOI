@@ -583,8 +583,11 @@ local function advance_prepare(self, owner, first_commit, paused, source)
         Outfit.apply(owner, lease, {})
         Wardrobe.capture(owner, lease)
     end
-    local directive = lease.node.outfits and lease.node.outfits[lease.role]
+    -- Retries reconcile the current layer, including later manual changes.
+    -- Only a new revision may reassert the node's original removals.
+    local directive = lease.directive_revision ~= lease.revision and lease.node.outfits and lease.node.outfits[lease.role]
     Outfit.apply(owner, lease, directive and directive.remove_slots or {})
+    lease.directive_revision = lease.revision
     lease.ready = true
     reply_ready(owner, lease)
     inzoi.message.send_to_client(owner:GetEntityId(), "SceneZOI.Reply", Wardrobe.inventory(owner, lease))
@@ -627,6 +630,7 @@ local function prepare(self, owner, token, initiator, node_id, revision, unmerge
                 lease.ready = false
                 advance_prepare(self, owner, false, false, "prepare_retry")
             elseif lease.ready then
+                Outfit.apply(owner, lease, {})
                 reply_ready(owner, lease)
                 inzoi.message.send_to_client(owner:GetEntityId(), "SceneZOI.Reply", Wardrobe.inventory(owner, lease))
             else
@@ -733,6 +737,8 @@ local function receive(self, owner, kind, content)
             if fields[6] == "1" then Outfit.keep_unmerged(owner, lease) end
             Outfit.apply(owner, lease, {})
             lease.outfit_counter = count
+        else
+            Outfit.apply(owner, lease, {})
         end
         inzoi.message.send_to_client(owner:GetEntityId(), "SceneZOI.Reply", Wardrobe.inventory(owner, lease))
     elseif kind == "SceneZOI.Placement" then

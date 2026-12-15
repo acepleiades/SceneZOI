@@ -2,6 +2,24 @@ local Protocol = require("SceneZOI.Protocol")
 local Config = require("SceneZOI.Config")
 local M = {}
 
+local function recovery(current, participant, fields, revision, counter)
+    local reason = fields[9]
+    if reason ~= "missing_layer" and reason ~= "garment_returned" then return end
+    local slot, before = Protocol.decode(fields[10]), Protocol.decode(fields[11])
+    if not slot or not before or slot ~= "" and not participant.removed_slots[slot] then return end
+    local after = participant.expected_garments[slot]
+    local key = table.concat({revision, counter, reason, slot, after or ""}, ":")
+    if participant.last_outfit_recovery ~= key then
+        participant.last_outfit_recovery = key
+        require("SceneZOI.Diagnostics").record("outfit_recovery", {
+            session_id=current.token, scene_id=current.node.id, participant_id=participant.id,
+            revision=revision, outfit_counter=counter, reason=reason,
+            slot=slot ~= "" and slot or nil, previous_garment=before ~= "" and before or nil, resolved_garment=after,
+        })
+    end
+    return true
+end
+
 function M.receive(current, actor, fields)
     local counter, revision = tonumber(fields[3]), tonumber(fields[4])
     if revision ~= current.revision or not counter or counter < 0 then return end
@@ -26,6 +44,7 @@ function M.receive(current, actor, fields)
             participant.removed_slots = removed
             participant.expected_garments = nil
             participant.outfit_revision = nil
+            participant.outfit_repaired = nil
             if fields[8] then
                 participant.expected_garments = {}
                 participant.outfit_revision = revision
@@ -42,6 +61,7 @@ function M.receive(current, actor, fields)
                         end
                     end
                 end
+                participant.outfit_repaired = recovery(current, participant, fields, revision, counter)
             end
             if current.outfit_change and current.outfit_change.participant == participant and counter == current.outfit_change.counter then
                 current.outfit_change.acknowledged = true

@@ -83,6 +83,15 @@ function M.load(node, duration)
     return asset, animation, duration
 end
 
+-- Some native outfits still win after the simulation rebuilt our own layer.
+-- A conditional attachment can prepare hidden only for that confirmed result.
+local function resolved_cover(actor, context, slot, id)
+    local spec, participant = context.node.attachment, context.coverage_owner
+    return spec.when_undressed and spec.body_profile and participant and participant.actor == actor
+        and participant.outfit_repaired and context.scene_revision and participant.outfit_revision == context.scene_revision
+        and participant.expected_garments[slot] == id and Body.attachment_covered(actor, spec.body_profile)
+end
+
 local function clothes_removed(actor, context)
     local node = context.node
     local garments = actor.AppearanceComponent.AppearanceSetting.FinalStyle.Outfit.Garments
@@ -94,8 +103,11 @@ local function clothes_removed(actor, context)
         -- Final appearance can normalize both underwear slots; use the same rule
         -- as the participant appearance barrier. Replacement bodies use these slots.
         if garment and not OutfitState.base_slot(kind) then
-            local id = tostring(garment.GarmentId)
-            if id ~= "None" and id ~= "" then return false, kind .. ":" .. id end
+            local id = tostring(garment.GarmentId or "None")
+            if id == "None" or id == "" then id = tostring(garment.MeshId or "None") end
+            if id ~= "None" and id ~= "" and not resolved_cover(actor, context, kind, id) then
+                return false, kind .. ":" .. id
+            end
         end
     end
     return true, "clothes_ready"

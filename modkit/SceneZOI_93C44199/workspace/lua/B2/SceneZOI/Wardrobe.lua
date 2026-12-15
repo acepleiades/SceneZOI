@@ -11,6 +11,11 @@ local function identity(value, kind)
     return valid(id) and tostring(id) or nil
 end
 
+function M.garment_id(outfit, slot)
+    local garment = outfit.Garments:Find(slot)
+    return garment and identity(garment, "garment")
+end
+
 local function add(wardrobe, kind, key, label, asset, extra)
     local item = {id = "piece" .. (#wardrobe.items + 1), kind = kind, key = key, label = label, asset = asset, extra = extra}
     wardrobe.items[#wardrobe.items + 1], wardrobe.by_id[item.id] = item, item
@@ -150,8 +155,7 @@ function M.inventory(owner, lease)
     -- outfit that can no longer be produced by the game's resolver.
     local expected = {}
     for _, slot in ipairs({"Top", "Bottom", "Full", "Jacket", "Shoes", "Socks", "InnerTop", "InnerUnder", "Stockings", "Gloves", "Scarf"}) do
-        local value = source.Garments:Find(slot)
-        expected[#expected + 1] = "g." .. Protocol.encode(slot) .. ":" .. Protocol.encode(value and identity(value, "garment") or "None")
+        expected[#expected + 1] = "g." .. Protocol.encode(slot) .. ":" .. Protocol.encode(M.garment_id(source, slot) or "None")
     end
     for _, item in ipairs(wardrobe.items) do
         local value
@@ -168,9 +172,12 @@ function M.inventory(owner, lease)
         end
         expected[#expected + 1] = "p." .. item.id .. ":" .. Protocol.encode(value or "None")
     end
+    local repair = lease.outfit_repair
+    if repair and repair.revision ~= lease.revision then repair = nil end
     return Protocol.pack(lease.token, "outfit", lease.outfit_counter or 0, lease.revision,
         #slots > 0 and table.concat(slots, ":") or "none", Protocol.encode(name), #rows > 0 and table.concat(rows, "+") or "none",
-        table.concat(expected, "+"))
+        table.concat(expected, "+"), repair and (repair.missing and "missing_layer" or "garment_returned"),
+        repair and Protocol.encode(repair.slot), repair and Protocol.encode(repair.before))
 end
 
 return M
