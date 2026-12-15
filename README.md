@@ -26,8 +26,6 @@ SceneZOI is a free, open-source animation framework for **inZOI**. It keeps Zois
 
 SceneZOI runs on its own. It includes two solo idles and paired starting scenes for standing, single beds, double beds and sofas. Animation packs add choices to those menus. [Why some scene choices are missing](docs/playing.md#why-is-a-scene-missing)
 
-If you use [HZoi](https://www.patreon.com/skyrimaceanimations/posts/hzoi-public-174452155) 1.6.1, install **SceneZOI 1.11.3 or newer** so the framework can read the pack's participant declarations.
-
 The player guide covers [optional gameplay add-ons](docs/playing.md#optional-gameplay-add-ons), [settings and play](docs/playing.md) and [reporting a problem](docs/playing.md#report-a-problem).
 
 ## Make a mod for SceneZOI
