@@ -84,6 +84,20 @@ html[lang="ja-JP"] .hero h1 span { display: block; }
 code { padding: .1em .25em; border-radius: .25em; background: #eaf2fa; font-size: .88em; overflow-wrap: anywhere; }
 .content-pack { border-top: 1px solid var(--line); padding-top: .85rem; }
 .content-pack h3 { font-size: 1.05rem; margin-bottom: .35rem; }
+
+.projects { margin-top: 1.5rem; scroll-margin-top: 1.5rem; }
+.project-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 2.4rem; margin-top: 1.35rem; }
+.project-grid h3 { display: flex; align-items: center; gap: .5rem; font-size: 1.1rem; }
+.project-grid svg { width: 1.4rem; height: 1.4rem; flex: none; fill: none; stroke: var(--blue); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; }
+.project-grid dl { margin: 0; }
+.project-grid dl > div { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.project-grid a { font-weight: 700; text-decoration: none; }
+.project-grid a:hover, .project-grid a:focus-visible { text-decoration: underline; }
+.project-grid dd, .project-library p { font-size: .95rem; line-height: 1.5; }
+.project-library { margin-top: 1.25rem; padding: 1rem 1.15rem; background: #edf5fc; border-radius: .65rem; }
+.project-library h3 { margin-bottom: .25rem; font-size: .9rem; }
+.project-library p { margin-top: .2rem; }
+
 #release-notes { margin-top: .7rem; overflow-wrap: anywhere; }
 #release-language { font-size: .88rem; }
 html[lang="en-US"] #release-language { display: none; }
@@ -105,7 +119,7 @@ footer { margin-top: 2.4rem; font-size: .9rem; }
 
 @media (max-width: 780px) {
   .top nav { flex-basis: 100%; margin-inline-start: 0; }
-  .hero, .install-grid { grid-template-columns: 1fr; }
+  .hero, .install-grid, .project-grid { grid-template-columns: 1fr; }
   .hero h1 span { display: inline; }
   .banner { max-width: 40rem; }
   .features { grid-template-columns: repeat(2, 1fr); }

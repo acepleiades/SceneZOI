@@ -102,7 +102,6 @@ async function loadRelease() {
 
     if (primary) {
       download.href = primary.browser_download_url;
-      setSiteMessage(label, "downloadZip", "Download SceneZOI ZIP");
       assetSize = primary.size;
       showAssetSize();
     } else {

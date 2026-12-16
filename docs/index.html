@@ -6,9 +6,9 @@
   <meta name="description" data-i18n="pageDescription" data-i18n-attribute="content" content="Download SceneZOI, the free, open-source animation framework for inZOI. Find release notes, installation instructions and authoring guides.">
   <title data-i18n="pageTitle">SceneZOI — Download for inZOI</title>
   <link rel="icon" href="site-assets/icon.png">
-  <link rel="stylesheet" href="site-assets/site.css?v=5">
-  <script src="site-assets/language.js?v=7" defer></script>
-  <script src="site-assets/releases.js?v=2" defer></script>
+  <link rel="stylesheet" href="site-assets/site.css?v=6">
+  <script src="site-assets/language.js?v=8" defer></script>
+  <script src="site-assets/releases.js?v=3" defer></script>
 </head>
 <body>
   <a class="skip" href="#download" data-i18n="skip">Skip to download</a>
@@ -22,6 +22,7 @@
       <nav aria-label="Main" data-i18n="mainNav" data-i18n-attribute="aria-label">
         <a href="#download" data-i18n="navDownload">Download</a>
         <a href="#installation" data-i18n="navInstall">Install</a>
+        <a href="#projects" data-i18n="navProjects">Projects</a>
         <a href="#contributors" data-i18n="contributors">Contributors</a>
         <a href="https://github.com/acepleiades/SceneZOI">GitHub ↗</a>
       </nav>
@@ -38,7 +39,7 @@
             <strong id="version"><span id="release-tag"></span><span data-i18n="latest">Latest stable release</span></strong>
             <span id="asset-info"></span>
           </div>
-          <a id="download-link" class="button" href="https://github.com/acepleiades/SceneZOI/releases/latest"><span aria-hidden="true">↓</span> <span id="download-label" data-i18n="getGithub">Get SceneZOI on GitHub</span></a>
+          <a id="download-link" class="button" href="https://github.com/acepleiades/SceneZOI/releases/latest"><span aria-hidden="true">↓</span> <span id="download-label" data-i18n="downloadZip">Download for Windows</span></a>
           <div id="extra-downloads" class="extra-downloads" hidden></div>
           <a class="text-link" href="https://github.com/acepleiades/SceneZOI/releases" data-i18n="older">Older releases ↗</a>
           <p class="release-status" id="release-status" role="status"></p>
@@ -69,10 +70,69 @@
           </ol>
         </div>
       </div>
-      <div class="content-pack">
+      <div class="content-pack" id="hzoi">
         <h3 data-i18n="hzoiHeading">HZoi content pack</h3>
         <p data-i18n="hzoi">HZoi is a <strong>separate adult content pack</strong> for SceneZOI. It adds sexually explicit content, such as animations, sound effects, voices, facial expressions and male genital meshes. Extract HZoi into the same Mods directory, check that <code>HZoi_660649D8</code> contains its own <code>mod_manifest.json</code>, and <strong>enable both mods</strong>. <a href="https://www.patreon.com/skyrimaceanimations/posts/hzoi-public-174452155">Get HZoi</a></p>
-        <p data-i18n="body">SceneZOI ships no nude body meshes. For adult content, a compatible body replacer such as <strong>Supponpon</strong> or <strong>ZoiBits</strong> is recommended. <strong>Jiggle physics are recommended.</strong> SceneZOI supports compatible male body replacers automatically. <a href="https://github.com/acepleiades/SceneZOI/issues">Report a compatibility issue</a></p>
+        <p data-i18n="body">SceneZOI doesn’t include nude body meshes. For adult scenes, <strong>ZoiBits</strong> is my first choice for a body replacer. <strong>Supponpon</strong> also works. I recommend <strong>jiggle physics</strong> with either one. SceneZOI automatically supports compatible male body replacers. <a href="https://github.com/acepleiades/SceneZOI/issues">Report a compatibility issue</a></p>
+      </div>
+    </section>
+
+    <section class="panel projects" id="projects" aria-labelledby="projects-title">
+      <h2 id="projects-title" data-i18n="projectsTitle">inZOI projects by acenetizen</h2>
+      <div class="project-grid">
+        <div>
+          <h3>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5h10c2 0 3 1.5 3.5 4l1.4 7.6a2.7 2.7 0 0 1-4.6 2.3L14.5 16h-5l-2.8 2.9a2.7 2.7 0 0 1-4.6-2.3L3.5 9C4 6.5 5 5 7 5Z"/><path d="M6 10.5h4M8 8.5v4M15 11.5h.2M17.5 9h.2"/></svg>
+            <span data-i18n="projectsPlayers">For players</span>
+          </h3>
+          <dl>
+            <div>
+              <dt><a href="#download">SceneZOI <span aria-hidden="true">↑</span></a></dt>
+              <dd data-i18n="projectSceneZOI">The framework behind these mods. Play synchronized scenes, adjust the speed and see the action through your Zoi’s eyes.</dd>
+            </div>
+            <div>
+              <dt><a href="https://www.patreon.com/skyrimaceanimations/posts/hzoi-public-174452155"><span data-i18n="hzoiHeading">HZoi content pack</span> <span aria-hidden="true">↗</span></a></dt>
+              <dd data-i18n="projectHZoi">Adds adult solo and paired scenes to SceneZOI, with voices, sound effects and facial expressions.</dd>
+            </div>
+            <div>
+              <dt><a href="https://acepleiades.github.io/HZoi-Gameplay/">HZoi Gameplay <span aria-hidden="true">↗</span></a></dt>
+              <dd data-i18n="projectGameplay">Invite another Zoi to an encounter or let your Zois take the initiative. Requires a compatible content pack such as HZoi.</dd>
+            </div>
+            <div>
+              <dt><a href="https://acepleiades.github.io/SceneZOI-Barrier-Protection/">SceneZOI Barrier Protection <span aria-hidden="true">↗</span></a></dt>
+              <dd data-i18n="projectBarrier">Put on or remove a condom with one click, or let AUTO handle protection as the scene changes. Requires HZoi.</dd>
+            </div>
+            <div>
+              <dt><a href="https://acepleiades.github.io/SceneZOI-Pregnancy/">SceneZOI Pregnancy <span aria-hidden="true">↗</span></a></dt>
+              <dd data-i18n="projectPregnancy">Zois can discuss protection, and unprotected sex can lead to pregnancy. Requires HZoi and Barrier Protection.</dd>
+            </div>
+          </dl>
+        </div>
+        <div>
+          <h3>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3 17 13.5-13.5a2.8 2.8 0 0 1 4 4L7 21H3v-4Zm11-11 4 4M13 21h8"/></svg>
+            <span data-i18n="projectsCreators">For creators</span>
+          </h3>
+          <dl>
+            <div>
+              <dt><a href="https://www.patreon.com/skyrimaceanimations/posts/inzoi-blender-172792014"><span data-i18n="projectBlenderTitle">Blender rigs &amp; exporter</span> <span aria-hidden="true">↗</span></a></dt>
+              <dd data-i18n="projectBlender">Animate inZOI characters in Blender and export to FBX. The post also includes the HZoi male anatomy asset for Blender and Maya.</dd>
+            </div>
+            <div>
+              <dt><a href="https://www.patreon.com/skyrimaceanimations/posts/inzoi-maya-rigs-173172317"><span data-i18n="projectMayaTitle">Maya rigs &amp; exporter</span> <span aria-hidden="true">↗</span></a></dt>
+              <dd data-i18n="projectMaya">Animate two Zois together in Maya with paired rigs, furniture references, a linking tool and an FBX exporter.</dd>
+            </div>
+            <div>
+              <dt><a href="https://github.com/acepleiades/HZoi-Reference">HZoi Reference <span aria-hidden="true">↗</span></a></dt>
+              <dd data-i18n="projectReference">Study HZoi’s scene files in a separate ModKit project. The sample uses placeholder animations and silent audio.</dd>
+            </div>
+          </dl>
+          <div class="project-library">
+            <h3 data-i18n="projectsSubscribers">For Patreon subscribers</h3>
+            <a href="https://www.patreon.com/skyrimaceanimations/posts/aal-1-0-2-175242954">Ace Animations Library (AAL) <span aria-hidden="true">↗</span></a>
+            <p data-i18n="projectLibrary">A standalone animation library for Unreal Engine. Install it separately to add new animations to HZoi.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -108,7 +168,7 @@
         <h2 data-i18n="support">Support developers</h2>
         <p data-i18n="supportDesc">SceneZOI is free. You can support individual contributors through their own pages.</p>
         <ul class="support-links">
-          <li><a href="https://discord.gg/RECvhVaRcU">OStim/SceneZOI Community Discord ↗</a></li>
+          <li><a href="https://discord.gg/RECvhVaRcU" data-i18n="discordCommunity">SceneZOI Community Discord</a></li>
           <li><a href="https://www.patreon.com/skyrimaceanimations" data-i18n="acePatreon">acenetizen on Patreon ↗</a></li>
         </ul>
       </section>
