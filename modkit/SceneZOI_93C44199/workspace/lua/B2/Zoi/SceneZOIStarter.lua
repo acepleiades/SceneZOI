@@ -1,16 +1,29 @@
 local Selection=require("SceneZOIStarter.Selection")
 local Protocol=require("SceneZOI.Protocol")
 local M={}
+local function matches_group(owner,expected)
+    if expected=='none' then
+        local empty=inzoi.FB1ZoiGroupId().Value
+        return empty~=nil and owner:GetZoiGroupId().Value==empty
+    end
+    return expected and expected:match("^[1-9]%d*$") and Protocol.id(owner:GetZoiGroupId())==expected
+end
 ---@param self table
 ---@param owner FB2Character
 ---@param kind string
 ---@param content string
 function M.on_lua_message(self,owner,kind,content)
-    if kind=='SceneZOI.API.Depart'then
+    if kind=='SceneZOI.API.Depart' or kind=='SceneZOI.API.CheckGroup'then
         local f=Protocol.unpack(content);if not f then return end
-        local ok=pcall(require('SceneZOIStarter.GroupDeparture').leave,owner)
+        local status
+        if kind=='SceneZOI.API.CheckGroup' then
+            local ok,matched=pcall(matches_group,owner,f[2])
+            status=ok and matched and 'matched' or 'error'
+        else
+            status=pcall(require('SceneZOIStarter.GroupDeparture').leave,owner) and 'ok' or 'error'
+        end
         local household=pcall(function()assert(inzoi.FB2ControllerSystem.IsPossessedHouseholdId(owner:GetHouseholdEntityId()))end)
-        inzoi.message.send_to_client(owner:GetEntityId(),'SceneZOI.API.DepartReply',Protocol.pack(f[1],ok and 'ok'or 'error',household and 'household'or 'npc'))
+        inzoi.message.send_to_client(owner:GetEntityId(),'SceneZOI.API.DepartReply',Protocol.pack(f[1],status,household and 'household'or 'npc'))
         return
     end
     if kind=='SceneZOI.FurnitureRecover'then

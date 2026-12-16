@@ -37,7 +37,7 @@ package.loaded['SceneZOI.Runtime']={actors=actors,
   API.created(row,{token=token});return token
  end,
  stop=function(code,token)stopped[#stopped+1]={code=code,token=token}end}
-local cfg,responses,events,departs={}, {}, {}, {}
+local cfg,responses,events,departs,checks={}, {}, {}, {}, {}
 inzoi={cli={execute=function(line)
  local key=line:match(' key=([%w_]+)')
  if line:find('cfg_save',1,true)then cfg[key]=line:match(' value="([^"]*)"$') or line:match(' value=(.*)');return true end
@@ -45,7 +45,8 @@ inzoi={cli={execute=function(line)
 end},message={send_to_sim=function(id,kind,content)
  if kind=='SceneZOI.API.Response'then responses[#responses+1]=J.decode(content)
  elseif kind=='SceneZOI.API.Event'then events[#events+1]=J.decode(content)
- elseif kind=='SceneZOI.API.Depart'then departs[#departs+1]={id=id.Value,token=P.unpack(content)[1]}end
+ elseif kind=='SceneZOI.API.Depart'then departs[#departs+1]={id=id.Value,token=P.unpack(content)[1]}
+ elseif kind=='SceneZOI.API.CheckGroup'then checks[id.Value]=content end
 end}}
 API=require('SceneZOI.AddonAPI');API.boot()
 local serial=0
@@ -67,6 +68,16 @@ end
 
 local r=request('get_version');assert(r.result.maximum_sessions==1 and r.result.maximum_npc_sessions==15 and r.result.features.background_sessions==1)
 assert(r.result.features.placement==1 and r.result.features.session_lifetimes==1)
+assert(r.result.features.preserve_gameplay_group==1 and r.result.features.require_ungrouped==1)
+
+-- Standard starts require the same explicit acknowledgement before the UI opens.
+assert(request('start_scene',{initiator='1',participants={'1','2'},scene_id=node.id,expected_group_id='60'}).ok)
+API.tick(.5)
+assert(checks[1] and checks[2] and #departs==0)
+API.departure_reply(a,P.pack(P.unpack(checks[1])[1],'ok','household'))
+assert(failure().code=='gameplay_group_changed' and not API.has_pending() and not Sessions.holder('2'))
+assert(not cfg.api_start or cfg.api_start=='none')
+checks={}
 
 -- The controlled Zoi is 1. Without the flag every old rule still holds.
 r=request('start_at_hub',{initiator='3',participants={'3','4'}});assert(not r.ok and r.code=='initiator_not_controlled')
@@ -147,6 +158,85 @@ r=request('start_autonomous_scene',{initiator='5',participants={'5','6'},goals={
 r=request('start_autonomous_scene',{initiator='5',participants={'5','6'},goals={{participant_id='5',task_id='nope'}}});assert(not r.ok and r.code=='task_not_found')
 r=request('start_autonomous_scene',{initiator='5',participants={'5','6'},goals={{participant_id='9',task_id='charge'}}});assert(not r.ok and r.code=='participant_not_found')
 assert(Sessions.holder('5')==nil,'A refused plan holds nothing')
+-- A shared gameplay group is an explicit start precondition, independent
+-- of the group's purpose. Run the actual B2 receiver for both participants.
+do
+ local original_path=package.path
+ package.path='modkit/SceneZOI_93C44199/workspace/lua/B2/?.lua;'..original_path
+ local receiver=require('Zoi.SceneZOIStarter')
+ package.path=original_path
+ local groups={[5]=60,[6]=60}
+ for _,who in ipairs({5,6})do
+  local person=actors[tostring(who)]
+  person.GetZoiGroupId=function()return {Value=assert(groups[who])}end
+  person.GetHouseholdEntityId=function()return {Value=who}end
+ end
+ inzoi.FB2ControllerSystem={IsPossessedHouseholdId=function(id)return id.Value==6 end}
+ inzoi.message.send_to_client=function(id,kind,content)
+  assert(kind=='SceneZOI.API.DepartReply')
+  API.departure_reply(actors[tostring(id.Value)],content)
+ end
+ local function check(who,expected)
+  local content=assert(checks[who])
+  assert(P.unpack(content)[2]==(expected or '60')and #departs==0)
+  receiver.on_lua_message({},actors[tostring(who)],'SceneZOI.API.CheckGroup',content)
+ end
+ local args={initiator='5',participants={'5','6'},start_mode='start_autonomous_scene',goals=goal}
+ for _,invalid in ipairs({false,60,'','-1','0','01','60.5','60|ok','9223372036854775808'})do
+  args.expected_group_id=invalid
+  local reply=request('validate_start',args)
+  assert(reply.ok and not reply.result.valid and reply.result.code=='invalid_request')
+  assert(not request('start_autonomous_scene',args).ok)
+ end
+ args.expected_group_id='60'
+ assert(request('validate_start',args).result.valid)
+ assert(not next(checks) and #departs==0 and not Sessions.holder('5'),'Preflight never mutates or reserves groups')
+ args.start_mode=nil
+ local before=count
+ assert(request('start_autonomous_scene',args).ok);API.tick(.5)
+ check(5);API.tick(.05);assert(count==before,'Every participant must answer')
+ check(6);API.tick(.05)
+ local token='background.'..count
+ assert(count==before+1 and started[token].has_household and groups[5]==60 and groups[6]==60)
+ Sessions.release(token);started[token]=nil
+ for _,other in ipairs({61,-1,false})do
+  checks={}
+  assert(request('start_random_scene',{initiator='5',participants={'5','6'},background=true,expected_group_id='60'}).ok)
+  API.tick(.5);check(5);groups[6]=other;check(6)
+  assert(failure().name=='session_start_failed' and failure().code=='gameplay_group_changed')
+  assert(not Sessions.holder('5') and not Sessions.holder('6') and groups[5]==60 and groups[6]==other)
+  groups[6]=60;check(6);API.tick(.05)
+  assert(count==before+1 and #departs==0,'Stale replies cannot revive a failed start or disband the group')
+ end
+ local issued,id=request('start_at_hub',{initiator='5',participants={'5','6'},background=true,expected_group_id='60'})
+ assert(issued.ok);API.tick(.5)
+ assert(request('cancel_start',{start_request_id=id}).ok);check(5);check(6);API.tick(.05)
+ assert(count==before+1 and not Sessions.holder('5') and not Sessions.holder('6'))
+ -- A participant may join a native group after an ungrouped preflight.
+ -- Verify membership at startup without ever dispatching a departure.
+ inzoi.FB1ZoiGroupId=function()return {Value=-1}end
+ groups[5],groups[6]=-1,-1
+ args.start_mode,args.expected_group_id='start_autonomous_scene','none'
+ assert(request('validate_start',args).result.valid)
+ args.start_mode=nil
+ for _,other in ipairs({61,false,-1})do
+  checks={}
+  assert(request('start_autonomous_scene',args).ok)
+  API.tick(.5);check(5,'none');groups[6]=other;check(6,'none');API.tick(.05)
+  assert(#departs==0 and groups[5]==-1 and groups[6]==other)
+  if other==-1 then
+   assert(count==before+2)
+   local current='background.'..count
+   Sessions.release(current);started[current]=nil
+  else
+   assert(count==before+1 and failure().code=='gameplay_group_changed')
+   assert(not Sessions.holder('5') and not Sessions.holder('6'))
+  end
+  groups[6]=-1
+ end
+ inzoi.FB1ZoiGroupId=nil
+ inzoi.FB2ControllerSystem,inzoi.message.send_to_client=nil,nil
+end
 r=request('validate_start',{initiator='5',participants={'5','6'},start_mode='start_autonomous_scene',goals=goal,auto_restrictions={allowed_content_ratings={'EXPLICIT'}}})
 assert(r.ok and not r.result.valid and r.result.code=='no_matching_scenes'and Sessions.holder('5')==nil)
 r=request('start_autonomous_scene',{initiator='5',participants={'5','6'},goals=goal,stages=4,stage_progress='fastest',

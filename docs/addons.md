@@ -139,15 +139,37 @@ game. See [optional animation assets](authoring.md#optional-animation-assets).
 Standard API starts require the currently controlled Zoi as initiator and roster
 member. Background and autonomous starts can use any eligible loaded initiator
 in the roster. The add-on supplies the complete roster directly. A roster of one
-Zoi starts a solo scene, the same way as the menu's Solo start. API participants
-leave gameplay groups through the same native departure helper as manual entry.
-Cancellation does not rebuild those groups.
+Zoi starts a solo scene, the same way as the menu's Solo start. By default,
+API participants leave gameplay groups through the same native departure helper
+as manual entry. Cancellation does not rebuild those groups.
 
-`accepted: true` means a start was queued, not that animation has begun. Group
-departure, controls startup, cached save recovery, participant preparation and
-furniture reservation still have to acknowledge readiness. Wait for
+`accepted: true` queues a start. SceneZOI still checks gameplay groups, starts
+the controls, checks for pending save recovery, prepares the participants
+and confirms furniture reservations. Wait for
 `session_started` or inspect status. A busy/no-match/invalid request does not
 silently substitute another scene. Startup is bounded to 15 host real seconds.
+
+### Keep a shared gameplay group
+
+If the participants belong to a native group that should stay together, check
+`get_version` for `features.preserve_gameplay_group == 1`. Pass
+`expected_group_id = tostring(owner:GetZoiGroupId().Value)` to `validate_start`
+and the matching start operation. Use a positive decimal string, such as
+`"60"`. All four add-on start operations support this option. On an older
+host, defer the invitation if leaving the group would disrupt its activity.
+
+To require every participant to stay ungrouped until startup, check for
+`features.require_ungrouped == 1` and pass `expected_group_id = "none"`.
+This protects any group a participant joins between preflight and startup.
+Omitting the field keeps the default group departure behavior.
+
+Preflight checks the field format. During startup the simulation checks every
+participant against the requested group or ungrouped state. A mismatch or
+unreadable membership fails the start with `session_start_failed` and
+`code = "gameplay_group_changed"`.
+No participant leaves a group through this check. The add-on still chooses
+the roster and must check availability before sending anyone to a venue.
+SceneZOI does not pause native events or restore interrupted actions.
 
 ## Concurrent and background sessions
 

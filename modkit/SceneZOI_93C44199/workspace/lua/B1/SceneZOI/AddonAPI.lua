@@ -73,17 +73,27 @@ local function emit_failure(row,code,message)
  Diagnostics.record(event.name,{request_id=event.request_id,addon_id=event.addon_id,code=code,
   scene_id=row.entry.node,furniture_id=row.entry.furniture,bindings=row.entry.bindings})
 end
+-- Keep this a separate message so an older simulation receiver can never
+-- interpret a membership check as permission to leave a group.
+local function group_request(row)
+ if row.expected_group_id then return 'SceneZOI.API.CheckGroup',P.pack(row.token,row.expected_group_id)end
+ return 'SceneZOI.API.Depart',P.pack(row.token)
+end
 function M.fail_start(token,reason)
- require('SceneZOI.SimulationRoute').discard('SceneZOI.API.Depart',P.pack(token))
+ local row=pending and pending.token==token and pending or background_starts[token]
+ if not row then return end
+ require('SceneZOI.SimulationRoute').discard(group_request(row))
  local Sessions=require('SceneZOI.Sessions')
- if pending and pending.token==token then
-  local row=pending;pending=nil;Sessions.release(token);pcall(cfg,'api_start','none');emit_failure(row,'start_failed',tostring(reason))
- elseif background_starts[token] then
-  local row=background_starts[token];background_starts[token]=nil;Sessions.release(token)
-  local code=tostring(reason):match('([a-z_]+)$')
-  local known={session_limit=true,participant_too_far=true}
-  emit_failure(row,known[code]and code or 'start_failed',tostring(reason))
+ local code=reason=='gameplay_group_changed'and reason or 'start_failed'
+ if row==pending then
+  pending=nil;pcall(cfg,'api_start','none')
+ else
+  background_starts[token]=nil
+  local detail=tostring(reason):match('([a-z_]+)$')
+  if detail=='session_limit'or detail=='participant_too_far'then code=detail end
  end
+ Sessions.release(token)
+ emit_failure(row,code,tostring(reason))
 end
 function M.context(token,fields)
  if not token then return nil end
@@ -106,7 +116,9 @@ function M.departure_reply(actor,content)
  local f=P.unpack(content);if not f then return end
  local row=pending and pending.token==f[1]and pending or background_starts[f[1]];if not row then return end
  local id=P.id(actor:GetEntityId());if row.departures[id]==nil then return end
- if f[2]~='ok'then M.fail_start(row.token,'Could not leave a gameplay group');return end
+ if row.expected_group_id then
+  if f[2]~='matched'then M.fail_start(row.token,'gameplay_group_changed');return end
+ elseif f[2]~='ok'then M.fail_start(row.token,'Could not leave a gameplay group');return end
  row.departures[id]=true
  if f[3]=='household'then row.has_household=true end
 end
@@ -157,7 +169,14 @@ local function find(args,data,row)
 end
 local function start(actor,req,row,data,preflight)
  local args=req.arguments
- V.fields(args,{'participants','initiator','furniture_id','furniture_pair_id','scene_id','search','session_restrictions','context','bindings','appearance','start_mode','background','placement','check_start_distance','lifetime','goals','restrictions','auto_restrictions','end_policy','post_completion_stay_seconds','skip_post_completion_stay_after_manual','task_progress_multiplier','stages','stage_progress','required_stages','stage_preferences','stage_priorities','variety_groups','auto_speed'},{'participants','initiator'})
+ V.fields(args,{'participants','initiator','furniture_id','furniture_pair_id','scene_id','search','session_restrictions','context','bindings','appearance','start_mode','background','expected_group_id','placement','check_start_distance','lifetime','goals','restrictions','auto_restrictions','end_policy','post_completion_stay_seconds','skip_post_completion_stay_after_manual','task_progress_multiplier','stages','stage_progress','required_stages','stage_preferences','stage_priorities','variety_groups','auto_speed'},{'participants','initiator'})
+ local expected=args.expected_group_id
+ if expected~=nil and expected~='none' then
+  -- Native group IDs are positive signed 64-bit integers. Keep the wire
+  -- value textual so JSON numbers cannot round an ID to a different group.
+  assert(type(expected)=='string'and expected:match('^[1-9]%d*$')and
+   (#expected<19 or #expected==19 and expected<='9223372036854775807'),'Invalid expected_group_id')
+ end
  if args.background~=nil then V.boolean(args.background)end
  if args.check_start_distance~=nil then
   assert(preflight,'check_start_distance requires validate_start');V.boolean(args.check_start_distance)
@@ -216,6 +235,7 @@ local function start(actor,req,row,data,preflight)
   furniture_pair_id=pair_id,reservation=false,assets_checked=false,startup_rechecks=true,
   route_uncertain=spec and spec.route_uncertain or nil}end
  serial=serial+1;row.token='api.'..os.time()..'.'..serial;row.age=0;row.retry=1;row.stage='depart';row.departures={}
+ row.expected_group_id=expected
  local reserved,reason=Sessions.reserve(row.token,ids,args.furniture_id,spot_ids);assert(reserved,reason)
  for _,p in ipairs(people)do row.departures[p.id]=false end
  row.entry={initiator=args.initiator,node=chosen.scene_id,bindings=chosen.bindings,furniture=args.furniture_id,furniture_pair_id=pair_id,api_token=row.token}
@@ -241,7 +261,7 @@ local function execute(actor,req,row)
   return result
  end
  -- Backward compatibility with add-ons that read maximum_sessions as the single focused session limit.
- if op=='get_version'then return {api_version=1,runtime_build=C.build,instance_id=instance,maximum_sessions=1,maximum_npc_sessions=C.max_npc_sessions,features={session_speech=1,panel_actions=1,panel_action_layouts=1,panel_action_presentation=1,participant_policy_toggle_scopes=1,panel_policy_actions=true,participant_policies=1,participant_policy_delegation=1,participant_policy_action_scope=1,participant_policy_pair_scope=1,participant_policy_player_scope=1,participant_policy_pair_default=1,stop_session_display_reason=1,partner_picker=1,partner_picker_candidate_filter=1,preflight_start_distance=1,autonomous_scenes=1,autonomous_stages=1,autonomous_stage_progress=1,autonomous_post_completion_stay=1,autonomous_stage_priorities=1,autonomous_auto_restrictions=1,autonomous_joint_goal_routes=1,autonomous_manual_completion_exit=1,autonomous_auto_speed_minimum=1,session_registry=1,event_scopes=1,background_sessions=1,placement=1,session_lifetimes=1,scene_metadata=1,scene_search=1,session_restrictions=1,events=2,explicit_bindings=1,preflight=1,furniture_discovery=1,exact_furniture_search=1,furniture_pairs=1,shared_interaction_menu=1,session_results=1,integration_leases=1,live_controls=1,presentation_overrides=1,facial_poses=1,head_attachments=1,appearance_variants=1,attachment_variant_overrides=1,attachment_variant_replace_existing=1,addon_data=1,session_start_origin=1,scene_identity=1}}end
+ if op=='get_version'then return {api_version=1,runtime_build=C.build,instance_id=instance,maximum_sessions=1,maximum_npc_sessions=C.max_npc_sessions,features={preserve_gameplay_group=1,require_ungrouped=1,session_speech=1,panel_actions=1,panel_action_layouts=1,panel_action_presentation=1,participant_policy_toggle_scopes=1,panel_policy_actions=true,participant_policies=1,participant_policy_delegation=1,participant_policy_action_scope=1,participant_policy_pair_scope=1,participant_policy_player_scope=1,participant_policy_pair_default=1,stop_session_display_reason=1,partner_picker=1,partner_picker_candidate_filter=1,preflight_start_distance=1,autonomous_scenes=1,autonomous_stages=1,autonomous_stage_progress=1,autonomous_post_completion_stay=1,autonomous_stage_priorities=1,autonomous_auto_restrictions=1,autonomous_joint_goal_routes=1,autonomous_manual_completion_exit=1,autonomous_auto_speed_minimum=1,session_registry=1,event_scopes=1,background_sessions=1,placement=1,session_lifetimes=1,scene_metadata=1,scene_search=1,session_restrictions=1,events=2,explicit_bindings=1,preflight=1,furniture_discovery=1,exact_furniture_search=1,furniture_pairs=1,shared_interaction_menu=1,session_results=1,integration_leases=1,live_controls=1,presentation_overrides=1,facial_poses=1,head_attachments=1,appearance_variants=1,attachment_variant_overrides=1,attachment_variant_replace_existing=1,addon_data=1,session_start_origin=1,scene_identity=1}}end
  if op=='open_partner_picker'then
   V.fields(args,{'candidate_ids'})
   local candidates
@@ -436,7 +456,7 @@ end
 local function depart(row)
  for id,done in pairs(row.departures)do if not done then
   local actor=runtime().actors[id];if not actor then M.fail_start(row.token,'Participant unloaded');return false end
-  require('SceneZOI.SimulationRoute').send(actor,'SceneZOI.API.Depart',P.pack(row.token))
+  require('SceneZOI.SimulationRoute').send(actor,group_request(row))
  end end
  return true
 end

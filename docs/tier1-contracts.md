@@ -173,8 +173,10 @@ published while the swap is pending carry the previously committed value.
 ## Add-on sessions and restrictions
 
 Independent B2 mods use native JSON messages through the versioned SDK. Acceptance
-queues startup; it does not bypass group departure, UI save-journal acknowledgement,
-technical eligibility or preparation. Fixed participant roles, save protection and
+queues startup. By default, participants leave their gameplay groups. Add-ons
+can [require a shared group or an ungrouped roster](addons.md#keep-a-shared-gameplay-group)
+to preserve native membership. Both paths require UI save-journal acknowledgement,
+technical eligibility and preparation. Fixed participant roles, save protection and
 normal cleanup retain the same owners as manual sessions. Only the creating
 add-on/client owns navigation and `stop_session`; a registered integration with
 interruption rights may request ordinary Exit through `request_stop`. The player
