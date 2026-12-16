@@ -37,7 +37,7 @@ package.loaded['SceneZOI.Runtime']={actors=actors,
   API.created(row,{token=token});return token
  end,
  stop=function(code,token)stopped[#stopped+1]={code=code,token=token}end}
-local cfg,responses,events,departs,checks={}, {}, {}, {}, {}
+local cfg,responses,events,checks={}, {}, {}, {}
 inzoi={cli={execute=function(line)
  local key=line:match(' key=([%w_]+)')
  if line:find('cfg_save',1,true)then cfg[key]=line:match(' value="([^"]*)"$') or line:match(' value=(.*)');return true end
@@ -45,7 +45,7 @@ inzoi={cli={execute=function(line)
 end},message={send_to_sim=function(id,kind,content)
  if kind=='SceneZOI.API.Response'then responses[#responses+1]=J.decode(content)
  elseif kind=='SceneZOI.API.Event'then events[#events+1]=J.decode(content)
- elseif kind=='SceneZOI.API.Depart'then departs[#departs+1]={id=id.Value,token=P.unpack(content)[1]}
+ elseif kind=='SceneZOI.API.Depart'then error('Session startup must never ask a Zoi to leave a group')
  elseif kind=='SceneZOI.API.CheckGroup'then checks[id.Value]=content end
 end}}
 API=require('SceneZOI.AddonAPI');API.boot()
@@ -55,9 +55,14 @@ local function request(op,args,addon,client)
  API.receive(a,J.encode({api_version=1,addon_id=addon or 'test.addon',client_id=client or 'test.client',request_id='r'..serial,operation=op,arguments=args or {}}))
  return responses[#responses],'r'..serial
 end
-local function depart(kind)
- local rows=departs;departs={}
- for _,row in ipairs(rows)do API.departure_reply(actors[tostring(row.id)],P.pack(row.token,'ok',kind or 'npc'))end
+local function replyToChecks(householdMember)
+ local rows=checks;checks={}
+ assert(next(rows),'Expected a group check')
+ for who,packet in pairs(rows)do
+  local fields=P.unpack(packet)
+  assert(fields[2]=='any','Ordinary starts must accept each native group independently')
+  API.group_reply(actors[tostring(who)],P.pack(fields[1],'matched',who==householdMember and 'household' or 'npc'))
+ end
 end
 local function failure()return events[#events].event end
 local NPC={initiator='3',participants={'3','4'},background=true}
@@ -69,12 +74,13 @@ end
 local r=request('get_version');assert(r.result.maximum_sessions==1 and r.result.maximum_npc_sessions==15 and r.result.features.background_sessions==1)
 assert(r.result.features.placement==1 and r.result.features.session_lifetimes==1)
 assert(r.result.features.preserve_gameplay_group==1 and r.result.features.require_ungrouped==1)
+assert(r.result.features.preserve_groups_by_default==1)
 
 -- Standard starts require the same explicit acknowledgement before the UI opens.
 assert(request('start_scene',{initiator='1',participants={'1','2'},scene_id=node.id,expected_group_id='60'}).ok)
 API.tick(.5)
-assert(checks[1] and checks[2] and #departs==0)
-API.departure_reply(a,P.pack(P.unpack(checks[1])[1],'ok','household'))
+assert(checks[1] and checks[2])
+API.group_reply(a,P.pack(P.unpack(checks[1])[1],'ok','household'))
 assert(failure().code=='gameplay_group_changed' and not API.has_pending() and not Sessions.holder('2'))
 assert(not cfg.api_start or cfg.api_start=='none')
 checks={}
@@ -89,8 +95,8 @@ r=start({context={purpose='test'}});assert(r.ok and r.result.accepted)
 assert(Sessions.holder('3')and Sessions.holder('4'),'The roster is held from the moment the start is accepted')
 assert(not cfg.api_start or cfg.api_start=='none','A background start never goes through the panel')
 API.tick(.5)
-assert(#departs==2,'Participants first leave their gameplay groups')
-depart('npc');API.tick(.05)
+assert(checks[3] and checks[4] and not next(started),'Both participants must report household status')
+replyToChecks();API.tick(.05)
 local row=started['background.1'];assert(row and row.entry.initiator=='3'and row.entry.node=='test.hub'and row.context.purpose=='test')
 assert(not row.has_household,'Two NPCs make an NPC-only scene')
 assert(row.placement.max_start_distance_cm==1500 and row.placement.exit=='restore'and row.lifetime.deadline_seconds==600,'Unset placement and lifetime take bounded defaults')
@@ -103,15 +109,15 @@ local second_request=responses[#responses].request_id
 r=request('start_at_hub',{initiator='5',participants={'5','6'},background=true});assert(not r.ok and r.code=='participant_busy')
 -- Cancelling a start frees its roster.
 r=request('cancel_start',{start_request_id=second_request});assert(r.ok and Sessions.holder('5')==nil and failure().name=='session_start_failed')
-departs={}
+checks={}
 
 -- A household member anywhere in the roster takes the scene out of the NPC-only count.
-r=request('start_at_hub',{initiator='5',participants={'5','6'},background=true});assert(r.ok);API.tick(.5);depart('household');API.tick(.05)
+r=request('start_at_hub',{initiator='5',participants={'5','6'},background=true});assert(r.ok);API.tick(.5);replyToChecks(6);API.tick(.05)
 assert(started['background.2'].has_household==true)
 Sessions.release('background.2');started['background.2']=nil
 
 -- Placement and lifetime are explicit, bounded and validated.
-r=request('start_at_hub',{initiator='5',participants={'5','6'},background=true,placement={max_start_distance_m=5,exit='stay'},lifetime={lease_seconds=30}});assert(r.ok);API.tick(.5);depart();API.tick(.05)
+r=request('start_at_hub',{initiator='5',participants={'5','6'},background=true,placement={max_start_distance_m=5,exit='stay'},lifetime={lease_seconds=30}});assert(r.ok);API.tick(.5);replyToChecks();API.tick(.05)
 assert(started['background.3'].placement.max_start_distance_cm==500 and started['background.3'].placement.exit=='stay'and started['background.3'].lifetime.lease_seconds==30)
 Sessions.release('background.3');started['background.3']=nil
 local function refused(args)local out=request('start_at_hub',args);assert(not out.ok and out.code=='invalid_request');assert(Sessions.holder('5')==nil,'A refused start holds nothing')end
@@ -126,19 +132,19 @@ too_far=true;r=request('start_at_hub',{initiator='5',participants={'5','6'},back
 
 -- The NPC-only cap is found once the roster is known: reported as a failed start, with the roster freed.
 limit=true
-r=request('start_at_hub',{initiator='5',participants={'5','6'},background=true});assert(r.ok);API.tick(.5);depart();API.tick(.05)
+r=request('start_at_hub',{initiator='5',participants={'5','6'},background=true});assert(r.ok);API.tick(.5);replyToChecks();API.tick(.05)
 assert(failure().name=='session_start_failed'and failure().code=='session_limit'and Sessions.holder('5')==nil)
 limit=false
 
 -- A Zoi that never answers does not hold its roster forever.
 r=request('start_at_hub',{initiator='5',participants={'5','6'},background=true});assert(r.ok);API.tick(16);assert(failure().code=='start_failed'and Sessions.holder('5')==nil)
-departs={}
+checks={}
 
 -- A Zoi that left mid-start fails the start rather than wedging it.
 r=request('start_at_hub',{initiator='5',participants={'5','6'},background=true});assert(r.ok)
 actors['6']=nil;API.tick(.5);actors['6']=f
 assert(failure().code=='start_failed'and Sessions.holder('5')==nil)
-departs={}
+checks={}
 
 -- Sessions are addressed by id, and only their owner steers them.
 r=request('get_session',{session_id='background.1'});assert(r.ok and r.result.session.id=='background.1')
@@ -165,7 +171,14 @@ do
  package.path='modkit/SceneZOI_93C44199/workspace/lua/B2/?.lua;'..original_path
  local receiver=require('Zoi.SceneZOIStarter')
  package.path=original_path
- local groups={[5]=60,[6]=60}
+ local groups={[5]=60,[6]=60,[7]=60}
+ local mutations=0
+ local function mutate()mutations=mutations+1 end
+ inzoi.FB1ZoiGroupId=function()return {Value=-1}end
+ inzoi.getB2Manager=function(name)
+  assert(name=='FB2ZoiGroupManager')
+  return {RemoveZoiGroupMember=mutate,BreakZoiGroup=mutate}
+ end
  for _,who in ipairs({5,6})do
   local person=actors[tostring(who)]
   person.GetZoiGroupId=function()return {Value=assert(groups[who])}end
@@ -173,16 +186,16 @@ do
  end
  inzoi.FB2ControllerSystem={IsPossessedHouseholdId=function(id)return id.Value==6 end}
  inzoi.message.send_to_client=function(id,kind,content)
-  assert(kind=='SceneZOI.API.DepartReply')
-  API.departure_reply(actors[tostring(id.Value)],content)
+  assert(kind=='SceneZOI.API.GroupReply')
+  require('Zoi.SceneZOI').on_lua_message({},actors[tostring(id.Value)],kind,content)
  end
  local function check(who,expected)
   local content=assert(checks[who])
-  assert(P.unpack(content)[2]==(expected or '60')and #departs==0)
+  assert(P.unpack(content)[2]==(expected or '60'))
   receiver.on_lua_message({},actors[tostring(who)],'SceneZOI.API.CheckGroup',content)
  end
  local args={initiator='5',participants={'5','6'},start_mode='start_autonomous_scene',goals=goal}
- for _,invalid in ipairs({false,60,'','-1','0','01','60.5','60|ok','9223372036854775808'})do
+ for _,invalid in ipairs({false,60,'','any','-1','0','01','60.5','60|ok','9223372036854775808'})do
   args.expected_group_id=invalid
   local reply=request('validate_start',args)
   assert(reply.ok and not reply.result.valid and reply.result.code=='invalid_request')
@@ -190,7 +203,7 @@ do
  end
  args.expected_group_id='60'
  assert(request('validate_start',args).result.valid)
- assert(not next(checks) and #departs==0 and not Sessions.holder('5'),'Preflight never mutates or reserves groups')
+ assert(not next(checks) and not Sessions.holder('5'),'Preflight never mutates or reserves groups')
  args.start_mode=nil
  local before=count
  assert(request('start_autonomous_scene',args).ok);API.tick(.5)
@@ -206,7 +219,7 @@ do
   assert(failure().name=='session_start_failed' and failure().code=='gameplay_group_changed')
   assert(not Sessions.holder('5') and not Sessions.holder('6') and groups[5]==60 and groups[6]==other)
   groups[6]=60;check(6);API.tick(.05)
-  assert(count==before+1 and #departs==0,'Stale replies cannot revive a failed start or disband the group')
+  assert(count==before+1,'Stale replies cannot revive a failed start or disband the group')
  end
  local issued,id=request('start_at_hub',{initiator='5',participants={'5','6'},background=true,expected_group_id='60'})
  assert(issued.ok);API.tick(.5)
@@ -214,7 +227,6 @@ do
  assert(count==before+1 and not Sessions.holder('5') and not Sessions.holder('6'))
  -- A participant may join a native group after an ungrouped preflight.
  -- Verify membership at startup without ever dispatching a departure.
- inzoi.FB1ZoiGroupId=function()return {Value=-1}end
  groups[5],groups[6]=-1,-1
  args.start_mode,args.expected_group_id='start_autonomous_scene','none'
  assert(request('validate_start',args).result.valid)
@@ -223,7 +235,7 @@ do
   checks={}
   assert(request('start_autonomous_scene',args).ok)
   API.tick(.5);check(5,'none');groups[6]=other;check(6,'none');API.tick(.05)
-  assert(#departs==0 and groups[5]==-1 and groups[6]==other)
+  assert(groups[5]==-1 and groups[6]==other)
   if other==-1 then
    assert(count==before+2)
    local current='background.'..count
@@ -234,7 +246,35 @@ do
   end
   groups[6]=-1
  end
- inzoi.FB1ZoiGroupId=nil
+ -- Run both halves of the protocol for shared, separate, mixed and empty groups.
+ -- The other group member (7) never participates in the scene.
+ args.expected_group_id=nil
+ for _,pair in ipairs({{60,60},{60,61},{60,-1},{-1,60},{-1,-1}})do
+  checks={}
+  groups[5],groups[6]=pair[1],pair[2]
+  local n=count
+  assert(request('start_autonomous_scene',args).ok)
+  API.tick(.5)
+  check(6,'any');API.tick(.05);assert(n==count)
+  check(5,'any');API.tick(.05)
+  local current='background.'..count
+  assert(count==n+1 and started[current].has_household and not Sessions.holder('7'))
+  assert(request('stop_session',{session_id=current}).ok and stopped[#stopped].token==current)
+  Sessions.release(current);started[current]=nil
+  assert(mutations==0 and groups[5]==pair[1] and groups[6]==pair[2] and groups[7]==60)
+ end
+ -- Cancellation after one reply must discard the remaining acknowledgement.
+ checks={}
+ groups[5],groups[6]=60,61
+ local n=count
+ local pending,key=request('start_autonomous_scene',args)
+ assert(pending.ok);API.tick(.5);check(5,'any')
+ assert(request('cancel_start',{start_request_id=key}).ok)
+ check(6,'any');API.tick(.05)
+ assert(n==count and not Sessions.holder('5') and not Sessions.holder('6'))
+ assert(mutations==0 and groups[5]==60 and groups[6]==61 and groups[7]==60)
+ checks={}
+ inzoi.FB1ZoiGroupId,inzoi.getB2Manager=nil,nil
  inzoi.FB2ControllerSystem,inzoi.message.send_to_client=nil,nil
 end
 r=request('validate_start',{initiator='5',participants={'5','6'},start_mode='start_autonomous_scene',goals=goal,auto_restrictions={allowed_content_ratings={'EXPLICIT'}}})
@@ -244,7 +284,7 @@ r=request('start_autonomous_scene',{initiator='5',participants={'5','6'},goals=g
  stage_priorities={{stage=1,matches={{allowed_content_ratings={'GENERAL'}}}}},variety_groups={['test.hub']='test.rest'},
  post_completion_stay_seconds=6,skip_post_completion_stay_after_manual=true,context={purpose='test'}})
 assert(r.ok and r.result.autonomous==true and r.result.stages==4 and r.result.scene_id=='test.hub')
-API.tick(.5);depart();API.tick(.05)
+API.tick(.5);replyToChecks();API.tick(.05)
 local planned=started['background.'..count];assert(planned.plan.goals[1].task_id=='charge'and planned.plan.end_policy.type=='goals'and planned.context.purpose=='test')
 assert(planned.plan.stage_progress=='fastest')
 assert(planned.plan.stage_priorities[1].matches[1].allowed_content_ratings[1]=='GENERAL')
@@ -254,21 +294,36 @@ assert(planned.plan.auto_restrictions.allowed_content_ratings[2]=='SUGGESTIVE'an
 assert(planned.lifetime.deadline_seconds==600,'Goals use the ordinary background safety deadline')
 Sessions.release('background.'..count);started['background.'..count]=nil
 -- A timed plan is not cut short by the default deadline, and the deadline still has a ceiling.
-r=request('start_autonomous_scene',{initiator='5',participants={'5','6'},end_policy={type='duration',seconds=6000}});assert(r.ok);API.tick(.5);depart();API.tick(.05)
+r=request('start_autonomous_scene',{initiator='5',participants={'5','6'},end_policy={type='duration',seconds=6000}});assert(r.ok);API.tick(.5);replyToChecks();API.tick(.05)
 assert(started['background.'..count].lifetime.deadline_seconds==7200)
 Sessions.release('background.'..count);started['background.'..count]=nil
 -- An explicit deadline is passed through to the runtime.
-r=request('start_scene',{initiator='5',participants={'5','6'},background=true,scene_id='test.hub',lifetime={deadline_seconds=900}});assert(r.ok);API.tick(.5);depart();API.tick(.05)
+r=request('start_scene',{initiator='5',participants={'5','6'},background=true,scene_id='test.hub',lifetime={deadline_seconds=900}});assert(r.ok);API.tick(.5);replyToChecks();API.tick(.05)
 assert(started['background.'..count].lifetime.deadline_seconds==900)
 Sessions.release('background.'..count);started['background.'..count]=nil
 -- The NPC-only picker uses the same background deadline and allows longer placement distance.
-local picked=API.start_from_picker({GetEntityId=function()return {Value=5}end},{'5','6'},{node='test.hub'},nil);assert(picked.accepted);API.tick(.5);depart();API.tick(.05)
+checks={}
+local picked=API.start_from_picker({GetEntityId=function()return {Value=5}end},{'5','6'},{node='test.hub'},nil,nil,{'42','none'})
+assert(picked.accepted);API.tick(.5)
+assert(P.unpack(checks[5])[2]=='42' and P.unpack(checks[6])[2]=='none')
+for id,packet in pairs(checks)do API.group_reply(actors[tostring(id)],P.pack(P.unpack(packet)[1],'matched','npc'))end
+API.tick(.05)
 assert(started['background.'..count].lifetime.deadline_seconds==600 and started['background.'..count].placement.max_start_distance_cm==10000)
 assert(started['background.'..count].from_picker==true)
 Sessions.release('background.'..count);started['background.'..count]=nil
+local previous=package.loaded['SceneZOI.Localization']
+local notice
+package.loaded['SceneZOI.Localization']={toast=function(text)notice=text end}
+checks={}
+assert(API.start_from_picker(actors['5'],{'5','6'},{node='test.hub'},nil,nil,{'42','none'}).accepted)
+API.tick(.5)
+API.group_reply(actors['5'],P.pack(P.unpack(checks[5])[1],'error','npc'))
+assert(notice=='A selected Zoi is no longer available. Please choose again.')
+assert(not Sessions.holder('5') and not Sessions.holder('6'))
+package.loaded['SceneZOI.Localization']=previous
 local named_picker=request('start_scene',{initiator='5',participants={'5','6'},scene_id='test.hub',background=true,
  context={source='manual_picker'}},'scenezoi.picker','picker')
-assert(named_picker.ok);API.tick(.5);depart();API.tick(.05)
+assert(named_picker.ok);API.tick(.5);replyToChecks();API.tick(.05)
 assert(started['background.'..count].from_picker==nil,'An add-on ID and context cannot impersonate the picker route')
 Sessions.release('background.'..count);started['background.'..count]=nil
 local distance_check={initiator='5',participants={'5','6'},start_mode='start_autonomous_scene',goals=goal}
@@ -382,4 +437,4 @@ includes(traces[#traces],'addon_id=other.addon','operation=get_session','request
 for index=2,#traces do assert(trace_sequence(traces[index])==trace_sequence(traces[index-1])+1)end
 for key in pairs(cfg)do assert(not key:match('^api_trace_'),'API traces must not create page files')end
 
-print('Background API passed: opt-in flag, old contract unchanged, reservations, departures, household detection, placement and lifetime validation, distance, cap, timeouts and addressing by id.')
+print('Background API passed: opt-in flag, reservations, native group preservation, household detection, placement and lifetime validation, distance, cap, timeouts and addressing by id.')

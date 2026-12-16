@@ -15,6 +15,9 @@ async function poll(){timers[0]();for(let i=0;i<12;i++)await Promise.resolve();}
  raw=frame([row]);await poll();assert.equal(tray.width(),142);assert.deepEqual(Array.from(tray.bounds()),[430,200,132,410]);
  const el=elements['scene-tasks'];assert.match(el.innerHTML,/50%/);assert.match(el.innerHTML,/Alice &lt;Zoi>/);assert.match(el.innerHTML,/d="M 43 6.88 A 36.12 36.12 0 0 1 43.0000 79.1200"/);
  assert(!el.innerHTML.includes('stroke-dasharray'));
+ assert(el.innerHTML.includes('fill="#ffffff" stroke="#bfbfbf"') && el.innerHTML.includes('color:#222222'),'Dark custom text retains a readable background');
+ raw=frame([{...row,text_color:'#ffffff'}],2);await poll();
+ assert(el.innerHTML.includes('fill="none" stroke="#bfbfbf"'),'Light text uses the panel as its background');
  for(const [percent,end]of [[0,null],[25,'79.1200 43.0000'],[75,'6.8800 43.0000'],[99,'40.7310 6.9513'],[100,null]]){
    raw=frame([{...row,percent,value:percent*.9}],10+percent);await poll();
    if(percent===0)assert(!el.innerHTML.includes('<path'),'Zero has only gray track');

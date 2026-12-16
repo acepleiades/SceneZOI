@@ -73,16 +73,17 @@ local function emit_failure(row,code,message)
  Diagnostics.record(event.name,{request_id=event.request_id,addon_id=event.addon_id,code=code,
   scene_id=row.entry.node,furniture_id=row.entry.furniture,bindings=row.entry.bindings})
 end
--- Keep this a separate message so an older simulation receiver can never
--- interpret a membership check as permission to leave a group.
-local function group_request(row)
- if row.expected_group_id then return 'SceneZOI.API.CheckGroup',P.pack(row.token,row.expected_group_id)end
- return 'SceneZOI.API.Depart',P.pack(row.token)
+-- All starts classify household/NPC participants without altering gameplay groups.
+-- A caller can additionally require a specific membership at startup.
+local function group_request(row,id)
+ local expected=row.expected_group_id or 'any'
+ if row.from_picker then expected=assert(row.picker_groups[id])end
+ return 'SceneZOI.API.CheckGroup',P.pack(row.token,expected)
 end
 function M.fail_start(token,reason)
  local row=pending and pending.token==token and pending or background_starts[token]
  if not row then return end
- require('SceneZOI.SimulationRoute').discard(group_request(row))
+ for id in pairs(row.group_checks)do require('SceneZOI.SimulationRoute').discard(group_request(row,id)) end
  local Sessions=require('SceneZOI.Sessions')
  local code=reason=='gameplay_group_changed'and reason or 'start_failed'
  if row==pending then
@@ -93,6 +94,12 @@ function M.fail_start(token,reason)
   if detail=='session_limit'or detail=='participant_too_far'then code=detail end
  end
  Sessions.release(token)
+ if row.from_picker then
+  -- Debug starts have no gameplay add-on listening for this failure event.
+  local unavailable=reason=='Participant unloaded' or code=='participant_too_far' or code=='gameplay_group_changed'
+  pcall(require('SceneZOI.Localization').toast,unavailable and 'A selected Zoi is no longer available. Please choose again.'
+    or 'Session entry failed. The diagnostic records contain the reason.')
+ end
  emit_failure(row,code,tostring(reason))
 end
 function M.context(token,fields)
@@ -112,14 +119,12 @@ function M.created(row,current)
  if pending==row then pending=nil;pcall(cfg,'api_start','none')end
 end
 function M.has_pending()return pending~=nil end
-function M.departure_reply(actor,content)
+function M.group_reply(actor,content)
  local f=P.unpack(content);if not f then return end
  local row=pending and pending.token==f[1]and pending or background_starts[f[1]];if not row then return end
- local id=P.id(actor:GetEntityId());if row.departures[id]==nil then return end
- if row.expected_group_id then
-  if f[2]~='matched'then M.fail_start(row.token,'gameplay_group_changed');return end
- elseif f[2]~='ok'then M.fail_start(row.token,'Could not leave a gameplay group');return end
- row.departures[id]=true
+ local id=P.id(actor:GetEntityId());if row.group_checks[id]~=false then return end
+ if f[2]~='matched'then M.fail_start(row.token,'gameplay_group_changed');return end
+ row.group_checks[id]=true
  if f[3]=='household'then row.has_household=true end
 end
 local function owned(req)
@@ -234,10 +239,10 @@ local function start(actor,req,row,data,preflight)
   anchor_participant_id=chosen.bindings[data.nodes[chosen.scene_id].anchor_participant],
   furniture_pair_id=pair_id,reservation=false,assets_checked=false,startup_rechecks=true,
   route_uncertain=spec and spec.route_uncertain or nil}end
- serial=serial+1;row.token='api.'..os.time()..'.'..serial;row.age=0;row.retry=1;row.stage='depart';row.departures={}
+ serial=serial+1;row.token='api.'..os.time()..'.'..serial;row.age=0;row.retry=1;row.stage='checking_groups';row.group_checks={}
  row.expected_group_id=expected
  local reserved,reason=Sessions.reserve(row.token,ids,args.furniture_id,spot_ids);assert(reserved,reason)
- for _,p in ipairs(people)do row.departures[p.id]=false end
+ for _,p in ipairs(people)do row.group_checks[p.id]=false end
  row.entry={initiator=args.initiator,node=chosen.scene_id,bindings=chosen.bindings,furniture=args.furniture_id,furniture_pair_id=pair_id,api_token=row.token}
  row.restrictions=restrictions;row.context=V.copy(args.context);row.appearance=selections;row.status={phase='accepted',scene_id=chosen.scene_id}
  row.placement,row.lifetime,row.plan=placement,lifetime,spec
@@ -261,7 +266,32 @@ local function execute(actor,req,row)
   return result
  end
  -- Backward compatibility with add-ons that read maximum_sessions as the single focused session limit.
- if op=='get_version'then return {api_version=1,runtime_build=C.build,instance_id=instance,maximum_sessions=1,maximum_npc_sessions=C.max_npc_sessions,features={preserve_gameplay_group=1,require_ungrouped=1,session_speech=1,panel_actions=1,panel_action_layouts=1,panel_action_presentation=1,participant_policy_toggle_scopes=1,panel_policy_actions=true,participant_policies=1,participant_policy_delegation=1,participant_policy_action_scope=1,participant_policy_pair_scope=1,participant_policy_player_scope=1,participant_policy_pair_default=1,stop_session_display_reason=1,partner_picker=1,partner_picker_candidate_filter=1,preflight_start_distance=1,autonomous_scenes=1,autonomous_stages=1,autonomous_stage_progress=1,autonomous_post_completion_stay=1,autonomous_stage_priorities=1,autonomous_auto_restrictions=1,autonomous_joint_goal_routes=1,autonomous_manual_completion_exit=1,autonomous_auto_speed_minimum=1,session_registry=1,event_scopes=1,background_sessions=1,placement=1,session_lifetimes=1,scene_metadata=1,scene_search=1,session_restrictions=1,events=2,explicit_bindings=1,preflight=1,furniture_discovery=1,exact_furniture_search=1,furniture_pairs=1,shared_interaction_menu=1,session_results=1,integration_leases=1,live_controls=1,presentation_overrides=1,facial_poses=1,head_attachments=1,appearance_variants=1,attachment_variant_overrides=1,attachment_variant_replace_existing=1,addon_data=1,session_start_origin=1,scene_identity=1}}end
+ if op=='get_version'then return {api_version=1,runtime_build=C.build,instance_id=instance,maximum_sessions=1,maximum_npc_sessions=C.max_npc_sessions,features={participant_picker=1,participant_picker_proximity=1,preserve_gameplay_group=1,preserve_groups_by_default=1,require_ungrouped=1,session_speech=1,panel_actions=1,panel_action_layouts=1,panel_action_presentation=1,participant_policy_toggle_scopes=1,panel_policy_actions=true,participant_policies=1,participant_policy_delegation=1,participant_policy_action_scope=1,participant_policy_pair_scope=1,participant_policy_player_scope=1,participant_policy_pair_default=1,stop_session_display_reason=1,partner_picker=1,partner_picker_candidate_filter=1,preflight_start_distance=1,autonomous_scenes=1,autonomous_stages=1,autonomous_stage_progress=1,autonomous_post_completion_stay=1,autonomous_stage_priorities=1,autonomous_auto_restrictions=1,autonomous_joint_goal_routes=1,autonomous_manual_completion_exit=1,autonomous_auto_speed_minimum=1,session_registry=1,event_scopes=1,background_sessions=1,placement=1,session_lifetimes=1,scene_metadata=1,scene_search=1,session_restrictions=1,events=2,explicit_bindings=1,preflight=1,furniture_discovery=1,exact_furniture_search=1,furniture_pairs=1,shared_interaction_menu=1,session_results=1,integration_leases=1,live_controls=1,presentation_overrides=1,facial_poses=1,head_attachments=1,appearance_variants=1,attachment_variant_overrides=1,attachment_variant_replace_existing=1,addon_data=1,session_start_origin=1,scene_identity=1}}end
+ if op=='open_participant_picker'then
+  local viewer=P.id(actor:GetEntityId())
+  assert(require('SceneZOI.Controller').controlled_id(runtime().actors)==viewer,'initiator_not_controlled')
+  assert(not pending and not runtime().is_active(),'session_already_running')
+  local options=require('SceneZOIStarter.PickerRules').request(args,viewer)
+  local function finished(result)
+   if not row.picker then return end
+   row.picker=nil
+   result.name='participant_picker_finished'
+   result.request_id=req.request_id
+   row.status={phase='completed',result=result}
+   deliver(actor,'SceneZOI.API.Event',{api_version=1,instance_id=instance,addon_id=req.addon_id,client_id=req.client_id,event=result})
+  end
+  row.picker=require('SceneZOIStarter.Entry').open_picker(actor,options,finished)
+  row.status={phase='picking'}
+  return {accepted=true}
+ end
+ if op=='cancel_participant_picker'then
+  V.fields(args,{'picker_request_id'},{'picker_request_id'})
+  local k=V.copy(req);k.request_id=V.id(args.picker_request_id)
+  local target=cache[key(k,P.id(actor:GetEntityId()))]
+  assert(target and target.picker,'request_not_found')
+  require('SceneZOIStarter.Entry').cancel_picker(target.picker)
+  return {cancelled=true}
+ end
  if op=='open_partner_picker'then
   V.fields(args,{'candidate_ids'})
   local candidates
@@ -386,7 +416,7 @@ function M.receive(actor,content)
   known.participant_policy_unavailable,known.participant_policy_conflict=true,true
   local candidate=message:match('([a-z_]+)$')
   response.code=known[candidate]and candidate or 'invalid_request'
-  if req.operation=='open_partner_picker'and candidate=='game_paused'then
+  if (req.operation=='open_partner_picker' or req.operation=='open_participant_picker') and candidate=='game_paused'then
    response.code='game_paused';response.message=require('SceneZOI.Localization').text('Paused with the game clock')
   end
   if message:find('Scene is restricted for this session',1,true)then response.code='scene_restricted'end
@@ -394,7 +424,8 @@ function M.receive(actor,content)
  row.response=response;cache[k]=row;order[#order+1]=k;latest[request_key(req)]=row
  while #order>256 do
   local oldest=table.remove(order,1);local gone=cache[oldest]
-  if gone and(not pending or pending~=gone)then
+  if gone and gone.picker then order[#order+1]=oldest
+  elseif gone and(not pending or pending~=gone)then
    cache[oldest]=nil
    if latest[request_key(gone.req)]==gone then latest[request_key(gone.req)]=nil end
   end
@@ -404,10 +435,17 @@ function M.receive(actor,content)
 end
 -- Bounded on purpose: anything without a player panel needs a finite life.
 -- The picker with the controlled Zoi unselected: the background path an add-on uses, nobody to answer to.
-function M.start_from_picker(actor,ids,chosen,furniture,pair_id)
+function M.start_from_picker(actor,ids,chosen,furniture,pair_id,groups)
+ -- Check each membership observed at confirmation. The participants can belong to different groups.
+ local expected={}
+ for i,id in ipairs(ids)do
+  local value=groups and groups[i]
+  assert(value=='none' or type(value)=='string' and value:match('^[1-9]%d*$'),'Invalid picker membership')
+  expected[id]=value
+ end
  local req={api_version=1,addon_id='scenezoi.picker',client_id='picker',request_id='picker.'..os.time()..'.'..math.random(1,1073741823),operation='start_scene',
-  arguments={participants=J.array(ids),initiator=ids[1],background=true,scene_id=chosen.node,furniture_id=furniture,furniture_pair_id=pair_id,placement={max_start_distance_m=100}}}
- return start(actor,req,{req=req,actor=actor,origin_id=ids[1],from_picker=true},Catalog.get_snapshot())
+  arguments={participants=J.array(ids),initiator=ids[1],background=true,scene_id=chosen.node,bindings=chosen.bindings,furniture_id=furniture,furniture_pair_id=pair_id,placement={max_start_distance_m=100}}}
+ return start(actor,req,{req=req,actor=actor,origin_id=ids[1],from_picker=true,picker_groups=expected},Catalog.get_snapshot())
 end
 function M.placement(value)
  local out={max_start_distance_cm=C.background_max_start_distance_cm,exit='restore'}
@@ -453,10 +491,14 @@ function M.boot()
  end)
  return instance
 end
-local function depart(row)
- for id,done in pairs(row.departures)do if not done then
+local function groups_ready(row)
+ for _,done in pairs(row.group_checks)do if not done then return false end end
+ return true
+end
+local function check_groups(row)
+ for id,done in pairs(row.group_checks)do if not done then
   local actor=runtime().actors[id];if not actor then M.fail_start(row.token,'Participant unloaded');return false end
-  require('SceneZOI.SimulationRoute').send(actor,group_request(row))
+  require('SceneZOI.SimulationRoute').send(actor,group_request(row,id))
  end end
  return true
 end
@@ -466,11 +508,10 @@ local function update_background(dt)
   row.age=row.age+dt;row.retry=row.retry+dt
   if row.age>15 then M.fail_start(row.token,'Start bridge timed out')
   else
-   local all=true;for _,done in pairs(row.departures)do if not done then all=false end end
-   if all then
+   if groups_ready(row)then
     local ok,err=pcall(runtime().start_background,row)
     if not ok then M.fail_start(row.token,err)end
-   elseif row.retry>=.5 then row.retry=0;depart(row)end
+   elseif row.retry>=.5 then row.retry=0;check_groups(row)end
   end
  end
 end
@@ -480,12 +521,11 @@ local function update(dt)
  local row=pending;row.age=row.age+math.max(tonumber(dt)or 0,0);row.retry=row.retry+math.max(tonumber(dt)or 0,0)
  if row.age>15 then M.fail_start(row.token,'Start bridge timed out');return end
  if runtime().snapshot()then M.fail_start(row.token,'Another session started');return end
- if row.stage=='depart'then
-  local all=true;for _,done in pairs(row.departures)do if not done then all=false end end
-  if all then row.stage='ui';cfg('api_start',P.encode(J.encode({token=row.token,entry=row.entry})))
+ if row.stage=='checking_groups'then
+  if groups_ready(row)then row.stage='ui';cfg('api_start',P.encode(J.encode({token=row.token,entry=row.entry})))
   elseif row.retry>=.5 then
    row.retry=0
-   depart(row)
+   check_groups(row)
   end
  elseif row.stage=='ui'then
   local raw=cfg('api_start_result');local encoded=raw and raw:match('([0-9a-f]+)')

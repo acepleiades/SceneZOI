@@ -105,7 +105,7 @@ async function run(){
  quietFault.hostReads=1;quiet.advanceTime(1000);await quiet.poll();
  const afterRejection=quiet.reads.length;quiet.advanceTime(200);await quiet.poll();
  assert.deepEqual(quiet.reads.slice(afterRejection),['selection_request'],'Throttling must not increase active picker readiness polling');
- const failed=await boot(fixture());await failed.activate();await failed.poll();failed.set('error','departure_failed');await failed.poll();await flush();assert.equal(failed.starts.length,0);assert.equal(failed.declines.length,1);
+ const failed=await boot(fixture());await failed.activate();await failed.poll();failed.set('error','gameplay_group_changed');await failed.poll();await flush();assert.equal(failed.starts.length,0);assert.equal(failed.declines.length,1);
  const solo=await boot(fixture());await solo.activate();await solo.poll();
  solo.set('selected','1','other.hub','solo:1','none','none','solo');await solo.poll();await flush();
  assert.equal(solo.starts[0].solo_launcher,true,'Carry the default launcher mode to Start');
@@ -141,6 +141,6 @@ async function run(){
   const f=await boot(fixture());await f.activate();await f.poll();f.set('selected',ids);await f.poll();await flush();assert.equal(f.starts.length,0,ids);
  }
  for(const [ids,roles] of [['1','solo:1'],['1+2','first:1+second:2'],['3+4','first:3+second:4'],['1+3+4','one:1+two:3+three:4'],['1+2+3','one:1+two:2+three:3']]){const f=await boot(fixture(ids[0]));await f.activate();await flush();await f.poll();f.set('selected',ids,'other.hub',roles);await f.poll();await flush();assert.equal(f.starts.length,1);assert.equal(f.starts[0].node,'other.hub');assert.equal(f.starts[0].solo_launcher,false);}
- console.log('Demo entry passed: separate launcher/receiver, eight single native activations, discovered MF/MM/FF/MFF/MMF roles accepted; unavailable scenes declined, self-only preflight, busy guard/departure failure, stale boot request and cancellation.');
+ console.log('Demo entry passed: separate launcher/receiver, eight single native activations, discovered MF/MM/FF/MFF/MMF roles accepted; unavailable scenes declined, self-only preflight, busy guard/group change, stale boot request and cancellation.');
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

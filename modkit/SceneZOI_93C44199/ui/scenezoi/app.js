@@ -192,7 +192,6 @@
             navigation.innerHTML='';navigationMarkup=null;
             choices.forEach(function(choice){
                 var button=document.createElement('button');button.type='button';button.textContent=choice.label;
-                button.style.background='#a1d4fd';
                 button.addEventListener('click',function(){finishFurnitureChoice(choice.id);});
                 navigation.appendChild(button);
             });

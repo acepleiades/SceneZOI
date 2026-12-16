@@ -159,8 +159,9 @@ A new UI instance completes its own handshake before exposing Start.
 
 1. Finish Exit and confirm the game is idle. When replacing SceneZOI's Lua in
    a running game, follow its scoped remount with `luamod_reload` using
-   `target=all`. A scoped remount alone can leave the native group picker
-   creating gameplay groups even when Solo Idle and the launcher both work.
+   `target=all`. Add-ons using `open_partner_picker` still rely on interception
+   of the native group window. A scoped remount alone can leave that window
+   creating gameplay groups even when SceneZOI's own picker works.
    A full Lua reload also recovers missing actor registration after a mount or unmount.
 2. Check that `selection_ui_ready` acknowledges the current
    `selection_host_ready` token. `selection_launcher_ready` must report ready,
@@ -214,7 +215,8 @@ load with SceneZOI enabled. Sessions do not resume after loading.
 When testing save behavior, distinguish the notification/Exit request from actual
 participant and furniture restoration. Keep the framework enabled for recovery;
 Exit, finish cleanup and save outside scene mode before removing a test build.
-Cancelled gameplay interactions and departed groups are not resumed.
+Cancelled interactions do not resume. SceneZOI never needs to rebuild
+native groups. Membership changes made by the player or the game stand.
 
 Record the checked commit, build and results with the related PR or release.
 See [release checks](validation/README.md) and [runtime troubleshooting](investigations/runtime-and-ui-issues.md).

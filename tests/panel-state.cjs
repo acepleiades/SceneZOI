@@ -4,7 +4,10 @@ const base='modkit/SceneZOI_93C44199/ui/scenezoi/';
 const listeners={},classes=new Set(),reports=[],hovers=[],timers={};
 let state={blocked:false,pause_reasons:[]},blurred=0,requests=0,resolvePoll=null,saved=0,now=0;
 let cameraMode='ShoulderView', cameraRequests=0;
-const root={id:'app-root',style:{},offsetLeft:100,offsetTop:200,offsetWidth:320,offsetHeight:410,
+// The scaffold can reveal the document before app.js runs, even on a clean install.
+const startup=fs.readFileSync(base+'index.html','utf8').match(/<div id="app-root"[^>]*style="[^"]*visibility:\s*(hidden)\b[^"]*"/);
+assert(startup,'The session panel must start hidden in the markup, before the first paint');
+const root={id:'app-root',style:{visibility:startup[1]},offsetLeft:100,offsetTop:200,offsetWidth:320,offsetHeight:410,
  classList:{toggle(name,on){on?classes.add(name):classes.delete(name);}},_saveWindowState(){saved++;},setAttribute(k,v){this[k]=v;},appendChild(el){el.parentNode=this;}};
 const document={getElementById:id=>id==='app-root'?root:null,createElement:()=>({classList:{add(){},remove(){}},setAttribute(k,v){this[k]=v;}}),activeElement:{blur(){blurred++;}},
  addEventListener(name,fn){(listeners[name]??=[]).push(fn);},dispatchEvent(e){emit(e.type,e.target||document,e);}};
@@ -20,6 +23,10 @@ async function flush(){for(let i=0;i<15;i++)await Promise.resolve();}
 vm.runInNewContext(fs.readFileSync(base+'panel-state.js','utf8'),ctx);
 (async()=>{
  await flush();assert(!classes.has('scene-menu-blocked'));
+ ctx.inzoi.view.setContentRect(100,200,320,410);
+ assert.deepEqual(reports.at(-1),[-10000,-10000,1,1],'Startup must not intercept input');
+ root.style.visibility='visible';
+ ctx.inzoi.view.setContentRect(100,200,320,410);assert.deepEqual(reports.at(-1),[100,200,320,410]);
  // Simulate a late native injected hide button with an icon as the click target.
  const hide={id:'hide-btn',parentNode:root},icon={parentNode:hide},restore={id:'scene-restore',parentNode:root};
  assert(emit('mousedown',icon));assert(emit('mouseup',icon));assert(emit('click',icon));
@@ -151,6 +158,15 @@ vm.runInNewContext(fs.readFileSync(base+'panel-state.js','utf8'),ctx);
  root.style.visibility='hidden';ctx.inzoi.view.setContentRect(100,200,320,410);assert.deepEqual(reports.at(-1),[-10000,-10000,1,1]);
  resolvePoll=true;timers[125]();await flush();const count=requests;timers[125]();await flush();assert.equal(requests,count,'Only one native modal query may be in flight');
  resolvePoll({success:true,data:state});await flush();
+ ctx.window.SceneZOIPanel.setClockPaused(true);
+ ctx.window.SceneZOIPanel.setPickerInput(true);
+ ctx.inzoi.view.setContentRect(-10000,-10000,1,1);
+ assert.deepEqual(reports.at(-1),[0,0,1920,1080]);
+ assert.equal(emit("click",{id:"scene-picker-confirm"}),false);
+ ctx.window.SceneZOIPanel.setPickerInput(false);
+ assert.deepEqual(reports.at(-1),[-10000,-10000,1,1]);
+ assert.equal(hovers.at(-1),false);
+ ctx.window.SceneZOIPanel.setClockPaused(false);
  // A lost bridge reply while blocked must not leave the panel input-blocked permanently.
  root.style.visibility='visible';state={blocked:true,primary_kind:'modal_ui',input_block_ui_type:'GameMenu'};
  timers[125]();await flush();assert(classes.has('scene-menu-blocked'));
@@ -167,6 +183,7 @@ vm.runInNewContext(fs.readFileSync(base+'panel-state.js','utf8'),ctx);
  assert(!classes.has('scene-menu-blocked'),'An old-session modal response cannot wedge the next session');
  assert.equal(ctx.window.SceneZOIPanel.snapshot().native.blocked,false);
  const css=fs.readFileSync(base+'index.html','utf8');
+ assert.doesNotMatch(css,/background:\s*var\(/,'inZOI ignores CSS variables in the background shorthand');
  assert.match(css,/#scene-navigation button, #scene-exit, #scene-restore \{ font-family: var\(--inzoi-font-ui\);/);
  assert(css.indexOf('src="window.js"')<css.indexOf('src="panel-state.js"'));
  assert(css.indexOf('src="panel-state.js"')<css.indexOf('src="outfit-ui.js"'));

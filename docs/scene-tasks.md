@@ -85,10 +85,10 @@ Completing either task does not automatically kill or change a Zoi.
   "completion_event": "vampires.fed",
   "display": {
     "visible": true,
-    "color": "#3185c3",
-    "track_color": "#bfbfbf",
-    "text_color": "#222222",
-    "body_colors": {"female":"#df85ac", "male":"#3185c3"}
+    "color": "#91ceff",
+    "track_color": "#65636a",
+    "text_color": "#ffffff",
+    "body_colors": {"female":"#ff97bf", "male":"#91ceff"}
   },
   "metadata": {"category":"vampire_feeding"}
 }
@@ -96,7 +96,7 @@ Completing either task does not automatically kill or change a Zoi.
 
 Identifiers are exact, case-sensitive identifiers: lowercase ASCII letters, digits, underscores, dots and hyphens, starting with a letter, up to 96 characters. Prefix independent authors' IDs where practical. Scene references must match the registered ID exactly. Labels are nonempty text, up to 160 UTF-8 bytes. `maximum` is required, finite and between 0.001 and 1,000,000,000. `initial` defaults to 0 and must be within 0–maximum. `decay` defaults to 0 and is a nonnegative units-per-game-second rate, at most 1,000,000. `completion_event` is optional. `metadata` is an optional inert JSON object copied into completion payloads; it cannot contain executable callbacks.
 
-All display settings are optional. `visible: false` suppresses indicators without disabling progression/events. Colors accept `#RRGGBB` only. `body_colors` optionally overrides the fallback ring color for the framework's existing appearance-body traits; those colors have no gameplay meaning. Without presentation data, the framework uses its neutral palette.
+All display settings are optional. `visible: false` suppresses indicators without disabling progression/events. Colors accept `#RRGGBB` only. `body_colors` optionally overrides the fallback ring color for the framework's existing appearance-body traits; those colors have no gameplay meaning. The dark task tray defaults to a light blue ring, a muted gray track and white text. If a pack specifies dark text, the center of the ring gets a light background to keep the percentage legible.
 
 The builder turns these source files into your pack's native declarations.
 Build, package and install the pack, then restart inZOI; editing a loose JSON

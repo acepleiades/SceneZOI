@@ -70,6 +70,8 @@ recent 256 responses per runtime; the SDK retries each second and times out afte
 | Operation | Arguments / result |
 | --- | --- |
 | `get_version` | Returns API version, runtime build, host instance, features, the single focused-session limit (`maximum_sessions: 1`) and the NPC-only session limit (`maximum_npc_sessions`). |
+| `open_participant_picker` | Opens the [SceneZOI participant picker](#choosing-participants) for an ordered roster or named roles. Requires `candidate_ids`. |
+| `cancel_participant_picker` | Send `picker_request_id` with the original open request ID from the same caller, using a fresh request ID for cancellation. |
 | `open_partner_picker` | Optional `candidate_ids`. Opens the game's Zoi picker for the controlled Zoi and one partner. See [Choosing a partner](#choosing-a-partner). |
 | `get_definitions` | Returns registered tags and actions, aliases, role descriptions, optional action `sexual_activity` metadata, task definitions and the rating enum. |
 | `get_scene` | `scene_id`; returns library metadata, role requirements, furniture, authored navigation and `scene_identity` when supported. |
@@ -88,7 +90,7 @@ recent 256 responses per runtime; the SDK retries each second and times out afte
 | `queue_speech`, `get_speech`, `cancel_speech`, `finish_speech` | Schedule a native exchange, follow its ticket and release a decision hold. Requires host feature `session_speech = 1`. [Conversation guide](session-speech.md) |
 | `subscribe` | Optional `events` list, default `["*"]`, and `scope` (`focused`, `owned`, `all`; default `focused`). Returns event cursor and a current snapshot; observe manual and add-on sessions. |
 | `unsubscribe` | Removes this caller's subscription. |
-| `get_request_status` | Required original `request_id`; inspect asynchronous start progress. |
+| `get_request_status` | Required original `request_id`; inspect asynchronous start or picker progress. |
 | `cancel_start` | Required original `start_request_id`; cancels a still-pending owned start. |
 
 
@@ -139,37 +141,48 @@ game. See [optional animation assets](authoring.md#optional-animation-assets).
 Standard API starts require the currently controlled Zoi as initiator and roster
 member. Background and autonomous starts can use any eligible loaded initiator
 in the roster. The add-on supplies the complete roster directly. A roster of one
-Zoi starts a solo scene, the same way as the menu's Solo start. By default,
-API participants leave gameplay groups through the same native departure helper
-as manual entry. Cancellation does not rebuild those groups.
+Zoi starts a solo scene, the same way as the menu's Solo start.
 
-`accepted: true` queues a start. SceneZOI still checks gameplay groups, starts
-the controls, checks for pending save recovery, prepares the participants
-and confirms furniture reservations. Wait for
+**Starting a session leaves each Zoi's native group intact.** You can cast
+two members of a larger group, Zois in different groups or a mix of grouped
+and ungrouped Zois. SceneZOI never removes members or disbands a group.
+Your add-on decides whether an invitation fits the current activity.
+
+`accepted: true` queues a start. SceneZOI checks any requested group
+condition, starts the controls, checks for pending save recovery, prepares
+the participants and confirms furniture reservations. Wait for
 `session_started` or inspect status. A busy/no-match/invalid request does not
 silently substitute another scene. Startup is bounded to 15 host real seconds.
 
 ### Keep a shared gameplay group
 
-If the participants belong to a native group that should stay together, check
-`get_version` for `features.preserve_gameplay_group == 1`. Pass
-`expected_group_id = tostring(owner:GetZoiGroupId().Value)` to `validate_start`
-and the matching start operation. Use a positive decimal string, such as
-`"60"`. All four add-on start operations support this option. On an older
-host, defer the invitation if leaving the group would disrupt its activity.
+Check `get_version` for `features.preserve_groups_by_default == 1`.
+On these hosts, omit `expected_group_id` when your interaction allows any
+combination of groups. For example, a photographer can pose one guest
+from each of two groups without splitting up either group. SceneZOI does
+not require membership to stay the same between selection and startup.
 
-To require every participant to stay ungrouped until startup, check for
-`features.require_ungrouped == 1` and pass `expected_group_id = "none"`.
-This protects any group a participant joins between preflight and startup.
-Omitting the field keeps the default group departure behavior.
+Use `expected_group_id` only when membership itself matters to the activity.
+Pass the same value to `validate_start` and the actual start. All four
+start operations support these conditions.
 
-Preflight checks the field format. During startup the simulation checks every
-participant against the requested group or ungrouped state. A mismatch or
-unreadable membership fails the start with `session_start_failed` and
-`code = "gameplay_group_changed"`.
-No participant leaves a group through this check. The add-on still chooses
-the roster and must check availability before sending anyone to a venue.
-SceneZOI does not pause native events or restore interrupted actions.
+| Required at startup | Feature to check | Argument |
+| --- | --- | --- |
+| Everyone must belong to one particular group, even if other members stay behind | `features.preserve_gameplay_group == 1` | `expected_group_id = "60"` for group 60. Use the positive decimal string from `tostring(owner:GetZoiGroupId().Value)`. |
+| Everyone must be ungrouped | `features.require_ungrouped == 1` | `expected_group_id = "none"` |
+
+Preflight validates the format. The simulation checks each participant's
+membership at startup. A mismatch or unreadable membership fails the
+guarded start with `session_start_failed` and `code = "gameplay_group_changed"`.
+SceneZOI leaves any changes the player or game made in place.
+
+**Older hosts** without `preserve_groups_by_default` can remove participants
+from their groups when the field is omitted. If you support those versions,
+use an available condition that covers the whole roster or defer the start
+until the player updates. A single ID cannot describe two different groups.
+
+Check availability and event duties before sending anyone to a venue.
+SceneZOI does not pause native events or restart interrupted actions.
 
 ## Concurrent and background sessions
 
@@ -503,12 +516,99 @@ Ratings describe declared actions. They do not automatically classify or filter
 manual outfit changes, saved voice choices, exposed attachments or other cosmetic
 presentation. Content authors must describe rating-relevant activities accurately.
 
+## Choosing participants
+
+Check `get_version` for `features.participant_picker == 1`. Send
+`open_participant_picker` from the controlled Zoi while the clock is running
+and no other picker or focused scene is active. Opening, cancelling and
+confirming leave native groups and autonomy settings intact. Confirmation
+returns IDs. The add-on decides whether to send an invitation or start a session.
+
+Use `mode = "roster"` for a selection in click order. For example, if only
+two partners qualify for an invitation, include the initiator and those two
+Zois in `arguments`. Here the first Zoi is controlled and must stay selected.
+
+```json
+{
+  "mode": "roster",
+  "candidate_ids": ["20522", "20526", "20530"],
+  "self": "required",
+  "min": 2,
+  "max": 2,
+  "confirm": "Invite"
+}
+```
+
+- Supply up to 1,024 distinct decimal ID strings. Only loaded candidates
+  appear. An empty list stays empty. The category tabs never add candidates.
+  By default, add-ons can include distant loaded Zois.
+- For roster mode, check `features.participant_picker_proximity == 1` and
+  set `nearby = true` to share the [debug picker's](group-support.md#solo-launcher-and-debug-picker)
+  proximity rule. It uses the game's Basic group radius, including visitors
+  at the viewer's current site and members of the viewer's group regardless
+  of distance. Only supplied IDs can appear. Your add-on still controls
+  eligibility and ghost handling. SceneZOI checks proximity again on confirmation.
+  If fewer than `min` selectable participants remain on opening, the picker
+  closes without showing a list and returns `outcome = "unavailable"` with
+  `code = "no_candidates"`. The caller can then display its own notice.
+- `min` and `max` count everyone, including the viewer if selected. Use
+  1 through 32. With `self = "required"` the viewer must be in the list
+  and comes first. With `"optional"` the viewer can be deselected. With
+  `"excluded"` omit the viewer from `candidate_ids`.
+- `initial_ids` seeds the roster. Include the required viewer first if
+  supplying it. Optional viewers start unselected unless seeded.
+- Both modes accept localized `title` and `confirm` text and a `disabled`
+  map from candidate ID to a localized reason. Omit candidates you want
+  hidden. Portraits and relationship details depend on available game data.
+
+The picker reads level names from the game's localized relationship table.
+A missing entry falls back to the category or a neutral placeholder.
+Spouses and relatives use Family. For other pairs, the native `IsLovable`
+result controls whether Romance can appear on a card or contribute to the
+Love tab. This affects presentation only. The caller still decides who can
+be selected.
+The profile button opens the game's own relationship window when available.
+It uses the controlled Zoi as the viewer even when that Zoi has been
+deselected. Inspecting a profile never submits a pick or passes private
+profile data to the requesting add-on.
+
+Use `mode = "roles"` when each seat has a meaning. The viewer policy is
+expressed through the slots. For example, a dance add-on could fix the
+leader and let the player choose a partner.
+
+```json
+{
+  "mode": "roles",
+  "candidate_ids": ["20522", "20526", "20530"],
+  "slots": [
+    {"role": "lead", "label": "Lead", "locked_id": "20522"},
+    {"role": "follow", "label": "Follow", "candidate_ids": ["20526", "20530"]}
+  ]
+}
+```
+
+Supply 1 to 32 distinct roles. Each slot uses the full list unless you
+supply a subset. Each Zoi can fill only one role. An optional `scene_id`
+requires exactly that scene's roles and narrows each slot by its authored
+requirements. Still validate the complete start, including pair rules,
+availability, placement and current gameplay conditions.
+
+An accepted request enters `picking`. Listen for `participant_picker_finished`
+with the original `request_id` or read the completed result through
+`get_request_status`. Outcome `confirmed` supplies `participants` in roster
+or slot order, plus `bindings` keyed by role in roles mode. Treat `cancelled`
+and `unavailable` as no selection. An immediate rejection such as `game_paused`
+does not produce a finish event.
+
+**Before starting playback**, check the invitation rules again. The picker
+never reserves Zois or furniture. If the activity requires a particular
+group, [specify that condition at startup](#keep-a-shared-gameplay-group).
+
 ## Choosing a partner
 
 For an interaction that asks the player to pick one other Zoi, check
 `get_version` for `features.partner_picker == 1`, then send
-`open_partner_picker` from the controlled Zoi. The picker uses the same
-native window as debug start. The initiator must be out of any gameplay
+`open_partner_picker` from the controlled Zoi. This operation still uses inZOI's native group selection window. The initiator must be out of any gameplay
 group to open it. The controlled Zoi is included automatically, even when
 the native window displays only partner candidates.
 

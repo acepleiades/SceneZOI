@@ -28,7 +28,7 @@ self-targeted `PlayAnim` action identify task montages. The client cuts the
 identified montage and the simulation stops the matching motion. Ordinary
 postures can share a slot with task montages, so the slot alone is insufficient.
 Leave Smart Zoi untouched. Membership and named-role assignments remain fixed
-until Exit. The picker supports one to three Zois with compatible authored roles,
+until Exit. Debug start supports one to three Zois with compatible authored roles,
 including repeated body types. The bundled neutral library includes two solo
 standing hubs and four male/female paired hubs (standing, single bed,
 queen bed and sofa). All six declare `body_age: "Adult"`.
@@ -158,7 +158,7 @@ native visibility whenever the leased variant cannot become ready.
 
 SceneZOI.Events.subscribe(name, callback) and unsubscribe(handle) operate within the framework B1 dispatcher; wildcard subscription observes all events. Each observer receives an independent plain snapshot. Deferred delivery retains queued notifications beyond the flush budget rather than discarding them. Independent add-ons receive copied lifecycle/task/routing events through the JSON SceneZOI.API.Event contract. The obsolete packed client bridge is removed; no durable cross-host replay is promised.
 
-Separate session-scoped mailboxes carry navigation, speed, outfits, personality, Exit and heartbeat. Absolute requests, monotonic counters and node revisions prevent duplicates or stale work from changing a newer session. A separate preloaded launcher and persistent controls receiver retain host-generation readiness and native picker/input restoration. The Hide tab preserves heartbeat; modal native blocking gates presentation/input without treating ordinary pause as modality.
+Separate session-scoped mailboxes carry navigation, speed, outfits, personality, Exit and heartbeat. Absolute requests, monotonic counters and node revisions prevent duplicates or stale work from changing a newer session. A separate preloaded launcher and persistent controls receiver retain host-generation readiness. The [participant picker](addons.md#choosing-participants) shares the controls view and keeps its own selection until confirmation. Debug start reads native group membership and never requests a departure. The existing `open_partner_picker` operation still uses the native window. The Hide tab preserves heartbeat; modal native blocking gates presentation/input without treating ordinary pause as modality.
 
 The add-on action dock is positioned after the rightmost visible pane in Scene
 Mode. It shares focus, visibility and input gating with the layout while
@@ -173,10 +173,13 @@ published while the swap is pending carry the previously committed value.
 ## Add-on sessions and restrictions
 
 Independent B2 mods use native JSON messages through the versioned SDK. Acceptance
-queues startup. By default, participants leave their gameplay groups. Add-ons
+queues startup. SceneZOI leaves native group membership untouched in
+foreground and background sessions, including mixed rosters. Add-ons
 can [require a shared group or an ungrouped roster](addons.md#keep-a-shared-gameplay-group)
-to preserve native membership. Both paths require UI save-journal acknowledgement,
-technical eligibility and preparation. Fixed participant roles, save protection and
+as a startup condition. If the condition fails, SceneZOI rejects the start
+and leaves the current membership in place. Every start still requires UI
+save-journal acknowledgement, technical eligibility and preparation.
+Fixed participant roles, save protection and
 normal cleanup retain the same owners as manual sessions. Only the creating
 add-on/client owns navigation and `stop_session`; a registered integration with
 interruption rights may request ordinary Exit through `request_stop`. The player

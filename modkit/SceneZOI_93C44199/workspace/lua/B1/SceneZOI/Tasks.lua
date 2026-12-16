@@ -124,8 +124,8 @@ function M.snapshot(state,session)
      local body=appearance_body(p,session)
      rows[#rows+1]={participant_id=p.id,participant_name=(p.outfit_name and Protocol.decode(p.outfit_name)) or p.task_name or p.id,participant_role=p.role,
       task_id=id,label=require('SceneZOI.Localization').label('scene_task',id,d.label),value=e.value,maximum=d.maximum,percent=e.value/d.maximum*100,
-      completions=e.completions,color=(display.body_colors or {})[body]or display.color or '#3185c3',
-      track_color=display.track_color or '#bfbfbf',text_color=display.text_color or '#222222'}
+      completions=e.completions,color=(display.body_colors or {})[body]or display.color or '#91ceff',
+      track_color=display.track_color or '#65636a',text_color=display.text_color or '#ffffff'}
     end
    end
   end

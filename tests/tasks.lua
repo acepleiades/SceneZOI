@@ -23,6 +23,7 @@ s.node.tasks={};tick(100);assert(#T.snapshot(t,s)==0,'Zero omitted task indicato
 s.node.tasks={lead={charge={rate=0}},other={charge={rate=-1}}};local rows=T.snapshot(t,s)
 a.outfit_name=require('SceneZOI.Protocol').encode('Alice Updated');rows=T.snapshot(t,s)
 assert(#rows==1 and rows[1].participant_name=='Alice Updated' and rows[1].color=='#aabbcc','Only explicit hold remains visible at zero')
+assert(rows[1].text_color=='#ffffff' and rows[1].track_color=='#65636a','Unspecified colors must suit the dark task tray')
 s.node.tasks={lead={charge={rate=45},training={rate=90}}};tick(1);rows=T.snapshot(t,s)
 assert(rows[1].percent==50 and rows[2].percent==50,'Configured maximum is independent of percentage')
 local printed,original_print=0,print

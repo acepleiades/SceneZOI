@@ -7,12 +7,12 @@
   "decay": 1,
   "completion_event": "orgasm",
   "display": {
-    "color": "#3185c3",
+    "color": "#91ceff",
     "body_colors": {
-      "male": "#3185c3",
-      "female": "#df85ac"
+      "male": "#91ceff",
+      "female": "#ff97bf"
     },
-    "text_color": "#222222",
-    "track_color": "#bfbfbf"
+    "text_color": "#ffffff",
+    "track_color": "#65636a"
   }
 }

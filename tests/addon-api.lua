@@ -1,5 +1,5 @@
 package.path='modkit/SceneZOI_93C44199/workspace/lua/B1/?.lua;'..package.path
-local J=require('SceneZOI.Json');local V=require('SceneZOI.DataValidation');local Meta=require('SceneZOI.Metadata')
+local P=require('SceneZOI.Protocol');local J=require('SceneZOI.Json');local V=require('SceneZOI.DataValidation');local Meta=require('SceneZOI.Metadata')
 local task_registry=dofile('tests/support/task-registry.lua')
 local function read(p)local f=assert(io.open(p,'rb'));local v=J.decode(f:read('*a'));f:close();return v end
 local source={by_kind={}}
@@ -23,7 +23,11 @@ inzoi={cli={execute=function(command)
 end},message={send_to_sim=function(id,kind,content)
  if kind=='SceneZOI.API.Response'then responses[#responses+1]=J.decode(content)
  elseif kind=='SceneZOI.API.Event'then events[#events+1]=J.decode(content)
- elseif kind=='SceneZOI.API.Depart'then API.departure_reply(id.Value==1 and a or b,content..'|ok')end
+ elseif kind=='SceneZOI.API.CheckGroup'then
+  local fields=P.unpack(content)
+  assert(fields[2]=='any')
+  API.group_reply(id.Value==1 and a or b,P.pack(fields[1],'matched',id.Value==1 and 'household' or 'npc'))
+ end
 end}}
 API=require('SceneZOI.AddonAPI');API.boot()
 local function request(id,op,args,addon,client,version)
@@ -78,7 +82,7 @@ request('busy','start_at_hub',{initiator='1',participants={'1','2'}});assert(not
 API.tick(.5);API.tick(.5)
 local pending=J.decode(assert(require('SceneZOI.Protocol').decode(cfg.api_start)))
 local fields={'ui','1','start','1','test.hub','first:1+second:2','none',pending.token}
-local row=API.context(pending.token,fields);assert(row.context.purpose=='affection'and row.restrictions.allowed_content_ratings[1]=='GENERAL')
+local row=API.context(pending.token,fields);assert(row.has_household and row.context.purpose=='affection'and row.restrictions.allowed_content_ratings[1]=='GENERAL')
 local changed=V.copy(fields);changed[6]='first:2+second:1';assert(not pcall(API.context,pending.token,changed))
 current={id='session.1',token='session.1',addon_id='test.addon',client_id='test.client'};API.created(row,current);assert(not API.has_pending())
 request('foreign','stop_session',{session_id='session.1'},'other.addon');assert(not responses[#responses].ok and stops==0)
@@ -130,3 +134,26 @@ sofa_fields[9]='left_pair';assert(not pcall(API.context,start.token,sofa_fields)
 request('sofa_cancel','cancel_start',{start_request_id='sofa_start'})
 r=request('sofa_badpair','start_scene',{initiator='1',participants={'1','2'},furniture_id='50',furniture_pair_id='missing_pair',scene_id=sofa.id});assert(not r.ok and r.code=='furniture_unavailable')
 print('Sofa start API passed: capability discovery, pair preflight, immutable UI handoff, cancellation and unavailable-pair rejection.')
+
+local pickerFeatures=request('picker_version','get_version').result.features
+assert(pickerFeatures.participant_picker==1 and pickerFeatures.participant_picker_proximity==1)
+local open,count=nil,0
+package.loaded['SceneZOIStarter.Entry']={
+ open_picker=function(actor,args,cb)
+    assert(actor==a and args.self=='required' and args.initial_ids[1]=='1')
+    count=count+1;open=cb;return 'token'
+ end,
+ cancel_picker=function(token)assert(token=='token');open({outcome='cancelled'})end
+}
+local opts={mode='roster',min=2,max=2,self='required',candidate_ids={'1','2'}}
+local reply,rawPicker=request('pick_test','open_participant_picker',opts)
+assert(reply.ok and reply.result.accepted);API.receive(a,rawPicker);assert(count==1)
+assert(request('pick_pending','get_request_status',{request_id='pick_test'}).result.phase=='picking')
+assert(not request('wrong_owner','cancel_participant_picker',{picker_request_id='pick_test'},'other.mod').ok)
+local oldCount=#events
+open({outcome='confirmed',participants={'1','2'}});open({outcome='cancelled'})
+assert(#events==oldCount+1 and events[#events].event.name=='participant_picker_finished')
+assert(request('pick_status','get_request_status',{request_id='pick_test'}).result.result.participants[2]=='2')
+assert(request('pick_next','open_participant_picker',opts).ok)
+assert(request('pick_cancel','cancel_participant_picker',{picker_request_id='pick_next'}).ok)
+assert(events[#events].event.outcome=='cancelled')

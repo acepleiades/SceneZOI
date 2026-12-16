@@ -20,7 +20,7 @@ SceneZOI is a free, open-source animation framework for **inZOI**. It keeps Zois
 
 **With a gameplay mod**, use that mod's interactions to start a scene.
 
-**Without a gameplay mod**, click your controlled Zoi and choose **Solo SceneZOI Session** below **AI Emote**. Open the cog menu, go to **Debug**, and enable **SceneZOI manual start**. Exit the solo session. Choose **(Debug) SceneZOI manual start** on your controlled Zoi or supported furniture to open the picker.
+**Without a gameplay mod**, click your controlled Zoi and choose **Solo SceneZOI Session** below **AI Emote**. Open the cog menu, go to **Debug**, and enable **SceneZOI manual start**. Exit the solo session. Choose **(Debug) SceneZOI manual start** on your controlled Zoi or supported furniture to open the [participant picker](docs/playing.md#start-a-session). Pick one to three Zois from the same pool as inZOI's **Basic** group picker. Ghosts appear greyed out. You can leave your controlled Zoi out to run a background session. Existing inZOI groups stay together.
 
 **Try first-person view** in a solo or group scene. Click the **eye icon** above the scene panel, then right-click and drag or use the right stick to look around. Click the eye again to return to your previous view. [Camera controls and sensitivity](docs/playing.md#first-person-view)
 

@@ -1,4 +1,4 @@
--- Start Solo: the native button opens for a lone Zoi only where a one-role starting scene fits.
+-- Manual start confirms a roster independently of native group selection.
 package.path="modkit/SceneZOI_93C44199/workspace/lua/B1/?.lua;"..package.path
 local P=require("SceneZOI.Protocol")
 local cfg,sent,cap,count,hovered,pressed,enabled,dimmed,caption={}, {}, 4,"1 / 3",false,false,nil,nil,"OK"
@@ -45,90 +45,88 @@ assert(cap==2 and #sent==1 and P.unpack(sent[1])[2]=="open_partner",
     "A fresh request can open the native partner picker after resuming")
 E.stop()
 assert(cap==4,"The regular picker cancel restores its cap")
-local function tick(dt)E.tick(dt or .05,actors,false)end
-local function open(token)
- cfg.selection_request=P.pack(token,"open","1");E.tick(.2,actors,false)
- visible=true;tick();E.reply(actor,P.pack(token,"armed"));tick()
+local viewer='1'
+package.loaded["SceneZOI.Controller"]={controlled_id=function()return viewer end}
+local Json=require('SceneZOI.Json')
+local function tick()E.tick(.2,actors,false)end
+local function open(token,venue)
+ cfg.selection_request=P.pack(token,"open","1",venue or "none")
+ tick();assert(sent[#sent]==P.pack(token,"browse","debug",2))
+ local rows={{id="1"},{id="2"},{id="3"},{id="8"},{id="9"}}
+ E.reply(actor,P.pack(token,"page",1,1,P.encode(Json.encode(rows))));tick()
+ assert(P.unpack(cfg.picker_state)[2]=="open" and cap==4)
+ local model=Json.decode(P.decode(P.unpack(cfg.picker_view)[3]))
+ assert(model.self=="optional" and model.initial_ids[1]=="1" and model.max==3 and model.debug)
 end
-local function has(token,kind)for _,v in ipairs(sent)do if v==P.pack(token,kind)then return true end end end
-
-open("one");assert(enabled==true and dimmed==false and caption=="Start Solo","Alone with a solo scene: the button is live and says so")
-count="2 / 3";tick();assert(enabled==true and caption=="OK","With a partner it is the normal start")
-count="4 / 3";tick();assert(enabled==false and dimmed==true,"Over the cap stays refused")
-count="1 / 3";tick();assert(enabled==true and caption=="Start Solo")
-hovered,pressed=true,true;tick();visible=false;tick();hovered,pressed=false,false
-assert(has("one","solo")and caption=="OK","A click on Start Solo chooses it and restores the caption")
-E.reply(actor,P.pack("one","selected","1"));tick()
-assert(cfg.selection_state:find("|selected|1|pack.solo|female:1|",1,true),"The lone Zoi is bound to the solo scene")
-
-open("x");assert(enabled==true);visible=false;tick()
-assert(not has("x","solo")and has("x","closed"),"Closing with the pointer elsewhere is a cancel")
-E.reply(actor,P.pack("x","cancelled","none"));tick()
-
-open("late");hovered,pressed=true,true;tick();hovered,pressed=false,false;for _=1,4 do tick(.1)end;visible=false;tick()
-assert(not has("late","solo"),"A press long before the close is not this click")
-E.reply(actor,P.pack("late","cancelled","none"));tick()
--- PR #2 review: closing the picker (X, Esc, its close handler) right after the pointer rested on Start Solo is a cancel.
-open("hover");hovered=true;tick();visible=false;tick();hovered=false
-assert(not has("hover","solo")and has("hover","closed"),"A hover followed by a close is not a click")
-E.reply(actor,P.pack("hover","cancelled","none"));tick()
-
--- The Esc Game Menu over the picker hides it, and closing the menu brings it back as it was: neither is a close.
-open("menu");shown_as=4;menu=true;tick(.25);tick()
-assert(visible==false and not has("menu","closed")and not has("menu","solo"),"Under the Game Menu the picker is hidden, not closed")
-menu=false;tick(.25);tick()
-assert(visible==true and shown_as==4 and not has("menu","closed"),"Without the menu it is back, as it was")
-pressed=true;tick();visible=false;tick();pressed=false
-assert(has("menu","solo"),"and Start Solo still works")
-E.reply(actor,P.pack("menu","cancelled","none"));tick()
--- A cancel while it is hidden shows it again and closes it the normal way.
-open("hiddencancel");shown_as=4;menu=true;tick(.25);tick();assert(visible==false)
-cfg.selection_request=P.pack("hiddencancel","cancel");tick(.2);tick()
-assert(visible==false and has("hiddencancel","cancel")and not has("hiddencancel","solo"),"Cancelled while hidden: shown again and closed, no scene")
-assert(P.unpack(cfg.selection_state)[2]=="cancelled","The browser receives a terminal response to an explicit cancellation")
-menu=false;tick(.25);assert(visible==false,"and it does not come back")
-E.reply(actor,P.pack("hiddencancel","cancelled","none"));tick()
-shown_as=0
-
+local function choose(token,ids,groups,unload)
+ cfg.picker_action=P.pack(token,"confirm",ids);tick()
+ assert(sent[#sent]==P.pack(token,"finish",ids))
+ E.reply(actor,P.pack(token,"confirmed",ids,groups))
+ if unload then actors[unload]=nil end
+ tick()
+end
+open("one");choose("one","1","none")
+assert(cfg.selection_state:find("|selected|1|pack.solo|female:1|",1,true))
+open("hover");cfg.picker_action=P.pack("hover","cancel");tick()
+assert(sent[#sent]==P.pack("hover","dismiss"))
+E.reply(actor,P.pack("hover","dismissed"));tick()
+assert(P.unpack(cfg.selection_state)[2]=="cancelled" and authorized=="hover")
+open("menu");menu=true;tick();assert(P.unpack(cfg.picker_state)[2]=="hidden")
+menu=false;tick();assert(P.unpack(cfg.picker_state)[2]=="open")
+cfg.selection_request=P.pack("menu","cancel");tick()
+assert(P.unpack(cfg.picker_state)[2]=="closed")
+open("switched");viewer="2";tick();assert(sent[#sent]==P.pack("switched","dismiss"));viewer="1"
 local started
-package.loaded["SceneZOI.AddonAPI"]={start_from_picker=function(_,ids,chosen)started=table.concat(ids,"+")..":"..chosen.node;return {accepted=true}end}
-actors["2"],actors["3"]=actor,actor
-open("npc");count="2 / 3";tick();visible=false;tick()
-E.reply(actor,P.pack("npc","selected","2+3"));tick()
-assert(started=="2+3:pack.pair"and authorized=="npc"and cfg.selection_state:find("|unavailable|npc_scene|",1,true),"Unselected: the scene runs between the others")
-open("gone");count="2 / 3";tick();visible=false;tick()
-E.reply(actor,P.pack("gone","selected","2+9"));tick()
-assert(authorized=="gone"and cfg.selection_state:find("|unavailable|no_starting_scene|",1,true),"Someone out of range: a message, no scene")
-actors["8"]=actor
-open("held");count="2 / 3";tick();visible=false;tick()
-E.reply(actor,P.pack("held","selected","1+8"));tick()
-assert(authorized=="held"and cfg.selection_state:find("|unavailable|participant_busy|",1,true),"A Zoi already in a scene is refused with its own message")
-solo_exists=false;count="1 / 3"
-open("none");assert(enabled==false and dimmed==true and caption=="OK","No solo scene for this Zoi: the old rule stands")
-hovered,pressed=true,true;tick();visible=false;tick();hovered,pressed=false,false
-assert(not has("none","solo"),"A greyed button can never start one")
-E.reply(actor,P.pack("none","cancelled","none"));tick()
+package.loaded["SceneZOI.AddonAPI"]={start_from_picker=function(_,ids,chosen,_,_,groups)
+ started=table.concat(ids,"+")..":"..chosen.node;assert(groups[1]=="7"and groups[2]=="none")
+ return {accepted=true}
+end}
+for _,id in ipairs({"2","3","8","9"})do actors[id]={GetEntityId=function()return {Value=id}end}end
+open("npc");choose("npc","3+2","7+none")
+assert(started=="3+2:pack.pair"and authorized=="npc"and cfg.selection_state:find("|unavailable|npc_scene|",1,true))
+open("reselect");choose("reselect","2+1","7+7")
+assert(P.unpack(cfg.selection_state)[3]=="1+2","Viewer-first handoff after re-selection")
+open("gone");choose("gone","2+9","none+none","9")
+assert(authorized=="gone" and cfg.selection_state:find("|unavailable|participant_not_found|",1,true))
+open("lost")
+cfg.picker_action=P.pack("lost","confirm","1+2");tick()
+E.reply(actor,P.pack("lost","unavailable","participant_unavailable","2"));tick()
+assert(authorized=="lost" and P.unpack(cfg.selection_state)[3]=="participant_unavailable")
+assert(P.unpack(cfg.picker_state)[2]=="closed")
+open("injected")
+cfg.picker_action=P.pack("injected","confirm","1+900");tick()
+assert(P.unpack(cfg.selection_state)[3]=="participant_unavailable" and sent[#sent]==P.pack("injected","dismiss"))
+package.loaded["SceneZOI.AddonAPI"].start_from_picker=function()error("participant_too_far")end
+open("far");choose("far","2+3","none+none")
+assert(P.unpack(cfg.selection_state)[3]=="participant_too_far")
+open("held");choose("held","1+8","none+none")
+assert(authorized=="held" and cfg.selection_state:find("|unavailable|participant_busy|",1,true))
+solo_exists=false
+open("no_solo");choose("no_solo","1","none")
+assert(P.unpack(cfg.selection_state)[3]=="no_starting_scene")
 solo_exists=true
+print("Manual start passed: explicit solo, cancel, menu, viewer switch, background, reselection, unavailable and held participant.")
 
-cfg.selection_request=P.pack("early","open","1");E.tick(.2,actors,false);visible=true;tick()
-assert(enabled==false,"Before the simulation is ready the button stays off")
-E.stop()
-print("Start Solo passed: live only with a matching solo scene, caption follows the selection, an explicit click versus a hover or a cancel, hidden under the Game Menu and back, and the bound roster.")
-
-local Json=require('SceneZOI.Json');local choices={{id='left',label='Left seats'},{id='right',label='Right seats'}}
+local choices={{id='left',label='Left seats'},{id='right',label='Right seats'}}
 local sofa_profile={kind='sofa.pair'}
 package.loaded['SceneZOI.Furniture']={pickable=function()return sofa_profile,choices[1]end,
  available=function(_,id,ids)assert(ids[1]=='1'and ids[2]=='2');return sofa_profile,{id=id or choices[1].id}end,
  choices=function()return choices end}
 local function sofa_open(token)
- cfg.selection_request=P.pack(token,'open','1','50');tick(.2);visible=true;tick();E.reply(actor,P.pack(token,'armed'));tick();visible=false;tick()
- E.reply(actor,P.pack(token,'selected','1+2'));tick()
+ open(token,"50");choose(token,"1+2","none+none")
 end
 sofa_open('pair_choice')
 local state=P.unpack(cfg.selection_state);assert(state[2]=='choosing_pair'and #Json.decode(P.decode(state[8]))==2,'Both eligible anchors are offered after roster selection')
 cfg.selection_pair=P.pack('older_token','choose','right');tick();assert(P.unpack(cfg.selection_state)[2]=='choosing_pair','Old pair clicks cannot carry into a new picker')
-cfg.selection_pair=P.pack('pair_choice','choose','right');tick();state=P.unpack(cfg.selection_state)
+cfg.selection_pair=P.pack('pair_choice','choose','right');tick()
+assert(sent[#sent]==P.pack('pair_choice','recheck','1+2',2))
+E.reply(actor,P.pack('pair_choice','confirmed','1+2','none+none'));tick()
+assert(P.unpack(cfg.selection_state)[2]=='choosing_pair','An old roster acknowledgement cannot approve seats')
+E.reply(actor,P.pack('pair_choice','rechecked','1+2','none+none'));tick();state=P.unpack(cfg.selection_state)
 assert(state[2]=='selected'and state[7]=='right','The explicit second anchor survives into the scene start')
+sofa_open('pair_moved');cfg.selection_pair=P.pack('pair_moved','choose','left');tick()
+E.reply(actor,P.pack('pair_moved','unavailable','participant_unavailable','2'));tick()
+assert(P.unpack(cfg.selection_state)[3]=='participant_unavailable' and authorized=='pair_moved')
 sofa_open('pair_cancel');cfg.selection_pair=P.pack('pair_cancel','cancel');tick();assert(P.unpack(cfg.selection_state)[2]=='cancelled'and authorized=='pair_cancel')
 choices={choices[1]};sofa_open('one_pair');state=P.unpack(cfg.selection_state);assert(state[2]=='selected'and state[7]=='left','A single eligible pair skips the extra picker')
 print('Sofa picker passed: two visible choices, explicit second anchor, stale-token rejection, Cancel and one-pair shortcut.')

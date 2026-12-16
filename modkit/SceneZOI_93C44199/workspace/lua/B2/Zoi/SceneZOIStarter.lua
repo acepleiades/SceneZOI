@@ -2,6 +2,7 @@ local Selection=require("SceneZOIStarter.Selection")
 local Protocol=require("SceneZOI.Protocol")
 local M={}
 local function matches_group(owner,expected)
+    if expected=='any' then return true end
     if expected=='none' then
         local empty=inzoi.FB1ZoiGroupId().Value
         return empty~=nil and owner:GetZoiGroupId().Value==empty
@@ -13,17 +14,12 @@ end
 ---@param kind string
 ---@param content string
 function M.on_lua_message(self,owner,kind,content)
-    if kind=='SceneZOI.API.Depart' or kind=='SceneZOI.API.CheckGroup'then
+    if kind=='SceneZOI.API.CheckGroup'then
         local f=Protocol.unpack(content);if not f then return end
-        local status
-        if kind=='SceneZOI.API.CheckGroup' then
-            local ok,matched=pcall(matches_group,owner,f[2])
-            status=ok and matched and 'matched' or 'error'
-        else
-            status=pcall(require('SceneZOIStarter.GroupDeparture').leave,owner) and 'ok' or 'error'
-        end
+        local ok,matched=pcall(matches_group,owner,f[2])
+        local status=ok and matched and 'matched' or 'error'
         local household=pcall(function()assert(inzoi.FB2ControllerSystem.IsPossessedHouseholdId(owner:GetHouseholdEntityId()))end)
-        inzoi.message.send_to_client(owner:GetEntityId(),'SceneZOI.API.DepartReply',Protocol.pack(f[1],status,household and 'household'or 'npc'))
+        inzoi.message.send_to_client(owner:GetEntityId(),'SceneZOI.API.GroupReply',Protocol.pack(f[1],status,household and 'household'or 'npc'))
         return
     end
     if kind=='SceneZOI.FurnitureRecover'then
@@ -53,9 +49,14 @@ function M.on_lua_message(self,owner,kind,content)
     local fields=Protocol.unpack(content)
     if not fields then return end
     local token=fields[1]
+    local op=fields[2]
+    if op=="browse" or op=="keep" or op=="dismiss" or op=="finish" or op=="recheck" then
+        require("SceneZOIStarter.Picker").message(owner,fields)
+        return
+    end
     local ok,err=pcall(function()
-        if fields[2]=="open" or fields[2]=="open_partner" then
-            Selection.open(owner,token,fields[2]=="open_partner")
+        if fields[2]=="open_partner" then
+            Selection.open(owner,token,true)
         else Selection.message(owner,fields) end
     end)
     if not ok then

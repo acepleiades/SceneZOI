@@ -28,8 +28,10 @@ The default
 is direct when `scene_id` is present, otherwise a hub. It returns `valid`, the
 matched scene, bindings, and `anchor_participant_id`, or a stable failure `code` and diagnostic `message`.
 It checks current eligibility, control, recovery/busy gates, restrictions and
-furniture availability. It does not reserve participants/furniture, depart groups,
-load animation assets or create a session. Startup rechecks and may still fail.
+furniture availability. For an [optional group condition](addons.md#keep-a-shared-gameplay-group),
+preflight validates the format and startup checks actual membership.
+Preflight does not reserve participants or furniture, load animation assets
+or create a session. Startup rechecks eligibility and may still fail.
 With the `preflight_start_distance` feature, pass `check_start_distance: false`
 to defer the background distance check while the participants walk to the venue.
 Roster, role, route, and furniture checks still apply. Run the default validation

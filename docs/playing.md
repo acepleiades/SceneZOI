@@ -11,6 +11,41 @@ A **session** lasts from entry to Exit and keeps the same participants. It can c
 - **With a gameplay mod**, use the interactions it adds. Leave debug start off unless you also want to pick scenes yourself.
 - **Without a gameplay mod**, open **Solo SceneZOI Session** below **AI Emote** on your controlled Zoi. Click the cog, turn on **SceneZOI manual start** under **Debug**, and exit. Choose **(Debug) SceneZOI manual start** on your controlled Zoi or on supported furniture. Select the participants and start the session.
 
+**Choose Zois** pauses the game while you pick one to three participants.
+If you were already paused, press Play to let the picker open.
+Debug start follows inZOI's **Basic** group picker. Look for nearby Zois,
+visitors on the same lot and members of your current group. If someone is
+missing, bring that Zoi closer and reopen the picker.
+
+Your controlled Zoi starts selected unless you control a ghost. Ghosts
+appear greyed out and cannot join. To start a background session, deselect
+your own portrait if needed and choose two other Zois. The numbers show
+selection order. Switching categories keeps your picks.
+
+**Your Zois stay in their groups.** SceneZOI leaves groups intact when
+you pick Zois, start a session and exit. Even Zois in different groups can
+share a scene. A gameplay mod may still ask them to finish an activity first.
+
+A blue house on a portrait marks a household member. Under the name you
+can see a role such as **Roommate**, **Wife** or **Sweetheart**. Sweethearts
+who share a home can show both **Sweetheart** and **Roommate**. That line
+stays empty when there is no role. A blue card with a number means you
+selected that Zoi.
+
+Each bar shows its own relationship level with the controlled Zoi. Family
+and Friendship can both say **Close** while the bars show different scores.
+Spouses and relatives show **Family** in place of **Romance**. For other
+Zois, the Romance bar
+appears only when inZOI's `IsLovable` check passes for the pair. A hidden
+bar has no effect on selection. Click the **ID card**
+on another Zoi's portrait to open inZOI's **Mutual Feelings** and
+**Relationship Log**. The game keeps undiscovered details locked. Closing
+the profile returns to the same list and selections.
+
+SceneZOI checks for a matching scene when you confirm. On a sofa you
+may then get a choice of adjacent seats. If someone becomes unavailable
+while you choose, reopen the picker to refresh the list and try again.
+
 Animation packs can add choices to the built-in solo and paired idle hubs. What you see depends on which packs are installed, which Zois you chose, and where the scene is taking place. For example, a bed scene needs a supported bed and clips made for that placement.
 
 If you have an idea for how scenes should fit into the game, you can

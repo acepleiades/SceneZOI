@@ -109,6 +109,7 @@ function enter(input,type,fields){
  const css=fs.readFileSync('modkit/SceneZOI_93C44199/ui/scenezoi/index.html','utf8');
  assert.match(css,/#settings-status-task_rates, #settings-status-audio \{ font-size: 12px/,'Both settings hint/status blocks must use the shared 12px presentation');
  assert.doesNotMatch(markup,/npc-scene-settings|Default NPC session duration/);
+ assert.match(css,/\.debug-start-label\s*\{[^}]*color:\s*#fff;/,'Manual start needs explicit light text on the dark settings panel');
  const debug=elements['setting-toggle-manual-start'];
  assert(debug.disabled);
  debugRaw=frame(0,[0]);timers[2]();for(let i=0;i<10;i++)await Promise.resolve();

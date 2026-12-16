@@ -96,28 +96,49 @@ selected roster must fit every role of an eligible start.
 2. Choose **(Debug) SceneZOI manual start** on that Zoi or on available,
    supported furniture. If manual start was already enabled, begin here.
 3. Select the intended participants. The picker permits one to three total.
-   A one-person selection shows **Start Solo** when a compatible start exists.
+   With one Zoi selected, the button reads **Start Solo**. The six browse
+   tabs keep the numbered selection intact.
 
-The bundled paired hubs require male/female appearance roles; they do not
-provide entry for every possible roster. A same-body pair or three-person
-selection needs a pack supplying a matching starting scene. A disabled button
-or no-match toast can therefore mean the declarations do not cover that group.
+Debug start considers only loaded Zois. It includes the controlled Zoi and
+current group members. Nearby Zois and visitors on the same lot appear if
+they meet inZOI's **Basic** group rules.
+
+The game measures proximity on a map grid across floors. By default the
+search covers a 5 × 5 square, extending two 10-metre cells in each direction.
+Same-lot visitors and group members can appear beyond that square.
+
+Ghosts appear greyed out. The controlled Zoi starts selected and can be
+removed, except when you control a ghost, who starts unselected. Either
+way, you can pick two other Zois. SceneZOI checks for a matching scene only
+after selection. If a Zoi becomes unavailable, reopen the picker and try again.
+
+The bundled paired hubs require male/female appearance roles. A same-body
+pair or three-person selection needs a pack supplying a matching starting scene.
 See [entry and extensions](package-split.md#roles-entry-and-extensions).
 
-The picker checks compatibility, loaded Zois, ownership and furniture
-availability. Your gameplay mod decides proposal and relationship rules.
-Unselecting the controlled Zoi permits an NPC-only session. It uses the [standard background deadline](addons.md#background-placement-and-lifetime). Larger rosters and other NPC starts use the [public API](addons.md).
+After confirmation, SceneZOI checks compatibility, loaded Zois, ownership
+and furniture availability. Your gameplay mod decides proposal and relationship rules.
+A session without the controlled Zoi uses the [standard background deadline](addons.md#background-placement-and-lifetime). Larger rosters and other NPC starts use the [public API](addons.md).
 The API returns failures for the caller to handle; the manual picker displays
 its own notifications. [No-match handling](addon-authoring.md#handle-a-start-with-no-matching-scene)
 
-## Gameplay-group departure
+<a id="gameplay-group-departure"></a>
 
-The debug picker makes its controlled requester leave their gameplay group
-before opening. After selection it also makes selected NPCs leave theirs.
-These are real game-group departures: native rules may dissolve a group or
-stop its activity. Cancelling the picker or exiting a session does not rebuild
-the group or resume its old tasks. The direct solo launcher does not perform
-this picker departure.
+## Native groups during a session
+
+A session roster can include members of different inZOI groups and Zois
+who belong to no group. Choosing participants, starting a session and
+leaving it all preserve native memberships. For example, if two Zois from
+a party of three start a scene together, all three stay in the party.
+
+When you deselect the controlled Zoi for a background debug start, SceneZOI
+checks each selected Zoi's membership again at startup. If a membership
+changed, choose the participants again.
+
+Add-ons can [ask for participants](addons.md#choosing-participants) without
+starting a session. A gameplay mod can also [require a particular group or
+an ungrouped roster](addons.md#keep-a-shared-gameplay-group) at startup.
+The mod decides whether the Zois can step away from a native activity.
 
 For a gameplay integration, finish conversations, walking and other setup
 before requesting playback. Do not rely on the debug picker to choreograph an

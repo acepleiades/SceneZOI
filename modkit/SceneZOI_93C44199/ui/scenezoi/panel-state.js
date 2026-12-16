@@ -20,8 +20,11 @@
 
     // Both the generated manager and the attached-panel controller report bounds.
     // Gate their final reports so an invisible/blocked view cannot swallow menu clicks.
+    var pickerInput = false;
     var report = inzoi.view.setContentRect;
     if (typeof report === 'function') inzoi.view.setContentRect = function () {
+        // The standalone picker shares the view but lives outside the hidden panel.
+        if (pickerInput && !blocked) return report.call(inzoi.view, 0, 0, window.innerWidth || 1920, window.innerHeight || 1080);
         if (blocked || root.style.visibility === 'hidden') {
             return report.call(inzoi.view, -10000, -10000, 1, 1);
         }
@@ -33,7 +36,7 @@
     };
     var hover = inzoi.view.hover;
     if (typeof hover === 'function') inzoi.view.hover = function (over) {
-        return hover.call(inzoi.view, !blocked && (!!drag || over));
+        return hover.call(inzoi.view, !blocked && (pickerInput || !!drag || over));
     };
     function layoutLocked() { return blocked || (clockPaused && !photoMode); }
     function refresh() {
@@ -175,7 +178,7 @@
             var titleRelease = name === 'mouseup' && titleDrag;
             if (titlePress) titleDrag = true;
             if (titleRelease) titleDrag = false;
-            if (blocked || (clockPaused && !(photoMode && (titlePress || titleRelease)))) consume(event);
+            if (blocked || (!pickerInput && clockPaused && !(photoMode && (titlePress || titleRelease)))) consume(event);
         }, true);
     });
     function presentation(state) {
@@ -248,6 +251,11 @@
         }).catch(function () { if (reading === request) readStatus = 'error'; }).then(function () { if (reading === request) reading = null; });
     }
     window.SceneZOIPanel = {
+        setPickerInput: function (value) {
+            pickerInput = !!value;
+            refresh();
+            if (typeof inzoi.view.hover === 'function') inzoi.view.hover(pickerInput);
+        },
         // Photo Mode keeps only panel layout controls usable while paused.
         setClockPaused: function (value) {
             value = !!value;

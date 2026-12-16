@@ -43,13 +43,19 @@ inzoi={EB1ManagerType={UI=1},EB1ZoiGroupType={Default=1},UB1ZoiGroupEditUIHandle
         return cfg[key]~=nil,'',cfg[key]
     end}}
 package.loaded['SceneZOI.Clock']={game_scale=function()return 1 end}
+package.loaded['SceneZOI.Controller']={controlled_id=function()return '1'end}
 local E=require('SceneZOIStarter.Entry');E.boot()
 local function request(token)
     cfg.selection_request=P.pack(token,'open','1','50');E.tick(.2,actors,false)
 end
 local function selected(token)
-    request(token);visible=true;E.tick(.2,actors,false)
-    E.reply(actor,P.pack(token,'selected','1+2'));visible=false;E.tick(.2,actors,false)
+    local partner=actors['2'];actors['2']=other
+    request(token)
+    E.reply(actor,P.pack(token,'page',1,1,P.encode('[{"id":"1"},{"id":"2"}]')))
+    E.tick(.2,actors,false)
+    cfg.picker_action=P.pack(token,'confirm','1+2');E.tick(.2,actors,false)
+    E.reply(actor,P.pack(token,'confirmed','1+2','none+none'))
+    actors['2']=partner;E.tick(.2,actors,false)
 end
 local function check_denied(token,code,message)
     local result=P.unpack(cfg.selection_state)
@@ -67,7 +73,7 @@ check_denied('busy.before_picker','sofa_unavailable',unavailable)
 assert(#sent==count,'A completely unavailable sofa must not open the selector or acquire anyone')
 pickable=true;available=false;selected('busy.after_selection')
 check_denied('busy.after_selection','sofa_unavailable',unavailable)
-assert(sent[#sent][2]=='cancel','Close the picker lease after its selected seats become unavailable')
+assert(sent[#sent][2]=='finish' and P.unpack(cfg.picker_state)[2]=='closed','Release the picker before checking seats')
 available=true;eligible=false;selected('unsupported.roster')
 check_denied('unsupported.roster','sofa_no_starting_scene','The selected Zois do not match any starting scene on this sofa.')
 local denied=records[#records].data

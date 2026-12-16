@@ -5,6 +5,7 @@ local Wardrobe = require("SceneZOI.Wardrobe")
 local Json = require("SceneZOI.Json")
 local SceneData = require("SceneZOI.SceneData")
 local Binding = require("SceneZOI.Binding")
+local Relationship = require("SceneZOI.Relationship")
 local Save=require("SceneZOI.SaveGuard")
 local Recovery=require("SceneZOI.SaveRecovery")
 local GetUp=require("SceneZOI.NativeGetUp")
@@ -452,21 +453,6 @@ local function suspend_grab_poses(owner, lease)
     end
 end
 
--- IsLovable is a simulation condition on a pair, not an appearance property.
-local function lovable(owner, partner)
-    local target=inzoi.FB1EntityId()
-    target.Value=tonumber(partner)
-    local context=inzoi.FB2ScriptContext(owner:GetEntityId(),target,inzoi.EB1ScriptReason.Coop)
-    local condition=inzoi.FB1Condition()
-    condition.Command=inzoi.EB1ConditionType.IsLovable
-    condition.BaseObject=inzoi.EB1BaseObject.Self
-    condition.CompareType=inzoi.EB1CompareType.Equal
-    condition.UseHand=inzoi.EB1UseHandType.Default
-    condition.S1,condition.S2="None","None"
-    condition.F1,condition.F2=0,0
-    return inzoi.FB2Script_Relationship.Condition_IsLovable(context,condition)==true
-end
-
 local function ineligible(owner,node,role)
     local requirement=assert(node.participants[role],"Missing participant role")
     if requirement.body_age then
@@ -488,8 +474,9 @@ local function pair_eligibility(owner, node, role)
     assert(node.roster[role] == Protocol.id(owner:GetEntityId()), "Invalid session role binding")
     for other, partner in pairs(node.roster) do
         if other ~= role then
-            local checked, allowed = pcall(lovable, owner, partner)
-            if not checked or not allowed then return false end
+            local target = inzoi.FB1EntityId()
+            target.Value = tonumber(partner)
+            if not Relationship.isLovable(owner, target) then return false end
         end
     end
     return true

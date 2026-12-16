@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SceneZOI • Participant picker study</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--blue:#9ad6ff;--ink:#142639;--glass:#272a30bd}
+body{margin:0;background:#151e27;color:#f4f8fc;font:15px/1.45 "Segoe UI",Arial,sans-serif}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:
+ radial-gradient(ellipse at 88% 14%,#f5d9af80,transparent 47%),
+ linear-gradient(165deg,transparent 0 55%,#19202a28 55% 75%,transparent 75%),
+ linear-gradient(105deg,#111b27 10%,#233444 47%,#897160 85%,#504236)}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+button:disabled{cursor:default}
+button:focus-visible{outline:3px solid #ffde8e;outline-offset:1px;z-index:4}
+svg{vertical-align:middle;width:16px;height:16px;fill:currentColor}
+main{min-height:100svh;display:grid;grid-template-columns:1fr 412px;gap:48px;align-items:center;padding:18px 16px 70px clamp(24px,7vw,155px)}
+aside{max-width:480px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:650;letter-spacing:.15em;text-transform:uppercase;font-size:11px;color:#b9cadc}
+.brand strong{letter-spacing:-.07em;text-transform:none;font-size:23px;font-weight:850;color:white}
+.brand b{color:var(--blue)}
+h1{font-size:clamp(32px,4vw,58px);line-height:1.06;letter-spacing:-.045em;margin:24px 0 18px}
+p{margin:10px 0;color:#ced9e2}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:24px 0 16px}
+nav button,#reopen{font-weight:600;border-radius:22px;background:#ffffff12;padding:9px 17px;border:1px solid #ffffff24}
+nav button[aria-pressed=true],#reopen{background:var(--blue);color:var(--ink)}
+nav button:hover{border-color:var(--blue)}
+#detail{min-height:4.5em}
+#readout{background:#101d2b75;border:1px solid #ffffff24;padding:16px 18px;border-radius:14px;margin:18px 0;min-height:106px}
+#readout small{color:var(--blue);font-size:11px;letter-spacing:.13em;font-weight:700;text-transform:uppercase}
+#result{line-height:1.65;font-size:16px;margin-top:6px}
+#reset{font-weight:600;font-size:14px;border-bottom:1px solid #bed4e373;padding-bottom:2px}
+.note{font-size:12px;color:#b9cadc;margin-top:22px}
+#stage{align-self:end;justify-self:end;width:412px;max-width:100%;position:relative}
+#picker{height:clamp(460px,calc(100svh - 88px),630px);border-radius:17px;overflow:hidden;background:var(--glass);backdrop-filter:blur(24px);box-shadow:0 8px 32px #0003,inset 0 1px 0 #ffffff25}
+#picker:not([hidden]){display:grid;grid-template-rows:130px 1fr 62px}
+header{position:relative;background:linear-gradient(#080b0f42 92px,transparent 92px)}
+h2{font-size:18px;font-weight:600;color:#c9eaff;display:inline;margin:0;line-height:24px}
+.heading{display:flex;align-items:center;gap:8px;padding:10px 42px 0 16px}
+#count{font-size:12px;white-space:nowrap;border-radius:12px;padding:1px 7px;background:#ffffff36;font-weight:600}
+#count[aria-pressed=true]{background:var(--blue);color:var(--ink)}
+.close{position:absolute;right:5px;top:5px;width:32px;height:32px;font-size:26px;line-height:1;color:inherit;opacity:.74;border-radius:50%}
+.close:hover{background:#ffffff33;opacity:1}
+#self{position:absolute;left:50%;transform:translateX(-50%);top:62px;width:56px;height:56px;border-radius:50%;box-shadow:0 0 0 2px #ffffff75;background:#454955}
+#self[aria-pressed=true]{box-shadow:0 0 0 3px #9cd6ff,0 0 12px #8ccfff9e}
+#self[aria-pressed=false]{opacity:.65}
+#self .face{width:52px;height:52px}
+#self span{border-radius:12px;position:absolute;background:var(--blue);color:#162634;min-width:22px;height:22px;right:-6px;top:-5px;font-size:14px;font-weight:700}
+#hint{position:absolute;bottom:8px;left:15px;font-size:12px;color:#eff6fc;max-width:145px}
+#filters{display:flex;gap:5px;position:absolute;bottom:8px;right:12px}
+#filters button{height:22px;width:22px;background:#ffffff4a;border-radius:50%;display:grid;place-items:center}
+#filters button:hover,#count:hover{box-shadow:0 0 0 2px #fff9}
+#filters [aria-pressed=true]{background:var(--accent);color:#182c40}
+#grid{overflow:auto;scrollbar-width:thin;scrollbar-color:#ffffff61 transparent;display:grid;grid-template-columns:repeat(2,194px);grid-auto-rows:158px;align-content:start;margin:0 6px 0 10px}
+#grid::-webkit-scrollbar{width:6px}
+#grid::-webkit-scrollbar-thumb{background:#ffffff55;border-radius:3px}
+.card{margin:4px;position:relative;border-radius:9px;background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff20}
+.card.chosen{background:#5bb5ff33;box-shadow:inset 0 0 0 2px #89cdff}
+.card:not(.off):hover{background:#ffffff2e;box-shadow:inset 0 0 0 2px #b2e3ff}
+.card.off{opacity:.58}
+.pick{position:absolute;inset:0;text-align:left;width:100%;font-size:12px;line-height:1.25;border-radius:9px}
+.name{position:absolute;top:0;left:0;width:100%;background:#0002;padding:4px 42px 4px 6px;border-radius:9px 9px 0 0;font-weight:600;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.check{position:absolute;right:-2px;top:-2px;border-radius:15px;background:#97999d;width:45px;height:25px;text-align:center;line-height:25px;font-size:18px;font-weight:bold}
+.chosen .check{background:var(--blue);color:#152f49}
+.card:not(.chosen,.off) .check{animation:breathe 2.5s ease-in-out infinite}
+@keyframes breathe{0%,100%{opacity:.45}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.check{animation:none!important}}
+.relation{position:absolute;top:26px;left:6px;font-weight:600}
+.face{border-radius:50%;border:3px solid #ffffffc7;width:60px;height:60px;overflow:hidden}
+.pick .face{position:absolute;top:48px;left:6px}
+.home{position:absolute;top:90px;left:46px;border-radius:50%;width:21px;height:21px;display:grid;place-items:center;background:#66ade9}
+.profile{position:absolute;top:39px;left:2px;width:24px;height:24px;border-radius:5px;background:#324353b0;display:grid;place-items:center}
+.profile:hover{background:#428ecc}
+.meters{position:absolute;top:41px;right:8px;width:104px;display:grid;gap:9px}
+.meter{display:flex;align-items:center;gap:3px;border-radius:10px;background:#111a2d49;height:19px;position:relative;font:600 10px "Segoe UI",sans-serif}
+.meter svg{border-radius:50%;padding:2px;background:var(--tint);width:17px;height:17px}
+.meter:after{content:"";position:absolute;top:21px;width:100%;height:3px;border-radius:2px;background:linear-gradient(90deg,#fff2 49%,white 49% 51%,var(--tint) 51% var(--fill),#fff2 var(--fill))}
+.reason{position:absolute;left:6px;bottom:5px;width:94%;font-size:11px}
+#grid.empty{display:flex;align-items:center;justify-content:center;text-align:center;font-size:15px}
+.empty button{display:block;margin:10px auto;color:var(--blue);text-decoration:underline}
+footer{display:flex;align-items:center;justify-content:space-between;padding:10px 5px 16px 16px;background:#0d111929;font-size:12px}
+#confirm{width:140px;flex:none;height:36px;background:var(--blue);color:#132439;border-radius:20px;font-size:14px}
+#confirm:hover:enabled{background:#bee4ff}
+#confirm:disabled{opacity:.42}
+#reopen{display:block;margin:40px auto}
+[hidden]{display:none!important}
+dialog{width:min(1034px,92vw);min-height:min(650px,80vh);border:0;border-radius:18px;padding:0;background:linear-gradient(#d8eaf6,#ece9e6 65%);color:#202832}
+dialog::backdrop{background:#12141873;backdrop-filter:blur(10px)}
+#profileBody{display:grid;grid-template-columns:1fr 1fr;min-height:inherit}
+#profileBody section{padding:46px 32px 22px}
+#profileBody section+section{background:#2d3c4a12}
+#profileBody button{background:#fff9;border-radius:20px;padding:9px 13px;font-size:13px}
+#profileBody button[aria-selected=true]{background:#89ceff}
+h3{display:flex;align-items:center;gap:14px;font-size:24px;margin:0 0 26px}
+dl{display:grid;grid-template-columns:40% 60%}
+dt,dd{padding:16px 0;margin:0;border-bottom:1px solid #26304222}
+dd{font-weight:600}
+#tabContent{background:#ffffff72;padding:20px;border-radius:12px;margin-top:22px;min-height:205px}
+#tabContent p{color:#495561}
+@media(max-width:910px){main{padding:20px;grid-template-columns:100%;gap:25px;justify-items:center}#stage{justify-self:center}#detail{min-height:0}aside{max-width:412px}#readout{min-height:0}h1{font-size:32px;margin:10px 0}#profileBody{grid-template-columns:1fr}}
+@media(max-width:451px){#grid{grid-template-columns:194px;justify-content:center}#self{left:26%;top:60px}#hint{top:38px}#filters{gap:3px}main{padding:12px}#profileBody section{padding:38px 18px 16px}}
+</style>
+</head>
+<body>
+<main>
+<aside>
+  <div class="brand"><strong>Scene<b>ZOI</b></strong> / Design study</div>
+  <h1>Choose the cast.</h1>
+  <p>Explore the picker with sample Zois. Only the panel on the right would appear in the game.</p>
+  <nav aria-label="Example scenarios">
+    <button data-mode="cast">Debug scene</button>
+    <button data-mode="invite">Invitation</button>
+    <button data-mode="feed">Vampire</button>
+  </nav>
+  <p id="detail"></p>
+  <div id="readout" aria-live="polite"><small id="phase"></small><div id="result"></div></div>
+  <button id="reset">Reset this example</button>
+  <p class="note">Try the Family filter, click the count to review your picks or open a profile with the ID card. All names, portraits and relationships are fictional. No game connection.</p>
+</aside>
+<div id="stage">
+  <div id="picker" aria-label="Participant picker">
+    <header>
+      <div class="heading"><h2></h2><button id="count" title="Review choices"></button></div>
+      <button class="close" id="cancel" aria-label="Close picker">×</button>
+      <span id="hint"></span>
+      <button id="self"></button>
+      <div id="filters" aria-label="Filters"></div>
+    </header>
+    <div id="grid" tabindex="0" aria-label="Zois"></div>
+    <footer><span id="help"></span><button id="confirm"></button></footer>
+  </div>
+  <button id="reopen" hidden>Open picker</button>
+</div>
+</main>
+<dialog aria-label="Sample profile"><button id="back" class="close" aria-label="Return to picker">×</button><div id="profileBody"></div></dialog>
+<script>
+"use strict"
+const $ = selector => document.querySelector(selector)
+const icons = {
+  All:"M2 2h9v9H2z M13 2h9v9h-9z M2 13h9v9H2z M13 13h9v9h-9z",
+  Household:"M1 11L12 2l11 9-2 2-2-2v10h-5v-6h-4v6H5V11l-2 2z",
+  Business:"M2 7h20v6H2z M2 14h20v7H2z M8 3h8v3h-2V5h-4v1H8z",
+  Love:"M12 21C-7 9 6 -1 12 7C18 -1 31 9 12 21Z",
+  Family:"M6 2a4 5 0 1 0 .01 0M6 13a2.5 2.5 0 1 0 .01 0 M17 6a4 5 0 1 0 .01 0 M17 17a2.5 2.5 0 1 0 .01 0",
+  Friendship:"M7 3a4 4 0 1 0 .01 0 M17 3a4 4 0 1 0 .01 0 M1 20v-3a5.5 5.5 0 0 1 11 0 5.5 5.5 0 0 1 11 0v3Z",
+  Profile:"M2 3h20v18H2z M8 6a3 3 0 1 0 .01 0 M4 17h8a4 4 0 0 0-8 0 M13 8h7v2h-7z M13 13h7v2h-7z",
+  Lock:"M5 10h14v11H5z M7 10V7a5 5 0 0 1 10 0v3h-3V7a2 2 0 0 0-4 0v3z"
+}
+function icon(name) {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="'+icons[name]+'"/></svg>'
+}
+const filters = ["All","Household","Business","Love","Family","Friendship"]
+const colors = ["#97d3ff","#bed8fa","#ffb560","#ff7bae","#63ddb2","#8ab4ff"]
+const people = [
+  ["Alex Park","You",[],[],0],
+  ["Rin Lee","Roommate",[1,3,5],[[3,"True Love",94],[5,"Close",86],[2,"…",50]],1],
+  ["Mika Silva","Neighbor",[2,5],[[5,"Friendly",69],[2,"Colleague",74]],2],
+  ["Leo Cho","Roommate",[1,5],[[5,"Confidant",96]],3],
+  ["Ivy Moss","Ghost",[1,5],[[5,"Close",86]],4],
+  ["Sam Ortiz","Sweetheart",[3,5],[[3,"True Love",98],[5,"Close",85]],5],
+  ["Emil Grant","",[],[],6],
+  ["Jun Han","Colleague",[2],[[2,"Colleague",72]],7],
+  ["Ana Costa","Friend",[5],[[5,"Friendly",68]],8]
+].map(([name,relation,tags,meters,id])=>({name,relation,tags,meters,id}))
+function avatar(i){
+  const skin=["#d99869","#f1bc92","#a76246","#e6a77b","#e2c2b3","#ca8157"][i%6]
+  const hair=["#332625","#492e32","#352222","#674438","#6d6977","#28292f","#d7ad74"][i%7]
+  const color=["#8dada3","#dc987d","#a9afdb","#cfb481","#8ea2b7","#70a8ba"][i%6]
+  const styles=["M12 28V16Q18 2 33 6Q53 2 52 30L42 18Q32 28 23 23L24 19Z",
+    "M10 30Q5 6 32 5Q54 4 54 32Q36 26 30 16Q24 28 10 30",
+    "M10 29Q1 21 10 13Q10 4 22 5Q32 -3 39 5Q51 4 52 14Q63 21 52 30L48 21Q33 17 15 22Z"]
+  return `<svg viewBox="0 0 64 64" class="face" aria-hidden="true">
+    <rect width="64" height="64" fill="#eee3d7"/>
+    <rect x="10" y="6" width="44" height="${i%2?53:32}" rx="17" fill="${hair}"/>
+    <path d="M2 66Q10 52 31 51Q55 52 62 66" fill="${color}"/>
+    <rect x="26" y="41" width="12" height="15" rx="5" fill="${skin}"/>
+    <ellipse cx="32" cy="30" rx="18" ry="21" fill="${skin}"/>
+    <path fill="${hair}" d="${styles[i%3]}"/>
+    <path d="M20 29q3 -2 7 0m10 0q4 -2 7 0" stroke="${hair}" stroke-width="1.4" fill="none"/>
+    <g fill="#30221f"><circle cx="24" cy="33" r="1.8"/><circle cx="40" cy="33" r="1.8"/></g>
+    <path d="M28 42q4 3 8 0" stroke="#a75246" stroke-width="1.7" fill="none" stroke-linecap="round"/>
+  </svg>`
+}
+
+const cases = {
+  cast:{title:"Choose Zois",action:"Start",self:"optional",min:1,max:3,allowed:[0,1,2,3,4,5,6,7,8],
+    description:"Remove Alex by clicking the top portrait. Pick two other Zois to try a background session. Here even a ghost can be chosen."},
+  invite:{title:"Choose a partner",action:"Invite",self:"required",min:2,max:2,allowed:[0,1,2,3,5],
+    description:"Alex is inviting someone to a venue. The inviter stays selected. Only candidates supplied by the gameplay mod appear. One is temporarily busy."},
+  feed:{title:"Choose who to feed on",action:"Choose",self:"required",min:2,max:2,allowed:[0,2,4,6,7],
+    description:"Alex fills the Vampire role. Pick a Target from a different list. This fictional mod allows ghosts. Each number identifies a specific role."}
+}
+let mode, config, picks, filter, review
+const picker=$("#picker"), grid=$("#grid"), selfButton=$("#self"), count=$("#count"), confirmButton=$("#confirm")
+function openExample(key) {
+  mode=key
+  config=cases[key]
+  picks=[0]
+  filter=0
+  review=false
+  document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===key))
+  $("h2").textContent=config.title
+  $("#detail").textContent=config.description
+  picker.hidden=false
+  $("#reopen").hidden=true
+  render(true)
+}
+function reason(id) {
+  if(id===0&&config.self==="required")return mode==="feed"?"Vampire is fixed":"Inviter is required"
+  if(mode==="invite"&&id===3)return "Busy at an event"
+  if(!picks.includes(id)&&picks.length===config.max)return "All places filled"
+  return ""
+}
+function toggle(id) {
+  if(reason(id)||!config.allowed.includes(id))return
+  picks=picks.includes(id)?picks.filter(n=>n!==id):[...picks,id]
+  render()
+}
+function card(p) {
+  const index=picks.indexOf(p.id), why=reason(p.id), selected=index>=0
+  const bars=p.meters.map(([k,label,value])=>`<span class="meter" style="--tint:${colors[k]};--fill:${value}%">${icon(filters[k])}${label}</span>`).join("")
+  return `<div class="card ${selected?"chosen":""} ${why&&!selected?"off":""}">
+    <button class="pick" data-id="${p.id}" title="${why||p.name}" aria-pressed="${selected}" aria-disabled="${!!why}" aria-label="${p.name} ${why}">
+      <span class="name">${p.name}</span><span class="relation">${p.relation}</span>
+      ${avatar(p.id)}${p.tags.includes(1)?'<span class="home">'+icon("Household")+'</span>':""}
+      <span class="meters">${bars}</span>
+      <span class="reason">${why||(mode==="feed"&&selected?(p.id?"Target":"Vampire"):"")}</span>
+      <span class="check">${selected?index+1:why?"–":"✓"}</span>
+    </button>
+    ${p.id?`<button class="profile" data-profile="${p.id}" aria-label="View ${p.name}'s profile" title="View profile">${icon("Profile")}</button>`:""}
+  </div>`
+}
+function describe(){
+  const roles=mode==="feed"?["Vampire","Target"]:[]
+  return picks.map((n,i)=>(roles[i]||i+1)+" · "+people[n].name).join("   /   ")||"No one selected"
+}
+function render(resetScroll=false) {
+  const oldFocus=document.activeElement.dataset.id
+  const scroll=resetScroll?0:grid.scrollTop
+  $("#phase").textContent=mode==="cast"&&!picks.includes(0)&&picks.length?"Background cast":"Current selection"
+  $("#result").textContent=describe()
+  count.textContent=picks.length+" / "+config.max
+  count.setAttribute("aria-pressed",review)
+  const me=picks.indexOf(0), locked=config.self==="required"
+  selfButton.innerHTML=avatar(0)+"<span>"+(me===-1?"+":me+1)+"</span>"
+  selfButton.setAttribute("aria-pressed",me!==-1)
+  selfButton.setAttribute("aria-disabled",!!reason(0))
+  selfButton.title=reason(0)||(me===-1?"Add Alex":"Remove Alex")
+  selfButton.setAttribute("aria-label",selfButton.title)
+  $("#hint").innerHTML=review?"Your choices":locked?icon("Lock")+(mode==="feed"?" Vampire":" Inviter"):""
+  document.querySelectorAll("[data-filter]").forEach(b=>b.setAttribute("aria-pressed",!review&&Number(b.dataset.filter)===filter))
+  const visible=review?picks:config.allowed.filter(n=>n!==0&&(!filter||people[n].tags.includes(filter)))
+  grid.classList.toggle("empty",!visible.length)
+  grid.innerHTML=visible.length?visible.map(n=>card(people[n])).join(""):
+    `<div>${review?"No one selected":filter===4?"No family members here":"No Zois in this category"}<button id="all">Show all</button></div>`
+  if(mode==="feed"&&review&&picks.length===1){
+    grid.insertAdjacentHTML("beforeend",'<button id="all" class="card">2 · Choose a target</button>')
+  }
+  grid.scrollTop=scroll
+  confirmButton.textContent=mode==="cast"&&picks.length===1?"Start Solo":config.action
+  confirmButton.disabled=picks.length<config.min
+  $("#help").textContent=review?"Click the count to return":confirmButton.disabled?
+    (mode==="cast"?"Choose at least one Zoi":mode==="feed"?"Choose a target":"Choose a partner"):
+    mode==="cast"&&!picks.includes(0)?"Background session":mode==="feed"?"Target selected":""
+  if(oldFocus!==undefined) (grid.querySelector('[data-id="'+oldFocus+'"]')||count).focus({preventScroll:true})
+}
+function closePicker(ok){
+  if(ok&&(picks.length<config.min||picks.length>config.max||
+          (config.self==="required"&&picks[0]!==0)))return
+  picker.hidden=true
+  $("#reopen").hidden=false
+  $("#phase").textContent=ok?"Confirmed • example only":"Cancelled"
+  $("#result").textContent=ok?((mode==="cast"&&!picks.includes(0)?"Background session • ":"")+describe()):"No participants returned."
+  $("#reopen").focus({preventScroll:true})
+}
+function profile(n){
+  const p=people[n]
+  $("#profileBody").innerHTML=`<section>
+    <h3>${avatar(n)}${p.name}</h3>
+    <dl><dt>Household</dt><dd>${p.tags.includes(1)?"Member":"Other"}</dd>
+    <dt>Relationship</dt><dd>${p.relation||"Locked"}</dd>
+    <dt>Occupation</dt><dd>${n===6?"Locked":"Artist"}</dd>
+    <dt>Traits</dt><dd>${n===6?"Locked":"Idealist"}</dd></dl>
+    <small>Sample profile. The proposal calls for the game's own window.</small>
+    </section><section><button id="feelings">Mutual Feelings</button> <button id="log">Relationship Log</button>
+    <div id="tabContent"></div></section>`
+  function tab(log) {
+    $("#log").setAttribute("aria-selected",log)
+    $("#feelings").setAttribute("aria-selected",!log)
+    $("#tabContent").innerHTML=log?"<b>Shared Memories</b><p>No shared memories yet.</p><b>Relationship Log</b><p>No entries yet.</p>":
+      `<b>Alex → ${p.name}</b><p>Indifferent</p><b>${p.name} → Alex</b><p>Indifferent</p>`
+  }
+  $("#feelings").onclick=()=>tab(false)
+  $("#log").onclick=()=>tab(true)
+  tab(false)
+  $("dialog").showModal()
+}
+$("#filters").innerHTML=filters.map((f,i)=>`<button title="${f}" aria-label="${f}" style="--accent:${colors[i]}" data-filter="${i}">${icon(f)}</button>`).join("")
+function showTab(n){filter=n;review=false;render(true)}
+$("#filters").onclick=e=>{
+  const b=e.target.closest("[data-filter]")
+  if(b)showTab(Number(b.dataset.filter))
+}
+grid.onclick=e=>{
+  const b=e.target.closest("button")
+  if(!b)return
+  if(b.id==="all"){showTab(0);$("[data-filter]").focus()}
+  else if(b.dataset.profile)profile(Number(b.dataset.profile))
+  else toggle(Number(b.dataset.id))
+}
+count.onclick=()=>{review=!review;render(true)}
+$("#back").onclick=()=>$("dialog").close()
+selfButton.onclick=()=>toggle(0)
+$("#cancel").onclick=()=>closePicker(false)
+confirmButton.onclick=()=>closePicker(true)
+$("#reopen").onclick=$("#reset").onclick=()=>openExample(mode)
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>openExample(b.dataset.mode))
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Escape"||$("dialog").open||picker.hidden)return
+  if(review){review=false;render(true);count.focus()}
+  else closePicker(false)
+})
+openExample("cast")
+</script>
+</body>
+</html>

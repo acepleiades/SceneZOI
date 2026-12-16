@@ -40,7 +40,11 @@ package.loaded["SceneZOI.Runtime"] = {
     end,
 }
 package.loaded["SceneZOI.SimulationRoute"] = {
-    send=function(actor,kind,content) API.departure_reply(actor,content.."|ok|npc") end,
+    send=function(actor,kind,content)
+        local fields=P.unpack(content)
+        assert(kind=="SceneZOI.API.CheckGroup" and fields[2]=="any")
+        API.group_reply(actor,P.pack(fields[1],"matched","npc"))
+    end,
     discard=function() end,
 }
 UE = {UGameplayStatics={GetPlayerController=function()
