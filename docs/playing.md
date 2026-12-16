@@ -177,14 +177,14 @@ Use only the player pack in your game.
   gameplay interactions. [Download and install](https://acepleiades.github.io/HZoi-Gameplay/)
 - **SceneZOI Barrier Protection** adds automatic and manual condom controls.
   It requires the HZoi player pack for its attachment assets.
-  [Download and requirements](https://www.nexusmods.com/inzoi/mods/1991)
+  [Download and requirements](https://acepleiades.github.io/SceneZOI-Barrier-Protection/)
 - **SceneZOI Pregnancy** adds protection conversations, a chance of pregnancy
   from eligible encounters, and emergency contraception through First Aid Kits.
   It requires Barrier Protection and HZoi. You can use the manual picker
   without HZoi Gameplay. When adding Pregnancy to a save,
   save once after the household loads to activate the journal.
   [When conversations and First Aid Kits are available](https://github.com/acepleiades/SceneZOI-Pregnancy#who-qualifies) ·
-  [Download and requirements](https://www.nexusmods.com/inzoi/mods/1999)
+  [Download and requirements](https://acepleiades.github.io/SceneZOI-Pregnancy/)
 
 ## Report a problem
 
