@@ -502,8 +502,8 @@ expand named-position labels into inferred facts.
 
 Aliases normalize consistently for scene references and queries. Authored
 dictionary IDs and aliases use the documented lowercase underscore format.
-Unknown names in queries are errors. A [missing action in a scene](scene-metadata.md#missing-scene-actions)
-is skipped when SceneZOI resolves the catalog. Rating limits, positive requirements and exclusions are combined.
+Unknown names in queries are errors. SceneZOI warns about and skips [missing actions and tags](scene-metadata.md#missing-scene-actions)
+when it resolves the catalog. Rating limits, positive requirements and exclusions are combined.
 No-match stays no-match; restrictions are never relaxed. Hubs do not bypass them.
 The supplied hubs themselves have GENERAL hug actions and an affectionate tag.
 

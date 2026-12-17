@@ -37,7 +37,7 @@ function M.dictionary(data,kind,owner)
  return out
 end
 function M.compile(source)
- local result={tags={},actions={},tag_names={},action_names={},conflicting_actions={},warnings={}}
+ local result={tags={},actions={},tag_names={},action_names={},conflicting_actions={},conflicting_tags={},warnings={}}
  for _,kind in ipairs({'tag_dictionary','action_dictionary'})do
   local key=kind=='tag_dictionary'and 'tags'or 'actions';local defs,conflict={},{}
   local aliases,claims={},{}
@@ -60,9 +60,8 @@ function M.compile(source)
    if conflict[id]then result.warnings[#result.warnings+1]='Conflicting metadata definition: '..id
    else result[key][id]=d;aliases[id]=id;for _,a in ipairs(d.aliases)do aliases[a]=id end end
   end
-  local conflicts=key=='actions'and result.conflicting_actions or {}
+  local conflicts=key=='actions'and result.conflicting_actions or result.conflicting_tags
   for name in pairs(claims)do if not aliases[name]then conflicts[name]=true end end
-  if key=='tags'then result.conflicting_tags=conflicts end
   result[key=='tags'and 'tag_names'or 'action_names']=aliases
  end
  table.sort(result.warnings);return result
@@ -71,16 +70,16 @@ function M.resolve_name(registry,kind,name)
  local key=kind=='tags'and 'tag_names'or 'action_names'
  return assert(registry[key][M.name(name)],'Unknown registered '..kind..': '..tostring(name))
 end
-local function resolved_tags(registry,value,participant)
+local function resolved_tags(registry,value,missing)
  local out,seen={},{}
  for _,name in ipairs(names(value))do
-  -- Older packs shipped this participant label. It no longer has a definition.
-  -- Keep live definitions and conflicts authoritative, even for the retired name.
-  if not (participant and name=='energetic' and not registry.tag_names[name]
-          and not (registry.conflicting_tags or {})[name]) then
-   local id=M.resolve_name(registry,'tags',name)
+  local id=registry.tag_names[name]
+  if id then
    assert(not seen[id],'Duplicate canonical tags')
    seen[id]=true;out[#out+1]=id
+  else
+   assert(not registry.conflicting_tags[name],'Conflicting scene tag: '..name)
+   missing[name]=true
   end
  end
  table.sort(out);return J.array(out)
@@ -97,8 +96,9 @@ function M.validate_scene(node)
 end
 function M.resolve_scene(registry,node)
  M.validate_scene(node)
- local out=V.copy(node);out.tags=resolved_tags(registry,node.tags,false);out.participant_tags={};out.actions=J.array({})
- for role,tags in pairs(node.participant_tags or {})do out.participant_tags[role]=resolved_tags(registry,tags,true)end
+ local missing_tags={}
+ local out=V.copy(node);out.tags=resolved_tags(registry,node.tags,missing_tags);out.participant_tags={};out.actions=J.array({})
+ for role,tags in pairs(node.participant_tags or {})do out.participant_tags[role]=resolved_tags(registry,tags,missing_tags)end
  local highest=0;local seen,unknown={},{}
  for _,a in ipairs(node.actions or {})do
   -- Only scene annotations may be missing. Query names still use resolve_name.
@@ -114,6 +114,6 @@ function M.resolve_scene(registry,node)
    local rating=registry.actions[id].content_rating;if M.ratings[rating]>highest then highest=M.ratings[rating];out.content_rating=rating end
   end
  end
- return out,unknown
+ return out,unknown,missing_tags
 end
 return M

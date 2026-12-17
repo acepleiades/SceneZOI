@@ -19,15 +19,18 @@ class FrameworkCatalogTests(unittest.TestCase):
    (project/'workspace/native_version.json').write_text('{"version":"test"}')
    pack=standing_pack()
    node=pack['nodes'][0]
+   node['tags']=['extra.pose']
+   node['participant_tags']={node['anchor_participant']:['extra.pose']}
    node['actions'].append({'type':'extra.brace','actor':node['anchor_participant']})
    path=base/'pack.json'
    path.write_text(json.dumps(pack))
    with self.assertLogs('scene_metadata',level='WARNING') as log:
     build([path],project)
-   self.assertEqual([r.getMessage() for r in log.records], [node['id']+': ignoring unknown scene action extra.brace'])
+   self.assertEqual([r.getMessage() for r in log.records], [node['id']+': ignoring unknown scene tag extra.pose',node['id']+': ignoring unknown scene action extra.brace'])
    rows=json.loads((project/'Content/JsonPatch/Text_UI_patch.json').read_bytes())['PatchList']
    payload=next(doc['data'] for doc in (json.loads(row['Value']['Text']) for row in rows) if doc['kind']=='scene_pack')
-   self.assertEqual(payload['nodes'][0]['actions'],node['actions'])
+   for field in ('actions','tags','participant_tags'):
+    self.assertEqual(payload['nodes'][0][field],node[field])
 
  def test_panel_art_and_toggle_rules_in_native_pack(self):
   with tempfile.TemporaryDirectory() as tmp:

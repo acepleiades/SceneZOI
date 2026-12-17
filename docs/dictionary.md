@@ -146,7 +146,7 @@ or what a gameplay mod needs to do around it.
   `GENERAL`, `SUGGESTIVE`, or `EXPLICIT`. In the shared dictionary, `hug` is
   GENERAL, `tongue_kiss` is SUGGESTIVE, and `fellatio` is EXPLICIT. The scene
   takes the highest rating of its recognized actions. SceneZOI warns about
-  [missing actions](scene-metadata.md#missing-scene-actions) and skips those
+  [missing actions and tags](scene-metadata.md#missing-scene-actions) and skips those
   entries. A scene without recognized actions is
   unclassified and is excluded when a search requires a rating. See
   [Content rating](scene-metadata.md#content-rating).

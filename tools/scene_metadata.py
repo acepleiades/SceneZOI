@@ -75,10 +75,16 @@ def validate_scene(v,registry=None):
  check(isinstance(v.get('actions',[]),list)and len(v.get('actions',[]))<=256,'Invalid actions')
  result=copy.deepcopy(v)
  if registry:
+  missing_tags=set()
   def resolve_tags(tags):
    out=[]
    for tag in tags:
-    key=name(tag);check(key in registry['tag_names'],'Unknown registered tags: '+key)
+    key=name(tag)
+    if key not in registry['tag_names']:
+     if key not in missing_tags:
+      logging.getLogger(__name__).warning('%s: ignoring unknown scene tag %s',v.get('id','<scene>'),key)
+      missing_tags.add(key)
+     continue
     out.append(registry['tag_names'][key])
    check(len(out)==len(set(out)),'Duplicate canonical tag');return sorted(out)
   result['tags']=resolve_tags(v.get('tags',[]));result['participant_tags']={r:resolve_tags(t)for r,t in v.get('participant_tags',{}).items()}

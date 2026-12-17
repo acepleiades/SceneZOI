@@ -57,11 +57,14 @@ function M.refresh(force)
  local data=Data.compile(source.by_kind.scene_pack or {},check_tracks)
  data.metadata=Meta.compile(source)
  for _,warning in ipairs(data.metadata.warnings)do data.warnings[#data.warnings+1]=warning end
- data.unknown_actions={}
+ data.unknown_actions={};data.unknown_tags={}
  for id,node in pairs(data.nodes)do
-  local ok,value,unknown=pcall(Meta.resolve_scene,data.metadata,node)
+  local ok,value,unknown,missing_tags=pcall(Meta.resolve_scene,data.metadata,node)
   if ok then
    data.nodes[id]=value
+   for name in pairs(missing_tags)do
+    data.unknown_tags[#data.unknown_tags+1]=id..': '..name
+   end
    for name in pairs(unknown)do
     data.unknown_actions[#data.unknown_actions+1]=id..': '..name
    end
@@ -69,6 +72,10 @@ function M.refresh(force)
    data.nodes[id]=nil;data.excluded[id]={code='metadata_invalid'}
    data.warnings[#data.warnings+1]=id..': '..tostring(value)
   end
+ end
+ table.sort(data.unknown_tags)
+ for _,entry in ipairs(data.unknown_tags)do
+  data.warnings[#data.warnings+1]='Ignoring unknown scene tag in '..entry
  end
  table.sort(data.unknown_actions)
  for _,entry in ipairs(data.unknown_actions)do

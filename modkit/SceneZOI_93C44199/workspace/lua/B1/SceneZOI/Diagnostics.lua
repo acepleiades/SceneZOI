@@ -403,6 +403,7 @@ local function inventory()
         playable_scenes_by_namespace = playable, excluded_scene_count = #excluded_ids,
         excluded_scene_sample = blocked, observed_api_addons = keys(api_addons),
         catalog_warning_count = #(catalog.warnings or {}),
+        unknown_tag_count = #(catalog.unknown_tags or {}), unknown_tag_sample = sample(catalog.unknown_tags or {}),
         unknown_action_count = #(catalog.unknown_actions or {}), unknown_action_sample = sample(catalog.unknown_actions or {}),
         task_conflict_count = #task_conflicts, task_conflicts = sample(task_conflicts),
         localization_conflict_count = #label_conflicts, localization_conflicts = sample(label_conflicts),

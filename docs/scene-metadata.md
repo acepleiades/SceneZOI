@@ -210,23 +210,23 @@ The field is independent of `content_rating`. Add-ons can read it through
 
 Core names are global vocabulary. Custom definitions and aliases must use their
 owner namespace. Aliases are case-normalized, trimmed, and whitespace/hyphens
-normalize to underscores. Canonical IDs are normalized identifiers. Unknown
-tags, invalid roles, malformed records and duplicate resolved actions still
-fail validation. Author builds reject conflicting definitions and ambiguous
-aliases. The runtime isolates the affected definitions and dependent scenes.
-
-When loading older packs, the game ignores the retired participant tag
-`energetic` if no dictionary claims it. Existing tags and actions on that
-scene still apply. Leave it out of new packs. Authoring and search validation
-still require registered names.
+normalize to underscores. Canonical IDs are normalized identifiers. Invalid
+roles, malformed records and duplicate resolved actions fail validation.
+Author builds reject conflicting definitions and ambiguous aliases. The
+runtime isolates the affected definitions and dependent scenes.
 
 ### Missing scene actions
 
-If a scene names a well-formed action that is missing from the dictionary,
-the catalog builder warns once per scene and missing name. The package keeps
-the original declaration so an enabled provider can resolve it in game.
-At runtime an unresolved action produces a catalog warning in `inzoi_lua.log`.
-`mod_inventory.cfg` records the count and up to 16 scene and action pairs.
+The same rule applies to actions, scene tags and participant tags. If a
+well-formed name has no definition, the builder warns once per scene and
+missing name. A tag used by several roles produces one warning. The package
+keeps the original declaration so another enabled pack can supply the
+definition in game.
+
+At runtime, SceneZOI skips unresolved annotations and logs warnings in
+`inzoi_lua.log`. In `mod_inventory.cfg`, look for `unknown_tag_count`
+and `unknown_action_count` and their corresponding samples. Search criteria
+still require registered names so a typo cannot silently broaden a search.
 
 The scene stays available. Only recognized actions reach scene searches,
 add-ons and rating calculation. A scene with no recognized actions remains

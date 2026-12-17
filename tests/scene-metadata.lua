@@ -16,21 +16,19 @@ local function node(id,actions)
  return {id=id,label=id,kind='loop',navigation={},participants={first={body='female'},second={body='female'},third={body='male'}},tags={'doting'},participant_tags={first={'kneel'},second={'standing'}},actions=actions}
 end
 do
- local old=node('old',{{type='hug',actor='first',target='third'}})
- old.participant_tags.third={'standing','energetic'}
- local loaded=Meta.resolve_scene(registry,old)
- assert(J.encode(loaded.participant_tags.third)=='["standing"]' and loaded.content_rating=='GENERAL')
- assert(not pcall(Meta.resolve_name,registry,'tags','energetic'))
- local defined=V.copy(registry)
- defined.tag_names.energetic='other.active'
- assert(#Meta.resolve_scene(defined,old).participant_tags.third==2)
+ local scene=node('mixed',{{type='hug',actor='first',target='third'},{type='extra.pose',actor='third'}})
+ scene.tags={'doting','extra.pose'}
+ scene.participant_tags.third={'standing','Extra.Pose','extra.gesture'}
+ local loaded,actions,tags=Meta.resolve_scene(registry,scene)
+ assert(J.encode(loaded.tags)=='["affectionate"]' and loaded.content_rating=='GENERAL')
+ assert(J.encode(loaded.participant_tags.third)=='["standing"]' and #loaded.actions==1)
+ assert(actions['extra.pose'] and not actions['extra.gesture'] and tags['extra.pose'] and tags['extra.gesture'])
+ assert(not pcall(Meta.resolve_name,registry,'tags','extra.pose'))
  local conflict=V.copy(registry)
- conflict.conflicting_tags.energetic=true
- assert(not pcall(Meta.resolve_scene,conflict,old))
- old.tags={'energetic'}
- assert(not pcall(Meta.resolve_scene,registry,old))
- old.tags={};old.participant_tags.third={'standing','unknown_tag'}
- assert(not pcall(Meta.resolve_scene,registry,old))
+ conflict.conflicting_tags['extra.pose']=true
+ assert(not pcall(Meta.resolve_scene,conflict,scene))
+ scene.tags={'bad!'}
+ assert(not pcall(Meta.resolve_scene,registry,scene))
 end
 local a=Meta.resolve_scene(registry,node('one',{{type='embrace',actor='first',target='third',performer='first'}}))
 assert(a.content_rating=='GENERAL'and #a.actions==1 and a.actions[1].type=='hug','A one-sided hug must not acquire a reciprocal action')

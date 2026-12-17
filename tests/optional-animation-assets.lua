@@ -133,6 +133,8 @@ check(true)
 -- completion, SDK discovery and start validation available.
 local declared = source.by_kind.scene_pack[1].data.nodes[2]
 assert(declared.id == target.id)
+declared.tags = {'missing_pose'}
+declared.participant_tags = {lead={'Missing Pose'},partner={'missing_style'}}
 declared.actions = {{type='holding_hip',actor='lead',target='partner'},
     {type='test.brace',actor='partner',target='lead'},
     {type='Holding-Hip',actor='partner',target='lead'}}
@@ -140,6 +142,8 @@ source.by_kind.action_dictionary = {{owner='test', source='test.actions', data={
     schema_version=1, id='test.actions', actions={{id='test.brace',description='Support',content_rating='GENERAL'}}}}}
 check(true)
 local with_missing = Catalog.get_snapshot()
+assert(V.equal(with_missing.unknown_tags, {'test.optional: missing_pose','test.optional: missing_style'}))
+assert(table.concat(with_missing.warnings,' '):find('Ignoring unknown scene tag in test.optional: missing_style',1,true))
 assert(V.equal(with_missing.unknown_actions, {'test.optional: holding_hip'}))
 assert(table.concat(with_missing.warnings,' '):find('Ignoring unknown scene action in test.optional: holding_hip',1,true))
 local surviving = Catalog.get(target.id)

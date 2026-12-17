@@ -48,8 +48,20 @@ class MetadataTests(unittest.TestCase):
    v=validate_scene(self.scene,self.registry)
   self.assertEqual(v['actions'],[])
   self.assertNotIn('content_rating',v)
- def test_unknown_tags_and_invalid_records_still_fail(self):
-  for values in [{'tags':['unregistered']},{'actions':[{'type':'missing','actor':'unknown'}]},
+ def test_missing_tags_warn_once_across_scene_and_participants(self):
+  self.scene.update(id='example.pose',tags=['missing_style','doting'],
+                    participant_tags={'a':['Missing Style','standing'],'b':['extra.gesture']})
+  with self.assertLogs('scene_metadata',level='WARNING') as logs:
+   resolved=validate_scene(self.scene,self.registry)
+  self.assertEqual([r.getMessage() for r in logs.records],[
+   'example.pose: ignoring unknown scene tag missing_style',
+   'example.pose: ignoring unknown scene tag extra.gesture'])
+  self.assertEqual(resolved['tags'],['affectionate'])
+  self.assertEqual(resolved['participant_tags'],{'a':['standing'],'b':[]})
+  self.assertEqual(resolved['content_rating'],'GENERAL')
+  self.assertEqual(self.scene['tags'],['missing_style','doting'])
+ def test_invalid_records_still_fail(self):
+  for values in [{'tags':['!']},{'participant_tags':{'a':['!']}},{'participant_tags':{'missing':['extra.pose']}},{'actions':[{'type':'missing','actor':'unknown'}]},
                  {'actions':[{'type':'!','actor':'a'}]},
                  {'actions':self.scene['actions']+[{'type':'hug','actor':'a','target':'b'}]}]:
    with self.subTest(values=values),self.assertRaises(ValueError):
@@ -114,7 +126,8 @@ class MetadataTests(unittest.TestCase):
   for old in ['arm_over_partner_right_shoulder','hand_on_partner_left_thigh','hzoi.missionary']:
    self.assertNotIn(old,self.registry['tag_names'])
    scene=copy.deepcopy(self.scene);scene['tags']=[old]
-   with self.assertRaises(ValueError):validate_scene(scene,self.registry)
+   with self.assertLogs('scene_metadata',level='WARNING'):
+    self.assertEqual(validate_scene(scene,self.registry)['tags'],[])
  def test_authored_aliases_require_underscores(self):
   for alias in ['Mixed_Case','two words','two-words']:
    docs=copy.deepcopy(builtin_documents());docs[0][3]['tags'][0]['aliases'].append(alias)
