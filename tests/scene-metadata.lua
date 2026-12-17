@@ -15,6 +15,23 @@ assert(not pcall(Meta.dictionary,classified_tag,'tag_dictionary','test'))
 local function node(id,actions)
  return {id=id,label=id,kind='loop',navigation={},participants={first={body='female'},second={body='female'},third={body='male'}},tags={'doting'},participant_tags={first={'kneel'},second={'standing'}},actions=actions}
 end
+do
+ local old=node('old',{{type='hug',actor='first',target='third'}})
+ old.participant_tags.third={'standing','energetic'}
+ local loaded=Meta.resolve_scene(registry,old)
+ assert(J.encode(loaded.participant_tags.third)=='["standing"]' and loaded.content_rating=='GENERAL')
+ assert(not pcall(Meta.resolve_name,registry,'tags','energetic'))
+ local defined=V.copy(registry)
+ defined.tag_names.energetic='other.active'
+ assert(#Meta.resolve_scene(defined,old).participant_tags.third==2)
+ local conflict=V.copy(registry)
+ conflict.conflicting_tags.energetic=true
+ assert(not pcall(Meta.resolve_scene,conflict,old))
+ old.tags={'energetic'}
+ assert(not pcall(Meta.resolve_scene,registry,old))
+ old.tags={};old.participant_tags.third={'standing','unknown_tag'}
+ assert(not pcall(Meta.resolve_scene,registry,old))
+end
 local a=Meta.resolve_scene(registry,node('one',{{type='embrace',actor='first',target='third',performer='first'}}))
 assert(a.content_rating=='GENERAL'and #a.actions==1 and a.actions[1].type=='hug','A one-sided hug must not acquire a reciprocal action')
 local b=Meta.resolve_scene(registry,node('two',{{type='hug',actor='first',target='third'},{type='hugging',actor='third',target='first'}}));assert(#b.actions==2)

@@ -60,9 +60,9 @@ function M.compile(source)
    if conflict[id]then result.warnings[#result.warnings+1]='Conflicting metadata definition: '..id
    else result[key][id]=d;aliases[id]=id;for _,a in ipairs(d.aliases)do aliases[a]=id end end
   end
-  if key=='actions'then
-   for name in pairs(claims)do if not aliases[name]then result.conflicting_actions[name]=true end end
-  end
+  local conflicts=key=='actions'and result.conflicting_actions or {}
+  for name in pairs(claims)do if not aliases[name]then conflicts[name]=true end end
+  if key=='tags'then result.conflicting_tags=conflicts end
   result[key=='tags'and 'tag_names'or 'action_names']=aliases
  end
  table.sort(result.warnings);return result
@@ -71,9 +71,18 @@ function M.resolve_name(registry,kind,name)
  local key=kind=='tags'and 'tag_names'or 'action_names'
  return assert(registry[key][M.name(name)],'Unknown registered '..kind..': '..tostring(name))
 end
-local function resolved(registry,kind,value)
+local function resolved_tags(registry,value,participant)
  local out,seen={},{}
- for _,name in ipairs(names(value))do local id=M.resolve_name(registry,kind,name);assert(not seen[id],'Duplicate canonical '..kind);seen[id]=true;out[#out+1]=id end
+ for _,name in ipairs(names(value))do
+  -- Older packs shipped this participant label. It no longer has a definition.
+  -- Keep live definitions and conflicts authoritative, even for the retired name.
+  if not (participant and name=='energetic' and not registry.tag_names[name]
+          and not (registry.conflicting_tags or {})[name]) then
+   local id=M.resolve_name(registry,'tags',name)
+   assert(not seen[id],'Duplicate canonical tags')
+   seen[id]=true;out[#out+1]=id
+  end
+ end
  table.sort(out);return J.array(out)
 end
 function M.validate_scene(node)
@@ -88,8 +97,8 @@ function M.validate_scene(node)
 end
 function M.resolve_scene(registry,node)
  M.validate_scene(node)
- local out=V.copy(node);out.tags=resolved(registry,'tags',node.tags);out.participant_tags={};out.actions=J.array({})
- for role,tags in pairs(node.participant_tags or {})do out.participant_tags[role]=resolved(registry,'tags',tags)end
+ local out=V.copy(node);out.tags=resolved_tags(registry,node.tags,false);out.participant_tags={};out.actions=J.array({})
+ for role,tags in pairs(node.participant_tags or {})do out.participant_tags[role]=resolved_tags(registry,tags,true)end
  local highest=0;local seen,unknown={},{}
  for _,a in ipairs(node.actions or {})do
   -- Only scene annotations may be missing. Query names still use resolve_name.

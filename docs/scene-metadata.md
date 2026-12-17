@@ -215,6 +215,11 @@ tags, invalid roles, malformed records and duplicate resolved actions still
 fail validation. Author builds reject conflicting definitions and ambiguous
 aliases. The runtime isolates the affected definitions and dependent scenes.
 
+When loading older packs, the game ignores the retired participant tag
+`energetic` if no dictionary claims it. Existing tags and actions on that
+scene still apply. Leave it out of new packs. Authoring and search validation
+still require registered names.
+
 ### Missing scene actions
 
 If a scene names a well-formed action that is missing from the dictionary,
