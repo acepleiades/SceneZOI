@@ -54,7 +54,7 @@ local function selected(token)
     E.reply(actor,P.pack(token,'page',1,1,P.encode('[{"id":"1"},{"id":"2"}]')))
     E.tick(.2,actors,false)
     cfg.picker_action=P.pack(token,'confirm','1+2');E.tick(.2,actors,false)
-    E.reply(actor,P.pack(token,'confirmed','1+2','none+none'))
+    E.reply(actor,P.pack(token,'confirmed','1+2','none+none','test.advice','12'))
     actors['2']=partner;E.tick(.2,actors,false)
 end
 local function check_denied(token,code,message)
@@ -86,6 +86,9 @@ held=true;selected('participant.busy')
 check_denied('participant.busy','participant_busy','A participant is already in another session.')
 assert(not records[#records].data.match,'An occupied Zoi was not rejected by the matcher')
 held=false;eligible=true;selected('retry.valid')
+local accepted=records[#records]
+assert(accepted.kind=='picker_selected' and accepted.data.picker_id=='retry.valid' and accepted.data.viewer_id=='1')
+assert(accepted.data.interaction_bag_id=='test.advice' and accepted.data.queue_id=='12')
 local result=P.unpack(cfg.selection_state)
 assert(result[2]=='selected'and result[4]=='test.sofa_hub'and result[7]=='left',
     'A later eligible request uses the normal start handshake after each denial')

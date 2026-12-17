@@ -12,6 +12,7 @@ end
 local V=require('SceneZOI.SceneVisuals')
 local a,b,c=marker(false),marker(false),marker(true)
 local actors={['1']={PlayerSelectedFxComponent=a},['2']={PlayerSelectedFxComponent=b},['3']={PlayerSelectedFxComponent=c}}
+setmetatable(actors,{__pairs=function()error('Do not enumerate unrelated actors')end})
 V.tick(actors,true,{['1']=true});assert(a.bHiddenInGame and not b.bHiddenInGame,'Only scene participants are hidden')
 -- Participants of every active scene count.
 V.tick(actors,true,{['1']=true,['2']=true});assert(a.bHiddenInGame and b.bHiddenInGame)

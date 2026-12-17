@@ -5,6 +5,7 @@ local Json=require('SceneZOI.Json')
 local V=require('SceneZOI.DataValidation')
 local Keys=require('SceneZOI.ExpressionKeys')
 local Library=require('SceneZOI.VoiceLibrary')
+local Panel=require('SceneZOI.PanelState')
 local M={}
 local function command(action,id,value)
  local line='uimod.cfg_'..action..' mod_id='..Config.mod_id..' section=scenezoi_voice key=zoi_'..id
@@ -77,15 +78,17 @@ function M.request(session,raw)
   return
  end end
 end
+local fields={'id','voice_loaded','voice_body','voice_profile','voice_error'}
+local function render(rows,data,locale)
+ local payload={archetypes={},contexts={},sets={},participants={}}
+ for id,a in pairs(data.archetypes)do payload.archetypes[id]={label=locale.label('voice_archetype',id,a.label),body=a.body}end
+ for id,c in pairs(data.contexts)do payload.contexts[id]={label=locale.label('voice_context',id,c.label)}end
+ for id,s in pairs(data.sets)do payload.sets[id]={label=locale.label('voice_set',id,s.label),body=s.body,archetype=s.archetype,context=s.context}end
+ for _,p in ipairs(rows)do if p.voice_loaded then payload.participants[p.id]={body=p.voice_body,archetype=p.voice_profile.archetype,sets=p.voice_profile.sets,error=p.voice_error}end end
+ return Protocol.encode(Json.encode(payload))
+end
 function M.publish(session)
- local data=Library.get();local payload={archetypes={},contexts={},sets={},participants={}}
- for id,a in pairs(data.archetypes)do payload.archetypes[id]={label=require('SceneZOI.Localization').label('voice_archetype',id,a.label),body=a.body}end
- for id,c in pairs(data.contexts)do payload.contexts[id]={label=require('SceneZOI.Localization').label('voice_context',id,c.label)}end
- for id,s in pairs(data.sets)do payload.sets[id]={label=require('SceneZOI.Localization').label('voice_set',id,s.label),body=s.body,archetype=s.archetype,context=s.context}end
- for _,p in ipairs(session.participants)do if p.voice_loaded then payload.participants[p.id]={body=p.voice_body,archetype=p.voice_profile.archetype,sets=p.voice_profile.sets,error=p.voice_error}end end
- local packet=Protocol.pack(session.client,session.sequence,session.revision,session.voice_ack or 0,session.preparing and 'busy'or session.voice_code or 'ok',Protocol.encode(Json.encode(payload)))
- if packet==session.voice_state then return end
- local ok=inzoi.cli.execute('uimod.cfg_save mod_id='..Config.mod_id..' section='..Config.section..' key=voice_state value='..packet)
- if ok then session.voice_state=packet end
+ Panel.publish(session,'voice_state',session.voice_ack,session.voice_code,
+  Panel.rows(session,'voice_state',fields,render,Library.get()))
 end
 return M

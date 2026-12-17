@@ -1,29 +1,47 @@
-// Native picker handoff. Resolve the returned roster into explicit scene roles.
+// SceneZOI picker handoff. Resolve the returned roster into explicit scene roles.
 (function(){
     'use strict';
     var pending=null, replacement=null;
     function decode(r){if(r && r.success===false)throw new Error(r.message);var d=r && r.data!==undefined?r.data:r;return typeof d==='string'?JSON.parse(d):d;}
     function cfg(cmd,key,value){var args={mod_id:wf.MOD_ID,section:'scenezoi_runtime',key:key};if(value!==undefined)args.value=value;return inzoi.cli.execute(cmd,args).then(decode);}
     function stop(p){if(pending!==p)return;pending=null;if(p.pairRequest)cfg('uimod.cfg_save','selection_pair',['SZ2',p.token,'cancel'].join('|')).catch(function(){});window.SceneZOIControls.decline(p.initiator,p.token);}
+    // Diagnostic mailbox only. Never await it, send raw errors or retry on the polling path.
+    function report(p,code,controlled){
+        if(!p || !p.token || !/^[a-zA-Z0-9_.:+-]{1,96}$/.test(p.token))return;
+        try{
+            var packet=['SZ2',p.token,code,controlled||'none',window.SceneZOIControls.bootId||'none'].join('|');
+            cfg('uimod.cfg_save','selection_handoff',packet).catch(function(){});
+        }catch(_){}
+    }
     function writePairReply(p){
         var packet=p.pairReply;if(!packet || pending!==p)return Promise.resolve();
         return cfg('uimod.cfg_save','selection_pair',packet).then(function(){if(p.pairReply===packet)p.pairReply=null;});
     }
     function selected(p,ids,node,roster,furniture,pairId,entryMode){
-        if(ids.length<1 || new Set(ids).size!==ids.length || ids[0]!==p.initiator){stop(p);return Promise.resolve();}
+        function invalid(reason){report(p,reason);stop(p);return Promise.resolve();}
+        if(ids.length<1 || new Set(ids).size!==ids.length || ids[0]!==p.initiator)return invalid('invalid_selection');
         var bindings={},seen=new Set();
-        if(typeof node!=='string'||typeof roster!=='string'){stop(p);return Promise.resolve();}
+        if(typeof node!=='string'||typeof roster!=='string')return invalid('missing_scene_data');
         for(var item of roster.split('+')){
             var pair=item.split(':');
-            if(pair.length!==2 || !/^[a-z][a-z0-9_.-]*$/.test(pair[0]) || bindings[pair[0]] || ids.indexOf(pair[1])<0 || seen.has(pair[1])){stop(p);return Promise.resolve();}
+            if(pair.length!==2 || !/^[a-z][a-z0-9_.-]*$/.test(pair[0]) || bindings[pair[0]] || ids.indexOf(pair[1])<0 || seen.has(pair[1]))return invalid('invalid_bindings');
             bindings[pair[0]]=pair[1];seen.add(pair[1]);
         }
-        if(seen.size!==ids.length){stop(p);return Promise.resolve();}
+        if(seen.size!==ids.length)return invalid('incomplete_bindings');
+        var stage='catalog_failed';
         var ready=window.SceneZOIControls.refreshCatalog?window.SceneZOIControls.refreshCatalog():Promise.resolve();
         return ready.then(function(){
-            if(pending!==p)return false;
-            pending=null;return window.SceneZOIControls.start({initiator:p.initiator,node:node,bindings:bindings,furniture:furniture==='none'?null:furniture,furniture_pair_id:pairId==='none'?null:pairId,solo_launcher:entryMode==='solo'});
-        }).catch(function(){if(pending===p)stop(p);else window.SceneZOIControls.decline(p.initiator,p.token);});
+            if(pending!==p){report(p,'selection_replaced');return false;}
+            stage=window.SceneZOICatalog && !window.SceneZOICatalog.nodes[node]?'unknown_scene':'start_failed';
+            pending=null;
+            return window.SceneZOIControls.start({
+                initiator:p.initiator,node:node,bindings:bindings,furniture:furniture==='none'?null:furniture,
+                furniture_pair_id:pairId==='none'?null:pairId,solo_launcher:entryMode==='solo',
+                picker_id:p.token,reportHandoff:function(code,controlled){report(p,code,controlled);}
+            });
+        }).then(function(started){
+            if(started)report(p,'written');
+        }).catch(function(){report(p,stage);if(pending===p)stop(p);else window.SceneZOIControls.decline(p.initiator,p.token);});
     }
     function poll(){
         var p=pending;if(!p)return Promise.resolve();
@@ -34,6 +52,7 @@
             // Lua can ignore a second open while the first picker is still active.
             // Only switch once Lua has published a state for the newer token.
             if(replacement && f[1]===replacement.token){
+                report(p,'selection_replaced');
                 stop(p);
                 p=pending=replacement;
                 replacement=null;
@@ -50,9 +69,11 @@
                     return writePairReply(p);
                 });
             }
-            if(f[2]==='selected')return selected(p,f[3].split('+'),f[4],f[5],f[6],f[7],f[9]);
+            if(f[2]==='selected')return selected(p,(f[3]||'').split('+'),f[4],f[5],f[6],f[7],f[9]);
             if(f[2]==='cancelled' || f[2]==='error' || f[2]==='unavailable')stop(p);
-        }).catch(function(){});
+        }).catch(function(){
+            if(!p.readFailed){p.readFailed=true;report(p,'state_read_failed');}
+        });
     }
     var lastRequest, hostToken, launcherToken, lastReadinessCheck=0, watching=false;
     function value(data){return String(data && data.value!==undefined?data.value:data || '');}
@@ -69,8 +90,10 @@
                 return;
             }
             if(f[2]!=='open' || !/^\d+$/.test(f[3]))return poll();
-            if(!window.SceneZOIControls.available())return poll();
             var request={token:f[1],initiator:f[3]};
+            var controls=window.SceneZOIControls;
+            var blocked=controls.startBlocked?controls.startBlocked():!controls.available()?'controls_busy':null;
+            if(blocked){report(request,blocked);return poll();}
             if(pending){
                 if(f[1]!==pending.token)replacement=request;
             }else{

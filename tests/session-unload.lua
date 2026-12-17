@@ -344,4 +344,31 @@ F.reply(timing, 6, "released")
 F.reply(timing, 5, "released")
 R.flush_notifications()
 assert(ended[timing].code == "interrupted")
+
+-- A native participant can finish its save callback before the next SDK poll.
+-- Preserve the public save reason in either order, but never hide a failed exit.
+do
+    local saving = start(10, 5, 6)
+    F.reply(saving, 5, "ready", "female:controlled", 1)
+    F.reply(saving, 6, "ready", "female:npc", 1)
+    R.tick(.05)
+    R.reply(F.actors[7], P.pack(saving, "released", "ok", 0, "simulation_save"))
+    assert(R.snapshot(saving).phase == "playing", "A non-participant cannot signal a save")
+    R.reply(F.actors[6], P.pack(saving, "released", "ok", 0, "simulation_save"))
+    assert(R.snapshot(saving).phase == "exiting")
+    cfg.save_request = "save-during-release"
+    R.tick(.25)
+    F.reply(saving, 5, "released")
+    F.reply(saving, 6, "released")
+    R.flush_notifications()
+    assert(ended[saving].code == "saving" and not journal_record(saving),
+        "An early B2 save callback must not be treated as an interrupted scene")
+
+    local failed = start(11, 5, 6)
+    R.reply(F.actors[6], P.pack(failed, "released", "restore_error", 0, "simulation_save"))
+    F.reply(failed, 6, "released")
+    F.reply(failed, 5, "released")
+    R.flush_notifications()
+    assert(ended[failed].code == "restore_error", "A restore error must still win over the save reason")
+end
 print("Host lease observations passed: per-participant attempts, missing native delivery, unscaled ages, tick deltas and direct/relay deduplication.")

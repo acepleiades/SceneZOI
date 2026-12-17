@@ -54,6 +54,19 @@ request("all","browse",ids)
 request("all","finish","1+2")
 assert(msg[2]=="confirmed" and not reasons[36], "A plain roster ignores proximity")
 blocked="available"
+inzoi.EB2ComponentType={Interaction=1}
+function owner:IsPlayingInteraction()return true end
+function owner:GetComponent(kind)
+    assert(kind==1 and reasons[36])
+    return {GetCurrentInteractionBagId=function()return "test_advice" end,GetCurrentInteractionQueueId=function()return 12 end}
+end
+request("busy","browse","debug","2")
+request("busy","finish","1+2")
+assert(msg[2]=="confirmed" and msg[5]=="test_advice" and msg[6]=="12" and not reasons[36])
+function owner:GetComponent()error("native action unavailable")end
+request("unknown","browse","debug","2")
+request("unknown","finish","1+2")
+assert(msg[2]=="confirmed" and msg[5]=="unknown" and not reasons[36])
 request("a","browse","debug","2")
 assert(msg[2]=="page" and reasons[36] and reasons[17])
 request("stale","dismiss");assert(reasons[36])

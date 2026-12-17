@@ -240,16 +240,22 @@ function M.public_node(node,current,scope)
   tags=Json.array(V.copy(node.tags or {})),participant_tags=V.copy(node.participant_tags or {}),actions=Json.array(V.copy(node.actions or {})),content_rating=node.content_rating}
 end
 function M.publish(current)
- local public={nodes={}}
  local nodes=M.get_snapshot().nodes
- -- The catalog outlives any one pair verdict or growth stage.
+ -- Public catalogs include localized metadata and the session query only.
+ -- Live roster checks still run separately when building a menu or navigating.
  local scope=current and current.session_restrictions and cached_scope(current,nodes)
+ local prev=M.public_source
+ if M.public_json and prev and prev.nodes==nodes and prev.scope==scope and
+    prev.culture==Localization.culture and prev.labels==Localization.label_revision then return end
+ local public={nodes={}}
  for id,node in pairs(nodes)do public.nodes[id]=M.public_node(node,nil,scope)end
  local payload=Json.encode(public)
  if M.public_json~=payload then
   local ok=inzoi.cli.execute('uimod.cfg_save mod_id='..Config.mod_id..' section='..Config.section..' key=catalog_state value='..Protocol.encode(payload))
-  if ok then M.public_json=payload end
+  if not ok then return end
+  M.public_json=payload
  end
+ M.public_source={nodes=nodes,scope=scope,culture=Localization.culture,labels=Localization.label_revision}
 end
 
 function M.get_snapshot()return M.value or M.refresh()end

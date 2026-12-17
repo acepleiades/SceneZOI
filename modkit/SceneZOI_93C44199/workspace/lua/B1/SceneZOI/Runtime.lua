@@ -416,7 +416,7 @@ local function guard_presentation(current, dt)
     -- Native merging normally omits clothing-covered body regions. Unmerged
     -- bodies need that same mask before region attachments add their own mask.
     local ready = ClothingCoverage.guard(current)
-    current.subsystems:guard(dt)
+    current.subsystems:guard(dt, current.started and not current.preparing)
     return ready
 end
 
@@ -908,7 +908,9 @@ function M.reply(actor, content)
                     finish_if_ready(current)
                 else
                     report_participant_release(current, participant, fields[5], fields[6], "direct")
-                    stop_session(current, detail == "ok" and "interrupted" or detail)
+                    -- The simulation can release before the UI save request reaches this poll.
+                    local reason = fields[5] == "simulation_save" and "saving" or "interrupted"
+                    stop_session(current, detail == "ok" and reason or detail)
                 end
                 break
             end
@@ -1333,7 +1335,7 @@ local function poll()
     if focused then
         if client ~= focused.client or sequence ~= focused.sequence then
             if action == "start" then
-                Diagnostics.record("start_rejected", {client = client, sequence = sequence, scene_id = fields[5], code = "busy"})
+                Diagnostics.record("start_rejected", {client = client, sequence = sequence, scene_id = fields[5], picker_id = fields[11], code = "busy"})
                 remember(client,sequence,"error","busy",nil,true)
                 pcall(require('SceneZOI.Localization').toast,'A SceneZOI session is already in progress. End it before starting another.')
             end
@@ -1344,7 +1346,7 @@ local function poll()
     end
     if action == "start" then
         local request = {client = client, sequence = sequence, initiator_id = fields[4], scene_id = fields[5],
-            bindings = fields[6], furniture_id = fields[7], api_start_id = fields[8],
+            bindings = fields[6], furniture_id = fields[7], api_start_id = fields[8], picker_id = fields[11],
             initiator_registered = fields[4] ~= nil and M.actors[fields[4]] ~= nil}
         if Autosave.restoring() then
             request.code = "restore_pending"
@@ -1409,6 +1411,7 @@ local function bind_panel(current)
     state_value = nil
     current.playback_state, current.node_state, current.outfit_state = nil, nil, nil
     current.last_task_payload, current.personality_state, current.voice_state = nil, nil, nil
+    current.attachment_preview_state = nil
     Settings.forget(current)
     publish(current.client, current.sequence, phase_of(current), "ok")
     publish_node(current)
@@ -1506,7 +1509,7 @@ local function update(dt)
         end
     end
     Effects.idle()
-    Control.tick(dt,Sessions.list(),function(key)
+    Control.tick(dt,Sessions.view(),function(key)
         for _,current in ipairs(Sessions.list())do
             require("SceneZOI.Speech").cancel(current,key,"lease_expired")
             Effects.release(current,key)
@@ -1540,7 +1543,7 @@ local function apply_plan(current, action)
     change_node(current, node, assets, duration, loaded)
 end
 
-local function advance(current, dt)
+local function advance(current, dt, frame)
     current.lease_host_last_dt = math.min(dt, DIAGNOSTIC_LIMIT)
     current.lease_host_max_dt = math.max(current.lease_host_max_dt or 0, current.lease_host_last_dt)
     current.age, current.heartbeat = current.age + dt, current.heartbeat + dt
@@ -1659,7 +1662,7 @@ local function advance(current, dt)
             publish_node(current, current.navigation_code, true)
         end
     end
-    local game_scale = Clock.game_scale()
+    local game_scale = Clock.game_scale(frame)
     require("SceneZOI.Speech").tick(current,dt,game_scale,M.actors)
     local previous_scale = current.clock.scale
     current.clock:advance(0, game_scale)
@@ -1781,8 +1784,9 @@ function M.tick(dt)
             FirstPerson.leave(focused)
         end
     end
-    for _, current in ipairs(Sessions.list()) do
-        local ok, err = pcall(advance, current, step)
+    local frame = {}
+    for _, current in ipairs(Sessions.view()) do
+        local ok, err = pcall(advance, current, step, frame)
         if not ok then
             M.diagnostic("Runtime update failed: " .. tostring(err))
             Diagnostics.record("runtime_update_failed", {session_id=current.token, scene_id=current.node.id,
@@ -1795,18 +1799,20 @@ function M.tick(dt)
         end
     end
     local visual_members,visual_active={},false
-    for _,current in ipairs(Sessions.list())do
+    for _,current in ipairs(Sessions.view())do
         if not current.stopping then
             visual_active=true
             for _,person in ipairs(current.participants)do visual_members[person.id]=true end
         end
     end
     local visual_ok, visual_status=pcall(SceneVisuals.tick,M.actors,visual_active,visual_members)
-    if visual_ok then
+    if visual_ok and (not M.visual_status or M.visual_markers~=visual_status.markers or M.visual_error~=visual_status.error) then
         local packet=Protocol.encode(Json.encode(visual_status))
         if packet~=M.visual_status then
             local saved,save_ok=pcall(inzoi.cli.execute,command('uimod.cfg_save','overhead_visuals')..' value='..packet)
-            if saved and save_ok then M.visual_status=packet end
+            if saved and save_ok then
+                M.visual_status, M.visual_markers, M.visual_error=packet, visual_status.markers, visual_status.error
+            end
             -- Retain the last active sample after Exit so a failed visual trial is inspectable.
             if visual_active then pcall(inzoi.cli.execute,command('uimod.cfg_save','overhead_visuals_active')..' value='..packet)end
         end

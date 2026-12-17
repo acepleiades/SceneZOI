@@ -1,6 +1,7 @@
 -- Persistent player settings; groups save independently without replacing other preferences.
 local Config=require('SceneZOI.Config')
 local Protocol=require('SceneZOI.Protocol')
+local Panel=require('SceneZOI.PanelState')
 local M={}
 local order={'task_rates','audio','camera','hand_placement','debug_start'}
 local function group(defaults,min,max)
@@ -71,18 +72,15 @@ function M.request(session,group,raw)
  apply(group,values);s.code='ok'
 end
 -- The controls were rebound to this session: everything has to be sent again.
+local panel_keys={}
+for _,group in ipairs(order)do panel_keys[group]='settings_'..group..'_state'end
 function M.forget(session)
- for _,group in ipairs(order)do state(session,group).published=nil end
+ for _,group in ipairs(order)do session[panel_keys[group]]=nil end
 end
 function M.publish(session)
  for _,group in ipairs(order)do
   local s=state(session,group)
-  local packet=Protocol.pack(session.client,session.sequence,session.revision,s.ack,
-   session.preparing and 'busy'or s.code,table.unpack(groups[group].values))
-  if packet~=s.published then
-   local ok=inzoi.cli.execute('uimod.cfg_save mod_id='..Config.mod_id..' section='..Config.section..' key=settings_'..group..'_state value='..packet)
-   if ok then s.published=packet end
-  end
+  Panel.publish(session,panel_keys[group],s.ack,s.code,groups[group].values)
  end
 end
 return M

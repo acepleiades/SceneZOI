@@ -13,6 +13,7 @@ function fixture(controlled='1',body={1:'Male',2:'Male',3:'Female',4:'Female'},f
   if(command==='entity.get_possessed')return Promise.resolve({data:{entity_id:controlled}});
   if(command==='entity.get_character_info')return Promise.resolve({data:{gender:body[p.entity_id],growth_step:'Youth'}});
   if(command==='uimod.cfg_save'){
+   if(p.key==='selection_handoff'&&fault.noDiagnostics)return Promise.reject(new Error('Diagnostic channel unavailable'));
    if(p.key==='selection_ui_ready'&&fault.readyWrites>0){fault.readyWrites--;return Promise.resolve({success:false,message:'Temporary write failure'});}
    if(p.key==='selection_pair'&&fault.pairWrites>0){fault.pairWrites--;return Promise.resolve({success:false,message:'Temporary write failure'});}
    values[p.key]=p.value;return Promise.resolve({data:{}});
@@ -28,7 +29,7 @@ function fixture(controlled='1',body={1:'Male',2:'Male',3:'Female',4:'Female'},f
  }
  const common={Promise,Math,JSON,String,Number,Set,Error,Date:{now:()=>++tick}};
  const c={...common,wf:{MOD_ID:'mod'},window:null,
-  SceneZOIControls:{bootId:'ui.new',available:()=>available,sceneActive:()=>!available,decline:(id,token)=>{declines.push(id);declineTokens.push(token);},reject:(...a)=>notices.push(a),start:e=>{starts.push(e);return Promise.resolve(true);},chooseFurniturePair:choices=>{pairChoices.push(choices);return Promise.resolve(fault.pairChoice===undefined?choices[0].id:fault.pairChoice);}},
+  SceneZOIControls:{bootId:'ui.new',refreshCatalog:()=>fault.catalogFailure?Promise.reject(new Error('Bad catalog')):Promise.resolve(),available:()=>available,sceneActive:()=>!available,decline:(id,token)=>{declines.push(id);declineTokens.push(token);},reject:(...a)=>notices.push(a),start:e=>{starts.push(e);return Promise.resolve(true);},chooseFurniturePair:choices=>{pairChoices.push(choices);return Promise.resolve(fault.pairChoice===undefined?choices[0].id:fault.pairChoice);}},
   inzoi:{cli:{execute:cli}},setInterval:(f,t)=>{assert.equal(t,200);timer=f;}};
  c.window=c;function startReceiver(){vm.runInNewContext(receiver,c);}
  if(!fault.delayedReceiver)startReceiver();
@@ -36,7 +37,7 @@ function fixture(controlled='1',body={1:'Male',2:'Male',3:'Female',4:'Female'},f
  vm.runInNewContext(launcher,l);
  return {activate:(id=controlled,kind='scenezoi_demo')=>{if(visible){visible=false;return Promise.resolve();}visible=true;return activate({triggerId:kind,targetEntityId:id});},
   poll:()=>timer(),set:(kind,ids,node='scenezoi.standing_idle',roles='female:3+male:1',bed='none',pair='none',mode='none')=>values.selection_state=['SZ2',values.selection_request.split('|')[1],kind,ids,node,roles,bed,pair,'none',mode].join('|'),
-  starts,declines,declineTokens,notices,toasts,reads,pairChoices,setPairChoices:choices=>{values.selection_state=['SZ2',values.selection_request.split('|')[1],'choosing_pair','none','none','none','50','none',Buffer.from(JSON.stringify(choices),'utf8').toString('hex')].join('|');},get pairReply(){return values.selection_pair;},advanceTime:ms=>{tick+=ms;},setRequest:raw=>{values.selection_request=raw;},idle:()=>{available=true;},restartHost:(name='nextHost')=>{values.selection_host_ready='SZ2|'+name+'|ready|none';values.selection_ui_ready='none';},retry:()=>retries.splice(0).forEach(f=>f()),get request(){return values.selection_request;},get ready(){return values.selection_ui_ready;},get launcher(){return values.selection_launcher_ready;},startReceiver,get hides(){return hides;},setPhase:phase=>{values.state='SZ2|session|1|'+phase+'|ok';},busy:()=>{available=false;values.state='SZ2|session|1|playing|ok';}};
+  starts,declines,declineTokens,notices,toasts,reads,pairChoices,setPairChoices:choices=>{values.selection_state=['SZ2',values.selection_request.split('|')[1],'choosing_pair','none','none','none','50','none',Buffer.from(JSON.stringify(choices),'utf8').toString('hex')].join('|');},get pairReply(){return values.selection_pair;},advanceTime:ms=>{tick+=ms;},setRequest:raw=>{values.selection_request=raw;},idle:()=>{available=true;},restartHost:(name='nextHost')=>{values.selection_host_ready='SZ2|'+name+'|ready|none';values.selection_ui_ready='none';},retry:()=>retries.splice(0).forEach(f=>f()),get request(){return values.selection_request;},get handoff(){return values.selection_handoff;},get ready(){return values.selection_ui_ready;},get launcher(){return values.selection_launcher_ready;},startReceiver,get hides(){return hides;},setPhase:phase=>{values.state='SZ2|session|1|'+phase+'|ok';},busy:()=>{available=false;values.state='SZ2|session|1|playing|ok';}};
 }
 async function boot(f){
  await flush();
@@ -63,6 +64,17 @@ async function run(){
   const f=await boot(fixture(control));await f.activate();await flush();await f.poll();await flush();
   assert(f.request.includes('|open|'+control));assert.equal(f.hides,2);assert.equal(f.starts.length,0);
   f.set('selected',ids,node,Object.entries(roles).map(([role,id])=>role+':'+id).join('+'));await f.poll();await flush();assert.equal(f.starts.length,1,name);assert.equal(f.starts[0].node,node);assert.deepEqual(JSON.parse(JSON.stringify(f.starts[0].bindings)),roles);
+ }
+ for(const [fault,roles,expected] of [
+  [{},'a:1+b:3','written'],[{},'a:1','incomplete_bindings'],[{},'a:1+b:1','invalid_bindings'],
+  [{catalogFailure:true},'a:1+b:3','catalog_failed'],[{noDiagnostics:true},'a:1+b:3',null]
+ ]){
+  const probe=await boot(fixture('1',undefined,fault));
+  await probe.activate();probe.set('selected','1+3','test.greeting',roles);await probe.poll();await flush();
+  const token=probe.request.split('|')[1];
+  if(expected)assert.equal(probe.handoff,'SZ2|'+token+'|'+expected+'|none|ui.new');
+  if(!expected || expected==='written')assert.equal(probe.starts[0].picker_id,token);
+  else{assert.equal(probe.starts.length,0);assert.equal(probe.declines.length,1);}
  }
  const bed=await boot(fixture());await bed.activate('50','scenezoi_furniture');await bed.poll();await flush();assert(bed.request.endsWith('|1|50'));
  bed.set('selected','1+3','scenezoi.bed_single_idle','male:1+female:3','50');await bed.poll();await flush();assert.equal(bed.starts[0].furniture,'50');assert.equal(bed.starts[0].node,'scenezoi.bed_single_idle');
@@ -97,6 +109,7 @@ async function run(){
  for(const phase of ['preparing','exiting']){const f=await boot(fixture());f.busy();f.setPhase(phase);await f.activate();assert.equal(f.toasts.length,1);assert.equal(f.request,'SZ2|old|open|1');}
  const quietFault={};const quiet=await boot(fixture('1',undefined,quietFault));quiet.busy();quiet.setRequest('SZ2|while.busy|open|1|none');
  const firstReads=quiet.reads.length;await quiet.poll();
+ assert.equal(quiet.handoff,'SZ2|while.busy|controls_busy|none|ui.new');
  assert.deepEqual(quiet.reads.slice(firstReads),['selection_request'],'Active scenes keep draining picker requests without three reads per tick');
  quiet.idle();await quiet.poll();quiet.set('selected','1+3');await quiet.poll();
  assert.equal(quiet.starts.length,0,'A request made during a scene cannot open after Exit');

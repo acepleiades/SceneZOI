@@ -1,5 +1,5 @@
 local Protocol = require("SceneZOI.Protocol")
-local Config = require("SceneZOI.Config")
+local Panel = require("SceneZOI.PanelState")
 local M = {}
 
 local function recovery(current, participant, fields, revision, counter)
@@ -88,18 +88,20 @@ function M.request(current, raw)
     return {counter=count, error="outfit_invalid"}
 end
 
-function M.publish(current)
+local fields = {"id", "outfit_name", "outfit_rows"}
+local function render(rows)
     local participants = {}
-    for _, participant in ipairs(current.participants) do
+    for _, participant in ipairs(rows) do
         if participant.outfit_name and participant.outfit_rows then
             participants[#participants + 1] = participant.id .. ":" .. participant.outfit_name .. ":" .. Protocol.encode(participant.outfit_rows)
         end
     end
-    local packet = Protocol.pack(current.client, current.sequence, current.revision, current.acknowledged_outfit or 0,
-        current.preparing and "busy" or current.outfit_code or "ok", #participants > 0 and table.concat(participants, "+") or "none")
-    if packet == current.outfit_state then return end
-    local ok = inzoi.cli.execute("uimod.cfg_save mod_id=" .. Config.mod_id .. " section=" .. Config.section .. " key=outfit_state value=" .. packet)
-    if ok then current.outfit_state = packet end
+    return #participants > 0 and table.concat(participants, "+") or "none"
+end
+
+function M.publish(current)
+    Panel.publish(current, "outfit_state", current.acknowledged_outfit, current.outfit_code,
+        Panel.rows(current, "outfit_state", fields, render))
 end
 
 return M

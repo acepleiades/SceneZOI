@@ -1,7 +1,7 @@
 local Attachment = require("SceneZOI.Attachment")
-local Config = require("SceneZOI.Config")
 local Diagnostics = require("SceneZOI.Diagnostics")
 local Json = require("SceneZOI.Json")
+local Panel = require("SceneZOI.PanelState")
 local Protocol = require("SceneZOI.Protocol")
 local V = require("SceneZOI.DataValidation")
 
@@ -9,7 +9,6 @@ local M = {}
 local reference_key = "attachment_pose_reference"
 local reference_header = "# SceneZOI attachment pose reference. Copy XYZ degrees into attachment_rest_rotations."
 local max_reference_bytes = 65536
-local last_state
 
 local function collect(session)
     local rows, contexts = Json.array(), {}
@@ -121,13 +120,15 @@ function M.publish(session, dt)
     if session.attachment_preview_elapsed < 0.1 then return end
     session.attachment_preview_elapsed = 0
     local rows = collect(session)
-    local code = session.preparing and "busy" or session.attachment_preview_code or "ok"
-    local packet = Protocol.pack(session.client, session.sequence, session.revision, session.attachment_preview_ack or 0,
-        code, session.token, Protocol.encode(Json.encode(rows)))
-    if packet == last_state then return end
-    local saved = inzoi.cli.execute("uimod.cfg_save mod_id=" .. Config.mod_id .. " section=" .. Config.section ..
-        " key=attachment_preview_state value=" .. packet)
-    if saved then last_state = packet end
+    -- Rotation edits can mutate the existing table. Keep a value snapshot and
+    -- continue sampling native visibility at the same cadence.
+    local preview = session.preview_rows
+    if not preview or not V.equal(preview.rows, rows) then
+        preview = {rows=V.copy(rows), encoded=Protocol.encode(Json.encode(rows))}
+        session.preview_rows = preview
+    end
+    Panel.publish(session, "attachment_preview_state", session.attachment_preview_ack,
+        session.attachment_preview_code, session.token, preview.encoded)
 end
 
 return M

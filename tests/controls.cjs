@@ -94,6 +94,24 @@ async function flush(){for(let i=0;i<60;i++)await Promise.resolve();}
 const writes=(ui,key)=>ui.commands.filter(c=>c.params?.key===key).map(c=>c.params.value);
 const reads=(ui,...keys)=>ui.commands.filter(c=>c.command==='uimod.cfg_load' && keys.includes(c.params.key)).length;
 async function run(){
+  const probe=fixture({controlled:1}), reports=[];
+  const pickerEntry={initiator:'1',bindings:{a:'1',b:'2'},picker_id:'pick.1',reportHandoff:(code,id)=>reports.push([code,id])};
+  probe.setControlled(3);
+  assert.equal(await probe.start(pickerEntry),false);
+  assert.deepEqual(reports.pop(),['control_changed','3']);
+  assert.equal(writes(probe,'request').length,0);
+  probe.setControlled(null);
+  assert.equal(await probe.start(pickerEntry),false);
+  assert.deepEqual(reports.pop(),['possession_unknown',null]);
+  probe.setControlled(1);
+  const first=probe.start(pickerEntry);
+  assert.equal(await probe.start(pickerEntry),false);
+  assert.equal(reports.pop()[0],'checking_start');
+  assert.equal(await first,true);
+  assert.match(writes(probe,'request').at(-1),/\|a:1\+b:2\|none\|none\|none\|none\|pick\.1$/);
+  assert.equal(await probe.start(pickerEntry),false);
+  assert.equal(reports.pop()[0],'panel_active');
+  assert.equal(writes(probe,'request').length,1);
   const solo=fixture();await solo.start({bindings:{male:'20522'},solo_launcher:true});await flush();
   assert.match(writes(solo,'request').at(-1),/\|male:20522\|none\|none\|none\|solo$/,'Start keeps the launcher mode after the optional furniture and API fields');
   const pairPicker=fixture();await flush();

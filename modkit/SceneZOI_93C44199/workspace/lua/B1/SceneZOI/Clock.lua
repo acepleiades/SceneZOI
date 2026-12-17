@@ -11,9 +11,15 @@ function M.delta(value)
     return finite(value) and math.max(value, 0) or 0
 end
 
-function M.game_scale()
-    local system = assert(inzoi.UB1System.Get(), "Game client system is unavailable")
-    local manager = assert(system:GetTimeManager(), "Game time manager is unavailable")
+function M.game_scale(frame)
+    -- Only reuse the manager inside this synchronous host tick. Another
+    -- session may have opened a pause prompt, so always read the live scale.
+    local manager = frame and frame.time_manager
+    if not manager then
+        local system = assert(inzoi.UB1System.Get(), "Game client system is unavailable")
+        manager = assert(system:GetTimeManager(), "Game time manager is unavailable")
+        if frame then frame.time_manager = manager end
+    end
     local scale = manager:GetTimeScale()
     assert(finite(scale) and scale >= 0, "Game returned an invalid time scale")
     -- This is the effective simulation multiplier, including pause reasons.

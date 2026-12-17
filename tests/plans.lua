@@ -434,6 +434,27 @@ s=session({goals={goal_lead,goal_partner},post_completion_stay_seconds=6},'both'
 assert(Plan.set_auto(s,false));step(s,10,1);assert(Plan.set_auto(s,true))
 step(s,1,1);assert(not actions.stop,'The stay is preserved for existing callers')
 step(s,6,1);assert(actions.stop=='ok')
+-- A zero rate across every incomplete meter prevents progress in every node.
+do
+ local test=session({goals={goal_lead,goal_partner}},'both')
+ local layer={tasks={['1|charge']={rate_multiplier=0},['2|charge']={rate_multiplier=0}}}
+ test.addon_controls={test=layer}
+ local route,calls=Plan.route,0
+ Plan.route=function(...)calls=calls+1;return route(...)end
+ for _=1,300 do assert(not Plan.tick(test,1/60,1))end
+ assert(calls==0 and test.plan.wait_reason=='task_rate_or_completion_on_hold')
+ test.tasks.participants['1'].charge.value=100
+ layer.tasks['1|charge'].completion_hold=true
+ Plan.tick(test,1/60,1)
+ assert(calls>0,'A full meter can still have a completion in another loop')
+ Plan.route=route
+ test=session({goals={goal_lead,goal_partner}},'hub')
+ test.addon_controls={test=layer}
+ layer.tasks['2|charge']=nil
+ local decision=Plan.tick(test,1/60,1)
+ assert(decision and decision.navigate,'One released task must allow navigation immediately')
+end
+
 -- A meter held at its maximum still needs a real completion: the plan waits, within the no-progress window.
 s=session({goals={goal_lead}},'both');s.tasks.participants['1'].charge.value=100
 for _=1,math.floor(C.plan_no_progress_seconds)-2 do assert(not Plan.tick(s,1,1),'A completion hold is not a dead end') end

@@ -68,6 +68,18 @@ function M.reply(actor,content)
  end
  require('SceneZOI.Runtime').furniture_reply(actor,f)
 end
+-- Profiles belong to an immutable catalog or native sofa discovery result.
+-- A refresh replaces the table. Keep no strong references to retired profiles.
+local sofa_packets=setmetatable({}, {__mode="k"})
+local function status_profile(profile)
+ if profile.kind~='sofa.pair' then return 'none' end
+ local packet=sofa_packets[profile]
+ if not packet then
+  packet=P.encode(require('SceneZOI.Json').encode(profile))
+  sofa_packets[profile]=packet
+ end
+ return packet
+end
 function M.tick(dt,actor)
  local native_sofas=require('SceneZOI.NativeSofas')
  if actor then native_sofas.tick()end
@@ -84,7 +96,7 @@ function M.tick(dt,actor)
   if discover and not declared then candidates[#candidates+1]={id=id,actor=obj}end
   if profile then
    require('SceneZOI.SimulationRoute').send(actor,'SceneZOI.Furniture',P.pack('status',tostring(key.Value),'status',
-    profile.kind=='sofa.pair'and P.encode(require('SceneZOI.Json').encode(profile))or 'none'))
+    status_profile(profile)))
   end
  end
  if discover then native_sofas.begin_scan(candidates)end

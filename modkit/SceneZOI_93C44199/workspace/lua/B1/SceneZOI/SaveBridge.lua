@@ -1,5 +1,5 @@
--- SDK save data is the durable channel. Lua lifecycle save callbacks are not
--- dispatched by the tested retail build, so they are not used as a safety gate.
+-- SDK save data is the durable channel. Lua lifecycle callbacks can run
+-- without a live participant and are not a pre-serialization safety gate.
 -- One journal holds every session's original state plus anything still unrecovered.
 local C=require('SceneZOI.Config')
 local P=require('SceneZOI.Protocol')
@@ -9,6 +9,7 @@ local V=require('SceneZOI.DataValidation')
 local M={}
 local RETRY_SECONDS=1
 local records,revision,serial,host,seen={},0,0,nil,nil
+local snapshot_pending, restore_reply, retry_logged
 local function read(key)
  local ok,message,data=inzoi.cli.execute('uimod.cfg_load mod_id='..C.mod_id..' section='..C.section..' key='..key)
  return ok and (data or message)or nil
@@ -43,7 +44,24 @@ local function publish(check_readable)
  if check_readable then J.decode(text)end
  write('save_snapshot',P.encode(text))
  revision=next_revision
+ snapshot_pending=false
  return revision
+end
+-- A release or recovery has already changed the authoritative records. Retry
+-- from their latest state, never from a packet captured before another exit.
+-- Entry and settlement still publish synchronously with their own ACK gates.
+local function retryable(key,fn,...)
+ local ok,err=pcall(fn,...)
+ if ok then retry_logged[key]=nil
+ elseif not retry_logged[key]then
+  retry_logged[key]=true
+  Diagnostics.record('save_bridge_retry',{key=key})
+  print('[SceneZOI] Will retry '..key..' after write failure: '..tostring(err))
+ end
+ return ok
+end
+local function refresh()
+ snapshot_pending=not retryable('save_snapshot',publish)
 end
 local function retire_if_empty(record)
  if next(record.people)==nil and #record.beds==0 then records[record.token]=nil end
@@ -154,7 +172,7 @@ function M.offer(current,actor,fields)
    end
    record.beds=beds
   else return end
-  retire_if_empty(record);publish()
+  retire_if_empty(record);refresh()
  end
 end
 function M.checkpoint(current,id)return current.entry_checkpoints and current.entry_checkpoints[id]end
@@ -186,12 +204,12 @@ function M.finish(token,people,furniture)
  record.beds=furniture and record.beds or {}
  record.deferred=true
  if next(record.people) or #record.beds>0 then Diagnostics.record('recovery_deferred',resources(record))end
- retire_if_empty(record);publish()
+ retire_if_empty(record);refresh()
 end
 -- The simulation side confirmed its release after the client actor was gone.
 function M.resolve(token,id)
  local record=records[token];if not record or not record.people[id]then return false end
- if confirm_participant(record,id,'late_release')then retire_if_empty(record);publish()end
+ if confirm_participant(record,id,'late_release')then retire_if_empty(record);refresh()end
  return true
 end
 local function parse(row)
@@ -238,6 +256,7 @@ local function index_journal(raw)
 end
 function M.boot()
  records,revision,serial={},0,0
+ snapshot_pending,restore_reply,retry_logged=false,nil,{}
  host='host.'..os.time()..'.'..math.random(1,1073741823)
  -- Diagnostics only. The actual recovery source remains the loaded game's save journal.
  pcall(function()
@@ -258,7 +277,7 @@ function M.boot()
     (not response or response[1]~=request[1]or response[2]~=request[2])then
   seen=nil
  end
- pcall(publish)
+ refresh()
 end
 local function send(actor,kind,record,value)
  pcall(function()require('SceneZOI.SimulationRoute').send(actor,kind,P.pack(record.token,P.encode(J.encode(value))))end)
@@ -279,17 +298,24 @@ function M.tick(actors)
  if raw and raw~=seen then
   local f=P.unpack(raw)
   if f and f[3]=='restore'then
+   -- Index each load only once. Replaying it after a failed ACK would
+   -- resurrect resources that may already have recovered.
    seen=raw
    local ok,result=pcall(index_journal,f[4])
    if ok then
-    records=result;publish()
-    write('save_restore_state',P.pack(f[1],f[2],'ready','ok'))
+    records=result;snapshot_pending=true
+    restore_reply=P.pack(f[1],f[2],'ready','ok')
     for _,record in ipairs(ordered())do Diagnostics.record('recovery_loaded',resources(record))end
    else
+    restore_reply=P.pack(f[1],f[2],'error','invalid_recovery')
     Diagnostics.record('recovery_rejected',{code='invalid_recovery'})
-    write('save_restore_state',P.pack(f[1],f[2],'error','invalid_recovery'))
    end
   end
+ end
+ if snapshot_pending then refresh()end
+ if restore_reply and raw==seen and not snapshot_pending and
+    retryable('save_restore_state',write,'save_restore_state',restore_reply)then
+  restore_reply=nil
  end
  -- Each resource recovers when it is loaded, however long that takes.
  local now=os.time()
@@ -323,10 +349,12 @@ function M.tick(actors)
   end
   retire_if_empty(record)
  end end
- if recovered then publish()end
+ if recovered then refresh()end
 end
--- A loaded journal that has not been read yet could name anyone.
+-- A new journal could name anyone. Hold entry until the UI can resume
+-- caching revisions from this host.
 function M.restore_waiting()
+ if restore_reply then return true end
  local raw=read('save_restore')
  if not raw or raw==seen then return false end
  local f=P.unpack(raw)

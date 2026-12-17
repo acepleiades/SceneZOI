@@ -24,7 +24,9 @@ local function publish(token,kind,detail,node,bindings,context,entry_mode)
     if kind=="selected" or kind=="unavailable" or kind=="error" then
         Diagnostics.record("picker_"..kind, {picker_id=token, scene_id=node, bindings=bindings, furniture_id=furniture,
             code=kind=="unavailable" and detail or kind=="error" and "selection_error" or "ok",
-            entry_mode=source and source.entry_mode, selected_ids=source and source.selected_ids,
+            entry_mode=entry_mode or (source and source.entry_mode), selected_ids=source and source.selected_ids,
+            viewer_id=source and source.viewer, ui_ready=ui_ready, interaction_bag_id=source and source.interaction_bag_id,
+            queue_id=source and source.queue_id,
             match=source and source.match, unloaded_ids=source and source.unloaded_ids,
             furniture_pair_id=source and source.furniture_pair_id})
     end

@@ -1,4 +1,5 @@
 local Math=require("SceneZOI.ContactMath")
+local Config=require("SceneZOI.Config")
 local M={id="hand_contact"}
 local function log(c,msg)print("[Fit17] "..c.node.id.." "..msg)end
 local function same(row,name,q)
@@ -75,11 +76,15 @@ local function set(c,p,alpha)
  end
 end
 local Settings=require("SceneZOI.Settings")
--- A wrist grip needs the authored finger spacing. Keep the action available
--- to add-ons, but never use it to start a fit or link two actors' arms.
+-- Descriptive holds (including wrists) stay available to add-ons but never
+-- load samples, start a fit or link actors' arms. Only these keys drive IK.
+local targets={
+ holding_waist="waist", holding_belly="belly", holding_chest="chest",
+ holding_shoulder="shoulder", holding_thigh="thigh", holding_hand="hand",
+ holding_crotch="crotch", holding_head="head"
+}
 function M.target_region(actionType)
- local part=actionType:match("^holding_(.+)$")
- if part~="wrist" and part~="palm" then return part end
+ return targets[actionType]
 end
 local Garments=require("SceneZOI.ContactGarments")
 local sides={"l","r"}
@@ -202,21 +207,28 @@ local function build(c)
  local ok,Ref=pcall(require,"SceneZOI.SurfaceSamples")
  if not ok or type(Ref)~="table" then return end
  local players={}
- for role,b in pairs(c.session.bindings)do
-  local def=c.node.participants[role]
-  local ref=def and Ref[def.body]
-  if ref and b.actor then
-   local p={role=role,participant=b,ref=ref,actions={},deps={},bones={},a=b.actor.Mesh}
+ local function player(role,region)
+  local p=players[role]
+  if p and p.ref[region] then return p end
+  local b,def=c.session.bindings[role],c.node.participants[role]
+  if not b or not b.actor or not def then return end
+  local patch=Ref.get(def.body,region)
+  if not patch then return end
+  if not p then
+   p={role=role,participant=b,ref={},actions={},deps={},bones={},a=b.actor.Mesh}
    p.cover=Garments.read(b.actor)
    players[role]=p
    log(c,("cover %s raw=%08x outer=%08x"):format(role,p.cover.raw,p.cover.body))
   end
+  p.ref[region]=patch
+  return p
  end
  local roles={}
  for _,act in ipairs(c.node.actions or {})do
   local part=M.target_region(act.type)
-  local p,t=players[act.actor],players[act.target]
-  if p and t and part and t.ref[part] then
+  local t=part and player(act.target,part)
+  local p=t and player(act.actor,"palm")
+  if p then
    if #p.actions==0 then
     roles[#roles+1]=act.actor
     bones(p.bones,p.ref.palm)
@@ -245,7 +257,7 @@ local function build(c)
   if not p.skip then c.players[#c.players+1]=p;reset(c,p)end
  end
  for _,role in ipairs(roles)do place(players[role])end
- c.byrole=players
+ if #c.players>0 then c.byrole=players end
 end
 local function intact(p)
  if p.participant.actor.Mesh~=p.a then return false end
@@ -342,7 +354,12 @@ local function advance(c,p,now)
   set(c,p,u*u*(3-2*u))
   if u==1 then
    log(c,("settled %s seconds=%.3f"):format(p.role,now-p.begin))
-   p.phase="check";p.nextAt=now+.15
+   -- Readback measures an already applied fit. It never drives the pose.
+   if Config.hand_placement_diagnostics then
+    p.phase="check";p.nextAt=now+.15
+   else
+    p.phase="done"
+   end
   end
  elseif p.phase=="check" and now>=p.nextAt then
   verify(c,p);p.checks=p.checks+1;p.nextAt=now+.52

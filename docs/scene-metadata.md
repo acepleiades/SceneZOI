@@ -97,8 +97,10 @@ At scene entry SceneZOI checks both palms against both sides of each
 declared region. A candidate needs a median palm distance of **5 cm or
 less** from the estimated surface and a palm facing the surface. Author
 the grip close to its intended position and keep it throughout the loop.
-SceneZOI fits the arm from the entry pose. It doesn't track a hand moving
-from one region to another or change individual finger curls.
+SceneZOI fits the arm from the entry pose. It can also bend or straighten
+the middle joint of each finger except the thumb by up to 12 degrees.
+Pose the grip yourself, including the thumb. SceneZOI doesn't track a
+hand moving from one region to another.
 
 ### All registered holds
 

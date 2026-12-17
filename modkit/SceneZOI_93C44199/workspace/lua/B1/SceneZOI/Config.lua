@@ -9,6 +9,7 @@ return {
     plan_max_seconds = 7200, plan_max_playback_seconds = 7200,
     plan_no_progress_seconds = 90, plan_wait_seconds = 300, plan_route_limit = 256,
     plan_max_stages = 16,
+    hand_placement_diagnostics = false, -- Measure contact four times after each fit.
     heartbeat_interval = 1.0, slot = "DefaultSlot", max_duration_difference = 0.0001,
     playback_speeds = {0.50, 1.00, 1.50, 2.00},
     build = "20261122-paused-scene-controls-1",

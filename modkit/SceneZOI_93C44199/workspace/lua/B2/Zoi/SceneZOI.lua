@@ -117,6 +117,9 @@ local function release(self, owner, silent, cause, diagnostic)
         lease.release_cause, lease.release_diagnostic = cause, diagnostic
     end
     lease.releasing = true
+    -- Save As can omit the owner and loading can pass a saved table. Keep
+    -- the lease for the next live tick or Release, including the first cause.
+    if not owner or type(owner.GetEntityId) ~= "function" then return end
     if GetUp.pending(owner) then
         -- A native exit owns its end animation and spatial restoration. Even
         -- abort/save cleanup must not move or reconfigure the actor mid-exit.
@@ -829,7 +832,7 @@ function M.on_tick(self, owner, dt)
 end
 
 ---@param self table
----@param owner FB2Character
+---@param owner FB2Character?
 function M.on_savegame(self, owner)
     -- Scene ownership is temporary; do not serialize its disabled-autonomy lease into the save.
     release(self, owner, false, "simulation_save")

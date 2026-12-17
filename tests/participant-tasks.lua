@@ -732,6 +732,30 @@ for _, case in ipairs(causes) do
     assert_release(state, zoi, tag, cause, cause == "lease_expired" and "timeout:6.000+elapsed:7.000" or nil)
 end
 
+-- Retail Save As may omit the live owner. Keep the lease and first reason until
+-- a native update or the host release can restore the original participant.
+do
+    local tag = "release.ownerless_save"
+    local state, zoi = ready_participant(tag)
+    local lease = state.lease
+    assert(next(M.on_savegame(state)) == nil)
+    assert(state.lease == lease and lease.releasing and lease.release_cause == "simulation_save")
+    assert(not zoi.collision and not zoi:IsAutonomyEnable(), "Do not claim success without the actor")
+    assert(next(M.on_savegame(state)) == nil)
+    M.on_loadgame(state, {}) -- Lifecycle callbacks can also receive just a saved table.
+    tick(state, zoi, 0)
+    assert_release(state, zoi, tag, "simulation_save")
+    local writes = zoi.collision_writes
+    tick(state, zoi, 0)
+    assert(zoi.collision_writes == writes, "A deferred release must run only once")
+
+    tag = "release.ownerless_then_host"
+    state, zoi = ready_participant(tag)
+    M.on_savegame(state)
+    M.on_lua_message(state, zoi, "SceneZOI.Release", P.pack(tag))
+    assert_release(state, zoi, tag, "simulation_save")
+end
+
 -- A sparse NPC tick can cover time from before a newly delivered renewal.
 local tag = "release.accumulated_tick"
 local state, zoi = ready_participant(tag)
@@ -1182,6 +1206,23 @@ assert(not abort_state.lease and not abort_actor.getup_ticks and abort_posture.s
 os.time=original_time
 print('Native GetUp abort passed: deferred spatial cleanup, original policy, native completion and no task/montage interruption.')
 
+
+-- A missing owner during native GetUp must not cancel the native Stand,
+-- anchor the participant, or allow a later retry to steal the save cause.
+do
+ local zoi,posture=native_sitter(252,50,'InteractionSlot_C')
+ source_slot.OccupyingEntityId.Value=252;source_slot.SlotOccupyingReasons={2}
+ local state=begin_source_case(zoi,'ownerless-getup')
+ for _=1,8 do if zoi.getup_ticks then break end tick(state,zoi)end
+ assert(zoi.getup_ticks and not zoi:IsAutonomyEnable())
+ assert(next(M.on_savegame(state))==nil)
+ tick(state,zoi,0)
+ assert(state.lease and state.lease.releasing and state.lease.release_cause=='simulation_save')
+ assert(zoi.getup_ticks and zoi:IsAutonomyEnable()and zoi.AutonomyOption.AutonomyEnable.bFollowParent)
+ for _=1,12 do if not state.lease then break end tick(state,zoi)end
+ assert(not state.lease and not zoi.getup_ticks and zoi.cancels==0 and posture.stand_calls==1)
+ assert(source_slot.OccupyingEntityId.Value==-1 and not zoi.position_writes)
+end
 
 -- Furniture acquisition can begin a native exit before the participant's
 -- original snapshot has been committed. A denied startup must retire only its

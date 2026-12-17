@@ -540,7 +540,7 @@ function M:body_visibility(participant, mesh, asset)
     return result
 end
 
-function M:guard(dt)
+function M:guard(dt, will_sample)
     if next(self.retiring_mesh_standbys) then
         local age = (self.session.mesh_standby_cleanup_age or 0) + (dt or 0)
         if age >= Config.heartbeat_interval then
@@ -563,7 +563,19 @@ function M:guard(dt)
             end
         end
     end
-    for _, item in ipairs(self.items) do if item.engine.guard then item.engine.guard(item.context) end end
+    -- Add-on overrides can start an appearance change later in this tick,
+    -- cancelling the sample even though the session is playing right now.
+    if will_sample and (session.attachment_overrides_dirty or
+        (session.addon_outfit_slots and next(session.addon_outfit_slots))) then
+        will_sample = false
+    end
+    for _, item in ipairs(self.items) do
+        -- Active expressions reassert both the montage and the fixed pose in
+        -- sample(). Keep the untimed guard for outgoing poses during preparation.
+        if item.engine.guard and not (will_sample and item.engine.sample == Expressions.sample and item.context.active) then
+            item.engine.guard(item.context)
+        end
+    end
 end
 
 function M:begin_outfit(change)

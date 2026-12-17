@@ -11,7 +11,7 @@ local elapsed, inventory_elapsed = 0, 15
 local run_id, environment_id, inventory_signature, inventory_revision, record_index = nil, nil, nil, 0, 0
 local inventory_pending, release_version_pending
 local api_addons = {}
-local exit_watches = {}
+local exit_watches, picker_handoffs = {}, {}
 local prepare_phases = {awaiting_commit = true, overlay_cut = true, interaction_cancelling = true,
     confirming_idle = true, autonomy_enabled = true, source_posture_releasing = true, entry_save_pending = true}
 local scene_events = {
@@ -105,6 +105,13 @@ end
 
 function M.record(name, fields)
     pcall(function()
+        if fields.picker_id then
+            if name == "picker_selected" then
+                picker_handoffs[fields.picker_id] = {scene_id = fields.scene_id, polls = 0}
+            elseif name == "start_requested" or name == "start_rejected" then
+                picker_handoffs[fields.picker_id] = nil
+            end
+        end
         fields.event = name
         append(history, M.format(M.stamp(fields)))
     end)
@@ -116,6 +123,41 @@ end
 
 local function identifier(value)
     return type(value) == "string" and #value <= 96 and value ~= "none" and value:match("^[%w_.:+%-]+$") and value or nil
+end
+
+-- A successful Start normally clears its watch before the next journal flush.
+-- The diagnostic mailbox can be stale, overwritten or missing. It never drives gameplay.
+local function mailbox(key)
+    local ok, raw = pcall(M.load, key)
+    if ok then return require("SceneZOI.Protocol").unpack(raw) end
+end
+
+local function check_handoffs(unloading)
+    local reply = mailbox("selection_handoff")
+    for token, watch in pairs(picker_handoffs) do
+        watch.polls = watch.polls + 1
+        if reply and reply[1] == token and identifier(reply[2]) then
+            watch.ui_status = reply[2]
+            watch.controlled_id = identifier(reply[3])
+            watch.ui_boot = identifier(reply[4])
+        end
+        local status = watch.ui_status
+        if unloading or watch.polls >= 5 or (status and status ~= "written" and status ~= "state_read_failed") then
+            picker_handoffs[token] = nil
+            watch.picker_id = token
+            watch.code = unloading and "runtime_unloaded" or status == "written" and "start_unobserved"
+                or status or "no_ui_report"
+            if not status or status == "state_read_failed" then
+                local request = mailbox("selection_request")
+                watch.request_picker_id = request and identifier(request[1])
+                watch.request_action = request and identifier(request[2])
+                local state = mailbox("selection_state")
+                watch.state_picker_id = state and identifier(state[1])
+                watch.selection_status = state and identifier(state[2])
+            end
+            M.record("picker_handoff", watch)
+        end
+    end
 end
 
 function M.prepare_wait(current, participant, fields)
@@ -426,11 +468,13 @@ end
 function M.boot(id)
     run_id, environment_id, inventory_signature, inventory_revision, record_index = id, nil, nil, 0, 0
     inventory_elapsed, api_addons, inventory_pending = 15, {}, nil
+    picker_handoffs = {}
     release_version_pending = not M.save("release_version", release_version)
     M.record("runtime_boot", {schema = 2})
 end
 
 function M.shutdown()
+    if next(picker_handoffs) then pcall(check_handoffs, true) end
     M.record("runtime_unloaded", {})
     M.flush()
 end
@@ -443,6 +487,7 @@ function M.tick(dt)
     end
     if elapsed >= 1 then
         elapsed = 0
+        if next(picker_handoffs) then pcall(check_handoffs, false) end
         M.flush()
     end
 end

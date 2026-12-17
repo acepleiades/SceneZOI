@@ -205,13 +205,14 @@ local function apply(current, record, value, mask, native_mask)
     local mesh, participant = value.mesh, record.participant
     local attachment_originals = original_from_attachments(current,participant,mesh,value.asset)
     local hidden = {}
+    local lod_count = mesh:GetNumLODs()
     for region = 0, REGION_COUNT - 1 do
         local section = value.mapping[region]
         local covered = (mask & (1 << region)) ~= 0
         if covered then hidden[#hidden + 1] = region + 1 end
         local slots = value.slots[section]
         if covered and not slots then slots = {}; value.slots[section] = slots end
-        for lod = 0, mesh:GetNumLODs() - 1 do
+        for lod = 0, lod_count - 1 do
             local owned = slots and slots[lod]
             if covered then
                 local actual = mesh:IsMaterialSectionShown(section,lod)

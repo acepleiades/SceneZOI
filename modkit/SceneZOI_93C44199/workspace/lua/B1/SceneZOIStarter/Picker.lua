@@ -76,6 +76,7 @@ function M.reply(p,f)
         p.denial=f[3]
         p.released=true
     elseif f[2]==(p.recheck and "rechecked" or "confirmed") and p.stage=="finishing" and p.answer and f[3]==table.concat(p.answer.participants,"+") then
+        p.interaction_bag_id,p.queue_id=f[5],f[6]
         p.groups={}
         for group in (f[4] or ""):gmatch("[^+]+") do p.groups[#p.groups+1]=group end
         p.released=true

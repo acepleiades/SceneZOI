@@ -1,11 +1,11 @@
 -- Which scene sessions exist and which one the controls show. Sessions are addressed by ID.
 local M = {}
-local by_token, order, current = {}, {}, nil
+local by_token, order, current, view = {}, {}, nil, nil
 -- Who holds what, by session ID or pending-start key. Held until cleanup finishes.
 local zois, furniture, spots = {}, {}, {}
 
 function M.reset()
-    by_token, order, current = {}, {}, nil
+    by_token, order, current, view = {}, {}, nil, nil
     zois, furniture, spots = {}, {}, {}
 end
 
@@ -66,11 +66,13 @@ function M.add(session)
     assert(not by_token[session.token], "Duplicate scene session")
     by_token[session.token] = session
     order[#order + 1] = session
+    view = nil
 end
 
 function M.remove(session)
     if by_token[session.token] ~= session then return false end
     by_token[session.token] = nil
+    view = nil
     M.release(session.token)
     for index, candidate in ipairs(order) do
         if candidate == session then table.remove(order, index); break end
@@ -88,6 +90,13 @@ function M.list()
     local copy = {}
     for index, session in ipairs(order) do copy[index] = session end
     return copy
+end
+
+-- Read-only iteration within the host. A mutation invalidates the next view,
+-- without changing the list currently being traversed by a callback.
+function M.view()
+    if not view then view = M.list() end
+    return view
 end
 
 function M.focused() return current end

@@ -722,6 +722,19 @@ local function held(session,plan,node)
  return found
 end
 
+-- A zero task multiplier applies in every loop. A full meter can still
+-- finish in a different loop, and a required stage can itself justify a move.
+local function all_rates_blocked(session,plan)
+ for _,requirement in ipairs(plan.required_stages)do
+  if open_requirement(plan,requirement)then return false end
+ end
+ local blocked=true
+ each_open(session,plan,function(goal,_,fraction)
+  if fraction>=1 or Control.task(session,goal.participant_id,goal.task_id)>0 then blocked=false end
+ end)
+ return blocked
+end
+
 -- This loop still does something, but a requirement or the slowest goal needs another one.
 local function wants_move(session,plan,node)
  for _,requirement in ipairs(plan.required_stages)do
@@ -808,7 +821,10 @@ function M.tick(session,dt,scale)
  local stuck=not advancing(session,plan,session.node)
  if not stuck and not wants_move(session,plan,session.node)then return waiting(plan,'goal_progress')end
  local here=not stuck and node_value(session,plan,session.node) or nil
- local next_node,target=M.route(session,plan,false,here)
+ local next_node,target
+ if not (stuck and not goals_done and all_rates_blocked(session,plan))then
+  next_node,target=M.route(session,plan,false,here)
+ end
  if next_node then
   plan.heading=target;return {navigate=next_node,reason=stuck and 'goal_cannot_progress_here' or 'better_goal_route'}
  end

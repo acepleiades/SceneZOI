@@ -3,6 +3,7 @@ local Config=require('SceneZOI.Config')
 local Protocol=require('SceneZOI.Protocol')
 local Keys=require('SceneZOI.ExpressionKeys')
 local Library=require('SceneZOI.ExpressionLibrary')
+local Panel=require('SceneZOI.PanelState')
 local M={}
 local function command(action,key,value)
  local line='uimod.cfg_'..action..' mod_id='..Config.mod_id..' section=scenezoi_personality key=zoi_'..key
@@ -42,17 +43,19 @@ function M.request(session,raw)
   end
  end
 end
-function M.publish(session)
+local fields={'id','outfit_name','expression_body','expression_set','expression_error'}
+local function render(people,data,locale)
  local rows={}
- for _,person in ipairs(session.participants)do
+ for _,person in ipairs(people)do
   if person.expression_body then rows[#rows+1]=table.concat({person.id,person.outfit_name or Protocol.encode(person.id),person.expression_body,Protocol.encode(person.expression_set or ''),Protocol.encode(person.expression_error or '')},':')end
  end
  local ids,available={},{}
- for id in pairs(Library.get().sets)do ids[#ids+1]=id end;table.sort(ids)
- for _,id in ipairs(ids)do local spec=Library.get().sets[id];available[#available+1]=table.concat({Protocol.encode(id),Protocol.encode(require('SceneZOI.Localization').label('expression_set',id,spec.label)),spec.body},':')end
- local packet=Protocol.pack(session.client,session.sequence,session.revision,session.personality_ack or 0,session.preparing and 'busy'or session.personality_code or 'ok',#rows>0 and table.concat(rows,'+')or 'none',#available>0 and table.concat(available,'+')or 'none')
- if packet==session.personality_state then return end
- local ok=inzoi.cli.execute('uimod.cfg_save mod_id='..Config.mod_id..' section='..Config.section..' key=personality_state value='..packet)
- if ok then session.personality_state=packet end
+ for id in pairs(data.sets)do ids[#ids+1]=id end;table.sort(ids)
+ for _,id in ipairs(ids)do local spec=data.sets[id];available[#available+1]=table.concat({Protocol.encode(id),Protocol.encode(locale.label('expression_set',id,spec.label)),spec.body},':')end
+ return #rows>0 and table.concat(rows,'+')or 'none',#available>0 and table.concat(available,'+')or 'none'
+end
+function M.publish(session)
+ Panel.publish(session,'personality_state',session.personality_ack,session.personality_code,
+  Panel.rows(session,'personality_state',fields,render,Library.get()))
 end
 return M

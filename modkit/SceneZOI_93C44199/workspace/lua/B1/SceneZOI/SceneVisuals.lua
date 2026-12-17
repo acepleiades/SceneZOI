@@ -30,8 +30,9 @@ function M.tick(actors,active,members)
     local errors={}
     if active then
         local seen={}
-        for id,actor in pairs(actors)do
-            if members and members[id]then
+        for id in pairs(members or {})do
+            local actor=actors[id]
+            if actor then
                 local ok,err=pcall(function()
                     local component=actor.PlayerSelectedFxComponent
                     if not component or dead(component)then return end

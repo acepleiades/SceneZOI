@@ -1,11 +1,12 @@
 package.path='modkit/SceneZOI_93C44199/workspace/lua/B1/?.lua;'..package.path
 local P=require('SceneZOI.Protocol');local J=require('SceneZOI.Json')
 local cfg={save_restore=P.pack('stale',1,'restore',P.encode('{}'))};local sent={};local B
-local fail_snapshot_write=false
+local fail_snapshot_write,fail_reply_write=false,false
 inzoi={cli={execute=function(command)
  local key=command:match(' key=([%w_]+)')
  if command:find('cfg_save',1,true)then
   if fail_snapshot_write and key=='save_snapshot'then return false,'test write failure' end
+  if fail_reply_write and key=='save_restore_state'then return false,'test reply failure' end
   cfg[key]=command:match(' value=(.*)');return true
  end
  return true,nil,cfg[key]
@@ -103,6 +104,69 @@ local recovery=J.decode(P.decode(sent[1].fields[2]))
 assert(recovery[1].pair_id=='ab'and recovery[1].spots[2]=='b'and recovery[1].slots[2].slot_name=='SitB','Exact physical/native pair identity survives the save bridge')
 print('Sofa save bridge passed: exact pair/slot recovery and disjoint-seat availability during deferred cleanup.')
 
+
+-- A receipt must follow successful publication. A failed receipt must not
+-- re-index the original journal and put an already restored participant back.
+do
+ local function row(token,id)return {token=token,participants={[id]={token=token}},furniture={}}end
+ local ack=cfg.save_restore_state
+ local previous=cfg.save_snapshot
+ fail_snapshot_write=true
+ load_rows({row('retry.snapshot','5')},'retry',1)
+ assert(B.restore_waiting()and cfg.save_restore_state==ack and cfg.save_snapshot==previous)
+ B.tick({});assert(cfg.save_restore_state==ack,'Do not acknowledge a failed snapshot')
+ fail_snapshot_write=false
+ B.tick({})
+ assert(cfg.save_restore_state==P.pack('retry',1,'ready','ok')and not B.restore_waiting())
+ assert(record('retry.snapshot')and not record('sofa.saved'))
+ local revision=journal().revision
+ B.tick({});assert(journal().revision==revision,'A successful retry must stop rewriting the snapshot')
+
+ fail_reply_write=true
+ load_rows({row('retry.reply','5')},'retry',2)
+ assert(B.restore_waiting()and record('retry.reply'))
+ local loaded=journal().revision
+ B.tick({});assert(journal().revision==loaded,'Retry only the pending receipt')
+ B.offer(nil,five,{'retry.reply','recovered'})
+ assert(not record('retry.reply'))
+ local cleaned=cfg.save_snapshot
+ fail_reply_write=false
+ B.tick({})
+ assert(not B.restore_waiting()and cfg.save_restore_state==P.pack('retry',2,'ready','ok'))
+ assert(not B.overlaps({'5'})and cfg.save_snapshot==cleaned,'An ACK retry cannot resurrect a recovered actor')
+
+ -- A new load supersedes a still-pending response, including errors.
+ fail_reply_write=true
+ cfg.save_restore=P.pack('retry',3,'restore',P.encode('{}'));B.tick({})
+ assert(B.restore_waiting())
+ fail_reply_write=false;B.tick({})
+ assert(cfg.save_restore_state==P.pack('retry',3,'error','invalid_recovery')and not B.restore_waiting())
+ fail_reply_write=true
+ load_rows({row('superseded','5')},'retry',4)
+ fail_reply_write=false
+ load_rows({row('latest','6')},'retry',5)
+ assert(not B.restore_waiting()and cfg.save_restore_state==P.pack('retry',5,'ready','ok'))
+ assert(record('latest')and not B.overlaps({'5'}))
+
+ -- A clean finish that failed to publish must heal even without a new start.
+ fail_snapshot_write=true
+ B.finish('latest',{},false)
+ assert(record('latest')and not B.overlaps({'6'}))
+ B.tick({});assert(record('latest'))
+ fail_snapshot_write=false;B.tick({})
+ assert(#journal().records==0,'An idle poll must retire the stale record')
+ revision=journal().revision
+ B.tick({});assert(journal().revision==revision)
+
+ -- Retry from the latest in-memory state, never an obsolete packet.
+ load_rows({row('a','5'),row('b','6')},'retry',6)
+ fail_snapshot_write=true
+ B.resolve('a','5')
+ B.offer(nil,actor('6'),{'b','recovered'})
+ assert(not B.overlaps({'5','6'})and #journal().records==2)
+ fail_snapshot_write=false;B.tick({})
+ assert(#journal().records==0,'One publication must reflect both retirements')
+end
 
 -- Native GetUp can finish after the first save acknowledgement. A new journal
 -- revision replaces only the return coordinates before the host may anchor.

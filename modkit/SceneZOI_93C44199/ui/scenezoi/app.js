@@ -236,7 +236,7 @@
             function (error) { forget(); throw error; });
         return job.promise;
     }
-    function send(action, initiator, roster, node, furniture, apiToken, pairId, soloLauncher) {
+    function send(action, initiator, roster, node, furniture, apiToken, pairId, soloLauncher, pickerId) {
         var fields = ['SZ2', client, String(sequence), action];
         if (initiator && roster) {
             fields.push(initiator, node, roster);
@@ -244,6 +244,11 @@
             if(apiToken||pairId||soloLauncher)fields.push(apiToken||"none");
             if(pairId||soloLauncher)fields.push(pairId||"none");
             if(soloLauncher)fields.push("solo");
+            // Optional diagnostic correlation only. Preserve all existing Start positions.
+            if (pickerId && /^[a-zA-Z0-9_.:+-]{1,96}$/.test(pickerId)) {
+                while (fields.length < 11) fields.push('none');
+                fields.push(pickerId);
+            }
         }
         var packet = fields.join('|');
         pendingCommand = packet;
@@ -296,10 +301,10 @@
         return cfg('uimod.cfg_load','catalog_state').then(function(data){
             var raw=data && data.value!==undefined?data.value:data;
             if(typeof raw!=='string'||!raw)return window.SceneZOICatalog;
-            if(raw.length>4194304||!/^(?:[0-9a-f]{2})+$/i.test(raw))throw new Error('Invalid scene catalog snapshot');
             if(request<catalogApplied)return window.SceneZOICatalog;
+            if(raw===lastCatalog){catalogApplied=request;return window.SceneZOICatalog;}
+            if(raw.length>4194304||!/^(?:[0-9a-f]{2})+$/i.test(raw))throw new Error('Invalid scene catalog snapshot');
             catalogApplied=request;
-            if(raw===lastCatalog)return window.SceneZOICatalog;
             var parsed=JSON.parse(decodeURIComponent(raw.replace(/../g,function(byte){return '%'+byte;})));
             if(!parsed||!parsed.nodes||typeof parsed.nodes!=='object'||Array.isArray(parsed.nodes))throw new Error('Invalid scene catalog');
             Object.keys(parsed.nodes).forEach(function(id){
@@ -312,13 +317,18 @@
     window.SceneZOILocalization.refresh().then(function(){outfits.update();renderNavigation();});
     refreshCatalog().catch(function(){});
     setInterval(function(){if(!active&&!checkingStart)refreshCatalog().catch(function(){});},2000);
+    function startBlocked() {
+        return active ? 'panel_active' : checkingStart ? 'checking_start' :
+            furnitureChoice ? 'choosing_seats' : !saveGuard.available() ? 'save_blocked' : null;
+    }
     window.SceneZOIControls = {
         bootId: ownClient,
         clickedTarget: clickedTarget,
         refreshCatalog: refreshCatalog,
         decline: declineStart,
         chooseFurniturePair: chooseFurniturePair,
-        available: function(){return !active && !checkingStart && !furnitureChoice && saveGuard.available();},
+        startBlocked: startBlocked,
+        available: function(){return !startBlocked();},
         sceneActive: function(){return active;},
         reject: function(message,initiator,token){
             if(active || checkingStart)return;
@@ -328,15 +338,29 @@
         start: function (entry) {
             var node=entry.node, initiator=entityId(entry.initiator);
             if (!window.SceneZOICatalog.nodes[node]) return Promise.reject(new Error('Unknown requested scene.'));
-            if (active || checkingStart || furnitureChoice || !saveGuard.available()) return Promise.resolve(false);
+            var blocked = startBlocked();
+            if (blocked) {
+                if (entry.reportHandoff) entry.reportHandoff(blocked);
+                return Promise.resolve(false);
+            }
             var roster=Object.keys(entry.bindings).sort().map(function(role){
                 var id=entityId(entry.bindings[role]);
                 if (!id || !/^[a-z][a-z0-9_.-]*$/.test(role)) throw new Error('Invalid role assignment');
                 return role+':'+id;
             }).join('+');
             checkingStart = true;
-            return window.SceneZOILocalization.refresh().then(function(){return inzoi.cli.execute('entity.get_possessed');}).then(decode).then(function(data){
-                if (!initiator || entityId(data)!==initiator) {declineStart(initiator);return false;}
+            var failure = 'localization_failed';
+            return window.SceneZOILocalization.refresh().then(function(){
+                failure = 'possession_failed';
+                return inzoi.cli.execute('entity.get_possessed');
+            }).then(decode).then(function(data){
+                var controlled = entityId(data);
+                if (!initiator || controlled!==initiator) {
+                    if (entry.reportHandoff) entry.reportHandoff(controlled ? 'control_changed' : 'possession_unknown', controlled);
+                    declineStart(initiator);
+                    return false;
+                }
+                failure = 'panel_failed';
                 client=ownClient;sequence=++ownSequence;counterBase=0;sessionToken=null;
                 hasPlan=false;autoMode=false;autoSpeed=false;lastPlan=null;
                 active=true;exiting=false;noticeInitiator=null;noticeToken=null;
@@ -347,8 +371,10 @@
                 pendingPlayback=null;playbackCounter=0;acknowledgedPlayback=0;speedIndex=2;gameScale=1;
                 heartbeat=0;pendingCommand=null;
                 openPanel();show(window.SceneZOILocalization.text('Preparing Scene Mode…'));
-                return send('start',initiator,roster,node,entry.furniture,entry.api_token,entry.furniture_pair_id,entry.solo_launcher).then(function(){return true;});
+                failure = 'request_retry';
+                return send('start',initiator,roster,node,entry.furniture,entry.api_token,entry.furniture_pair_id,entry.solo_launcher,entry.picker_id).then(function(){return true;});
             }).catch(function(error){
+                if (entry.reportHandoff) entry.reportHandoff(failure);
                 if(pendingCommand){show(window.SceneZOILocalization.text('Retrying the scene request…'));return false;}
                 if(active){active=false;pendingCommand=null;show(window.SceneZOILocalization.text('Could not request Scene Mode.'));}
                 return false;

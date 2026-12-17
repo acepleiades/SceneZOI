@@ -14,8 +14,17 @@ local function quat(q)
     assert(length>.000001,'Invalid facial quaternion')
     return {X=q.X/length,Y=q.Y/length,Z=q.Z/length,W=q.W/length}
 end
-local function pose(h,n)
-    local parentName=tostring(h:GetParentBone(n));local t=h:GetSocketTransform(n,0);local parent=h:GetSocketTransform(parentName,0)
+-- A parent may itself be a target. Only share reads before this pass writes
+-- any deltas, never across frames or head replacements.
+local function socket(h,n,transforms)
+    local current=transforms[n]
+    if not current then current=h:GetSocketTransform(n,0);transforms[n]=current end
+    return current
+end
+local function pose(h,n,transforms)
+    local parentName=tostring(h:GetParentBone(n))
+    local t=socket(h,n,transforms)
+    local parent=socket(h,parentName,transforms)
     local delta=rotate(Q.inverse(quat(parent.Rotation)),sub(t.Translation,parent.Translation));local scale=parent.Scale3D
     return {p=v(delta.X/scale.X,delta.Y/scale.Y,delta.Z/scale.Z),q=quat(Q.multiply(Q.inverse(quat(parent.Rotation)),quat(t.Rotation)))}
 end
@@ -68,9 +77,10 @@ local function apply(o,h)
     local updates={};local maxerror=0;local count=0
     local seen={};local changed=not o.fixed_observation or o.fixed_observation.post~=post
     -- Read every pose before any array mutation; keep only Lua number values.
+    local transforms={}
     for _,n in ipairs(o.fixed_order)do
         local target=o.fixed_targets[n]
-        local actual=pose(h,n);local e=lease.entries[n];local index=e and locate(rows,n,e)
+        local actual=pose(h,n,transforms);local e=lease.entries[n];local index=e and locate(rows,n,e)
         seen[n]=actual
         local old=o.fixed_observation and o.fixed_observation[n]
         if not old or actual.p.X~=old.p.X or actual.p.Y~=old.p.Y or actual.p.Z~=old.p.Z or actual.q.X~=old.q.X or actual.q.Y~=old.q.Y or actual.q.Z~=old.q.Z or actual.q.W~=old.q.W then changed=true end

@@ -35,15 +35,18 @@ fakeCatalog.destination=Catalog.destination
 F.scene_allowed=Search.allowed
 
 F.add_actor(1)
+cfg.scene_history=''
 R.boot()
-local function start(sequence,node,mode)
-    cfg.request=P.pack('ui',sequence,'start','1',node.id,'first:1','none','none','none',mode or 'none')
+local function start(sequence,node,mode,picker)
+    cfg.request=P.pack('ui',sequence,'start','1',node.id,'first:1','none','none','none',mode or 'none',picker)
     cfg.heartbeat=P.pack('ui',sequence,'heartbeat','b'..sequence)
     R.tick(.25)
 end
 start('1',explicit,'solo')
 assert(not R.any_active(),'The solo launcher validates the initial scene before acquiring a session')
-start('2',idle,'solo')
+start('2',idle,'solo','pick.2')
+require('SceneZOI.Diagnostics').flush()
+assert(cfg.scene_history:find('picker_id=pick.2',1,true),'Start must retain its picker token in scene history')
 local snapshot=assert(R.snapshot(),'A GENERAL solo scene can open Settings')
 assert(snapshot.session_restrictions and table.concat(snapshot.session_restrictions.allowed_content_ratings)== 'GENERAL')
 local origin=snapshot.start_origin

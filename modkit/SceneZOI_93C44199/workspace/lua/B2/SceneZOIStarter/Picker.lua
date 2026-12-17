@@ -97,8 +97,20 @@ local function finish(p,selection)
         groups[#groups+1]=group==inzoi.FB1ZoiGroupId().Value and "none" or tostring(group)
     end
     assert(#groups>0,"Empty participant selection")
+    -- Observe the viewer's current action once, before releasing the picker pause.
+    -- An unavailable diagnostic must never affect the selection or cancel an action.
+    local bag,queue
+    if p.step and not p.nearbyOnly and seen[p.viewer] then
+        local ok,b,q=pcall(function()
+            if not p.owner:IsPlayingInteraction() then return "idle","none" end
+            local interaction=p.owner:GetComponent(inzoi.EB2ComponentType.Interaction)
+            return tostring(interaction:GetCurrentInteractionBagId()),tostring(interaction:GetCurrentInteractionQueueId())
+        end)
+        bag=ok and #b<=96 and b:match("^[%w_.:+%-]+$") or "unknown"
+        queue=ok and #q<=96 and q:match("^[%w_.:+%-]+$") or "none"
+    end
     if not p.recheck then release() end
-    send(p,p.recheck and "rechecked" or "confirmed",selection,table.concat(groups,"+"))
+    send(p,p.recheck and "rechecked" or "confirmed",selection,table.concat(groups,"+"),bag,queue)
 end
 function M.message(owner,f)
     local id=P.id(owner:GetEntityId())

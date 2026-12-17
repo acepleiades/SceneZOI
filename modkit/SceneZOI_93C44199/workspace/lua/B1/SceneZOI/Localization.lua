@@ -3,7 +3,7 @@ local Data=require('SceneZOI.LocalizationData')
 local J=require('SceneZOI.Json')
 local P=require('SceneZOI.Protocol')
 local C=require('SceneZOI.Config')
-local M={culture='en-US'}
+local M={culture='en-US',label_revision=0}
 local source,published,age,published_culture
 local compiled={messages={},labels={},warnings={}}
 local aliases={en='en-US',ko='ko-KR',ja='ja-JP',de='de-DE',fr='fr-FR',it='it-IT',es='es-ES',ru='ru-RU',pl='pl-PL',pt='pt-PT',tr='tr-TR',nl='nl-NL',zh='zh-CN'}
@@ -22,6 +22,7 @@ function M.refresh()
  local current=Files.get()
  if current~=source then
   published=nil;source=current;compiled=Data.compile(current)
+  M.label_revision=M.label_revision+1
   for _,warning in ipairs(compiled.warnings)do print('[SceneZOI] Localization warning: '..warning)end
  end
  if published and published_culture==M.culture then return M.culture end

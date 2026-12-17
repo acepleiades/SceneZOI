@@ -24,16 +24,26 @@ function M.unpack(value)
 end
 
 -- Encode UTF-8 labels as inert hex inside the restricted ASCII protocol.
+local hex, bytes = {}, {}
+for i = 0, 255 do
+    local byte, pair = string.char(i), string.format("%02x", i)
+    hex[byte] = pair
+    -- Accept either case independently for both nibbles.
+    local hi, lo = pair:sub(1, 1), pair:sub(2)
+    bytes[pair], bytes[hi:upper() .. lo] = byte, byte
+    bytes[hi .. lo:upper()], bytes[pair:upper()] = byte, byte
+end
+
 function M.encode(value)
     local text = tostring(value or "")
     if text == "" then return "00" end
-    return (text:gsub(".", function(char) return string.format("%02x", string.byte(char)) end))
+    return (text:gsub(".", hex))
 end
 
 function M.decode(value)
     if value == "00" then return "" end
     if type(value) ~= "string" or #value % 2 ~= 0 or value:find("[^%x]") then return nil end
-    return (value:gsub("%x%x", function(byte) return string.char(tonumber(byte, 16)) end))
+    return (value:gsub("%x%x", bytes))
 end
 
 function M.id(value)
