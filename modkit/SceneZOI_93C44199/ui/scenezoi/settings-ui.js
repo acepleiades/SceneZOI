@@ -1,17 +1,32 @@
 (function () {
     'use strict';
     function bindTextCommit(input, commit) {
-        var sawDown = false, sawPress = false;
+        var sawDown = false, sawPress = false, firstPress = false, dirty = false, selection = 0;
         function selectValue() {
             if (!input.disabled) input.select();
         }
-        input.addEventListener('focusin', selectValue);
         input.addEventListener('mousedown', function (event) {
-            if (event.button !== 0 || input.disabled || document.activeElement === input) return;
-            // Keep the initial selection instead of placing the caret in a full field.
-            event.preventDefault();
-            input.focus();
+            // Cohtml needs the actual press to start native text entry. A DOM
+            // selection alone can look focused without receiving keystrokes.
+            selection++;
+            firstPress = event.button === 0 && !input.disabled && document.activeElement !== input;
         });
+        input.addEventListener('focusin', function () {
+            if (!firstPress) selectValue(); // keyboard or label focus
+        });
+        input.addEventListener('mouseup', function () {
+            if (!firstPress) return;
+            firstPress = false;
+            var request = selection;
+            function afterClick() {
+                if (request === selection && document.activeElement === input) selectValue();
+            }
+            // The root's synthesized click and native caret placement finish first.
+            if (typeof setTimeout === 'function') setTimeout(afterClick, 0);
+            else afterClick();
+        });
+        input.addEventListener('input', function () { selection++; dirty = true; });
+        function finish() { dirty = false; commit(); }
         function enter(event) {
             // Cohtml can deliver Return through the legacy keyboard fields.
             if (event.isComposing || !(event.key === 'Enter' || event.key === 'Return' ||
@@ -20,57 +35,66 @@
             event.preventDefault();
             return true;
         }
-        input.addEventListener('change', commit);
+        input.addEventListener('change', finish);
         input.addEventListener('keydown', function (event) {
             if (!enter(event)) return;
             sawDown = true;
-            if (!event.repeat) { commit(); selectValue(); }
+            if (!event.repeat) { finish(); selectValue(); }
         });
         input.addEventListener('keypress', function (event) {
             if (!enter(event)) return;
             sawPress = true;
-            if (!sawDown && !event.repeat) { commit(); selectValue(); }
+            if (!sawDown && !event.repeat) { finish(); selectValue(); }
         });
         input.addEventListener('keyup', function (event) {
             if (!enter(event)) return;
-            if (!sawDown && !sawPress) { commit(); selectValue(); }
+            if (!sawDown && !sawPress) { finish(); selectValue(); }
             sawDown = sawPress = false;
         });
-        input.addEventListener('blur', function () { sawDown = sawPress = false; });
+        input.addEventListener('blur', function () {
+            selection++; firstPress = sawDown = sawPress = false;
+            if (dirty && !input.disabled) finish();
+            dirty = false;
+        });
     }
     function createGroup(options,group,keys,labels,note,min,max,format) {
         format=format||{initial:100};
-        var container=options.container, session='', values=keys.map(function(){return format.initial;}), count=0, ack=0, pending=null;
+        var fields=format.fields||keys.map(function(){return {min:min,max:max,initial:format.initial,toggle:format.toggle};});
+        function defaults(){return fields.map(function(field){return field.initial;});}
+        function unit(i){return fields[i].unit?' '+window.SceneZOILocalization.text(fields[i].unit):'%';}
+        var container=options.container, session='', values=defaults(), count=0, ack=0, pending=null;
         var ready=false, serverBusy=true, reading=false, dragging=null, message='';
         var hint=note?'<p id="settings-hint-'+group+'" class="audio-settings-note" data-i18n="'+note+'">'+window.SceneZOILocalization.html(note)+'</p>':'';
         container.innerHTML=hint+keys.map(function(key,i){
-            if(format.toggle)return '<button id="setting-toggle-'+key+'" class="debug-start-toggle" type="button" role="switch" aria-checked="false"'+(note?' aria-describedby="settings-hint-'+group+'"':'')+'>'+
+            var field=fields[i],min=field.min,max=field.max;
+            if(field.toggle)return '<button id="setting-toggle-'+key+'" class="debug-start-toggle" type="button" role="switch" aria-checked="false"'+(note?' aria-describedby="settings-hint-'+group+'"':'')+'>'+
                 '<span class="debug-switch-track" aria-hidden="true"><span class="debug-switch-thumb"></span></span>'+
                 '<span class="debug-start-label" data-i18n="'+labels[i]+'">'+window.SceneZOILocalization.html(labels[i])+'</span></button>';
             return '<div class="audio-setting"><label data-i18n="'+labels[i]+'" id="volume-label-'+key+'" for="volume-number-'+key+'">'+window.SceneZOILocalization.html(labels[i])+'</label>'+
                 '<div class="audio-setting-row"><div id="volume-slider-'+key+'" class="volume-slider" role="slider" tabindex="0" aria-labelledby="volume-label-'+key+'" aria-valuemin="'+min+'" aria-valuemax="'+max+'">'+
                 '<span class="volume-track"></span><span id="volume-fill-'+key+'" class="volume-fill"></span><span id="volume-thumb-'+key+'" class="volume-thumb"></span></div>'+
-                '<input id="volume-number-'+key+'" type="text" inputmode="numeric" maxlength="3" aria-labelledby="volume-label-'+key+'" autocomplete="off"><span>%</span></div></div>';
+                '<input id="volume-number-'+key+'" type="text" inputmode="numeric" aria-labelledby="volume-label-'+key+'" autocomplete="off"><span'+(field.unit?' data-i18n="'+field.unit+'"':'')+'>'+unit(i)+'</span></div></div>';
         }).join('')+'<div id="settings-status-'+group+'" role="status" aria-live="polite"></div>';
-        var sliders=format.toggle?[]:keys.map(function(k){return document.getElementById('volume-slider-'+k);});
-        var inputs=keys.map(function(k){return document.getElementById((format.toggle?'setting-toggle-':'volume-number-')+k);});
+        var sliders=keys.map(function(k,i){return fields[i].toggle?null:document.getElementById('volume-slider-'+k);});
+        var inputs=keys.map(function(k,i){return document.getElementById((fields[i].toggle?'setting-toggle-':'volume-number-')+k);});
         var status=document.getElementById('settings-status-'+group);
         function state(){return options.state();}
         function available(){var s=state();return ready && !serverBusy && s.active && !s.exiting && !s.paused && !s.pendingNavigation;}
         function update(){
             var s=state(),key=s.client+':'+s.sequence;
-            if(key!==session){session=key;values=keys.map(function(){return format.initial;});count=s.counterBase||0;ack=0;pending=null;ready=false;serverBusy=true;dragging=null;message='';}
+            if(key!==session){session=key;values=defaults();count=s.counterBase||0;ack=0;pending=null;ready=false;serverBusy=true;dragging=null;message='';}
             if(!s.active || s.exiting){pending=null;dragging=null;}
             if(!options.visible() || s.paused)dragging=null;
             var enabled=available();
             keys.forEach(function(k,i){
-                inputs[i].disabled=!enabled;
-                if(format.toggle){inputs[i].setAttribute('aria-checked',String(values[i]===1));return;}
+                var min=fields[i].min,max=fields[i].max;
+                if(inputs[i].disabled!==!enabled)inputs[i].disabled=!enabled;
+                if(fields[i].toggle){inputs[i].setAttribute('aria-checked',String(values[i]===1));return;}
                 sliders[i].setAttribute('aria-disabled',enabled?'false':'true');
                 sliders[i].setAttribute('aria-valuenow',String(values[i]));
-                sliders[i].setAttribute('aria-valuetext',values[i]+'%');
+                sliders[i].setAttribute('aria-valuetext',values[i]+unit(i));
                 sliders[i].tabIndex=enabled?0:-1;
-                if(document.activeElement!==inputs[i])inputs[i].value=String(values[i]);
+                if(document.activeElement!==inputs[i]&&inputs[i].value!==String(values[i]))inputs[i].value=String(values[i]);
                 document.getElementById('volume-fill-'+k).style.width=((values[i]-min)*100/(max-min))+'%';
                 document.getElementById('volume-thumb-'+k).style.left=((values[i]-min)*100/(max-min))+'%';
             });
@@ -83,20 +107,25 @@
             message='';options.write('settings_'+group,pending).catch(function(){});update();
         }
         function position(i,event){
+            var min=fields[i].min,max=fields[i].max;
             var rect=sliders[i].getBoundingClientRect();
             if(rect.width<=0)return;
             values[i]=Math.max(min,Math.min(max,Math.round(min+(event.clientX-rect.left)*(max-min)/rect.width)));
             inputs[i].value=String(values[i]);update();
         }
-        if(format.toggle)inputs.forEach(function(button,i){
-            button.addEventListener('click',function(){
-                if(!available())return;
-                values[i]=1-values[i];commit();
-            });
-        });
         sliders.forEach(function(slider,i){
+            var min=fields[i].min,max=fields[i].max;
+            if(fields[i].toggle){
+                inputs[i].addEventListener('click',function(){
+                    if(!available())return;
+                    values[i]=1-values[i];commit();
+                });
+                return;
+            }
             slider.addEventListener('mousedown',function(event){
                 if(!available() || event.button!==0)return;
+                var editing=document.activeElement;
+                if(editing&&editing.tagName==='INPUT')editing.blur();
                 event.preventDefault();dragging=i;position(i,event);
             });
             slider.addEventListener('keydown',function(event){
@@ -135,7 +164,7 @@
                 if(f.length!==6+keys.length || f[0]!=='SZ2' || f[1]!==now.client || f[2]!==String(now.sequence) || rev!==now.revision ||
                     !Number.isInteger(received) || received<ack || ['ok','busy','settings_invalid','settings_stale','settings_storage'].indexOf(f[5])<0)return;
                 var incoming=f.slice(6).map(Number);
-                if(incoming.some(function(v){return !Number.isInteger(v)||v<min||v>max;}))return;
+                if(incoming.some(function(v,i){return !Number.isInteger(v)||v<fields[i].min||v>fields[i].max;}))return;
                 ready=true;serverBusy=f[5]==='busy';ack=received;count=Math.max(count,ack);
                 if(!pending || received>=Number(pending.split('|')[4])){
                     if(dragging===null)values=incoming;
@@ -249,7 +278,8 @@
                     displayed=renderKey;
                 }
             }else displayed='';
-            inputs.forEach(function(input){input.disabled=disabled||!visibleRows.length||!!(pending&&pending.command.action==='export');});
+            var locked=disabled||!visibleRows.length||!!(pending&&pending.command.action==='export');
+            inputs.forEach(function(input){if(input.disabled!==locked)input.disabled=locked;});
             exportButton.disabled=disabled||!!pending||!hasEdits;
             status.textContent=local.text(pending?
                 (pending.command.action==='export'?'Exporting reference values…':'Applying preview…'):message);
@@ -332,6 +362,7 @@
             '<h3 class="settings-section-title"><span data-i18n="Task Progress">'+window.SceneZOILocalization.html("Task Progress")+'</span></h3><div id="task-rate-settings"></div>'+
             '<h3 class="settings-section-title"><span data-i18n="Audio Volume">'+window.SceneZOILocalization.html("Audio Volume")+'</span></h3><div id="audio-volume-settings"></div>'+
             '<h3 class="settings-section-title" data-i18n="First Person Camera Sensitivity">'+window.SceneZOILocalization.html('First Person Camera Sensitivity')+'</h3><div id="camera-settings"></div>'+
+            '<h3 class="settings-section-title" data-i18n="Hand Placement">'+window.SceneZOILocalization.html('Hand Placement')+'</h3><div id="hand-placement-settings"></div>'+
             '<h3 class="settings-section-title" data-i18n="Debug">'+window.SceneZOILocalization.html('Debug')+'</h3><div id="debug-start-settings"></div>';
         function groupOptions(id){return {container:document.getElementById(id),state:options.state,visible:options.visible,write:options.write,cfg:options.cfg};}
         var tasks=createGroup(groupOptions('task-rate-settings'),'task_rates',['task-female','task-male'],['Female Task Progress Rate','Male Task Progress Rate'],'100% uses authored progress. Choose 10% to 500%.',10,500);
@@ -339,6 +370,10 @@
         var debugStart=createGroup(groupOptions('debug-start-settings'),'debug_start',['manual-start'],['SceneZOI manual start'],'Use the picker to start scenes from your Zoi or supported furniture.',0,1,{toggle:true,initial:0});
         var preview=createAttachmentPreview(groupOptions('attachment-preview'));
         var camera=createGroup(groupOptions('camera-settings'),'camera',['camera-sensitivity'],['Right-click drag'],null,25,250);
-        return {update:function(){preview.update();camera.update();tasks.update();audio.update();debugStart.update();},retry:function(){preview.retry();camera.retry();tasks.retry();audio.retry();debugStart.retry();}};
+        var hands=createGroup(groupOptions('hand-placement-settings'),'hand_placement',['hand-enabled','hand-base','hand-clothing'],
+            ['Adjust hand placement','Base clearance','Extra clothing clearance'],'Extra clearance applies to thicker clothing only.',
+            null,null,{fields:[{toggle:true,min:0,max:1,initial:1},{unit:'mm',min:0,max:15,initial:3},{unit:'mm',min:0,max:30,initial:15}]});
+        var groups=[preview,camera,tasks,audio,hands,debugStart];
+        return {update:function(){groups.forEach(function(g){g.update();});},retry:function(){groups.forEach(function(g){g.retry();});}};
     }};
 })();

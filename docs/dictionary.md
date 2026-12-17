@@ -138,10 +138,16 @@ or what a gameplay mod needs to do around it.
   roles on the relevant action to find the pair involved. See
   [scene metadata](scene-metadata.md#scene-fields) and the
   [shared action definitions](../packs/scenezoi/metadata/actions.json).
+- **Hold.** An action such as `holding_waist` identifies the target region.
+  One record covers a grip with either hand or both hands. The correct
+  action lets [Hand Placement](settings.md#hand-placement) adjust the arm
+  for [supported regions](scene-metadata.md#holding-a-body-region).
 - **Content rating.** Each action definition sets `content_rating` to
   `GENERAL`, `SUGGESTIVE`, or `EXPLICIT`. In the shared dictionary, `hug` is
   GENERAL, `tongue_kiss` is SUGGESTIVE, and `fellatio` is EXPLICIT. The scene
-  takes the highest rating of its actions. A scene without actions is
+  takes the highest rating of its recognized actions. SceneZOI warns about
+  [missing actions](scene-metadata.md#missing-scene-actions) and skips those
+  entries. A scene without recognized actions is
   unclassified and is excluded when a search requires a rating. See
   [Content rating](scene-metadata.md#content-rating).
 - **Sexual activity classification.** Some actions also describe the kind of

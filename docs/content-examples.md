@@ -1,8 +1,8 @@
 # Read a complete content pack
 
-[HZoi Reference 1.6.1](https://github.com/acepleiades/HZoi-Reference/releases/tag/v1.6.1)
-contains 41 scene definitions, including five solo nodes. Use SceneZOI
-1.11.3 or newer to read the participant fields. The reference ships as
+Follow the [HZoi Reference source](https://github.com/acepleiades/HZoi-Reference/tree/main)
+for the examples below. The older 1.6.1 snapshot predates the standing
+hold declarations. The reference ships as
 source with rest-pose animation placeholders and silent audio. Its
 [authoring walkthrough](https://github.com/acepleiades/HZoi-Reference/blob/main/docs/authoring-walkthrough.md) explains
 why it uses the features below and how to test them. Check its [asset rights](https://github.com/acepleiades/HZoi-Reference/blob/main/README.md#rights-and-attribution)
@@ -65,6 +65,15 @@ goes in `participant_tags`. Both roles hug, so `actions` records the hug
 twice with the actor and target reversed. The names `male` and `female`
 are the author's role IDs. Each role declares its body requirements separately.
 [Metadata and ratings](scene-metadata.md)
+
+## Declare the contacts that should adjust
+
+Compare [SceneZOI's standing hub](../packs/scenezoi/scenes/standing_idle.json)
+with the HZoi idle. Both roles hold the other Zoi's lower back, so each
+has a `holding_waist` action targeting the other. Only the female role rests
+a palm on the other Zoi's chest, so `holding_chest` appears once.
+The two `hug` entries describe the embrace. The three [holding actions](scene-metadata.md#holding-a-body-region)
+tell Hand Placement which surfaces to look for.
 
 ## Connect progress to independent responses
 

@@ -1,5 +1,5 @@
 """Validate registered scene descriptions; action ratings are the sole rating source."""
-import copy,json,re,math
+import copy,json,re,math,logging
 from pathlib import Path
 RATINGS={'GENERAL':1,'SUGGESTIVE':2,'EXPLICIT':3}
 SEXUAL_ACTIVITIES=('non_penetrative','penetrative_non_coital','coital')
@@ -75,19 +75,27 @@ def validate_scene(v,registry=None):
  check(isinstance(v.get('actions',[]),list)and len(v.get('actions',[]))<=256,'Invalid actions')
  result=copy.deepcopy(v)
  if registry:
-  def resolve(kind,n):
-   n=name(n);lookup=registry['tag_names'if kind=='tags'else 'action_names'];check(n in lookup,'Unknown registered '+kind+': '+n);return lookup[n]
   def resolve_tags(tags):
-   out=[resolve('tags',n)for n in tags];check(len(out)==len(set(out)),'Duplicate canonical tag');return sorted(out)
+   out=[]
+   for tag in tags:
+    key=name(tag);check(key in registry['tag_names'],'Unknown registered tags: '+key)
+    out.append(registry['tag_names'][key])
+   check(len(out)==len(set(out)),'Duplicate canonical tag');return sorted(out)
   result['tags']=resolve_tags(v.get('tags',[]));result['participant_tags']={r:resolve_tags(t)for r,t in v.get('participant_tags',{}).items()}
   result['actions']=[]
- seen=set();highest=0
+ seen=set();unknown=set();highest=0
  for a in v.get('actions',[]):
-  addon_data(a.get('addon_data'));fields(a,['type','actor','target','performer','addon_data'],['type','actor']);name(a['type'])
+  addon_data(a.get('addon_data'));fields(a,['type','actor','target','performer','addon_data'],['type','actor']);key_name=name(a['type'])
   for key in ['actor','target','performer']:
    if key in a:check(a[key]in v['participants'],'Unbound action '+key)
   if registry:
-   row={'type':resolve('actions',a['type']),'actor':a['actor'],'target':a.get('target',a['actor']),'performer':a.get('performer',a['actor'])}
+   action=registry['action_names'].get(key_name)
+   if action is None:
+    if key_name not in unknown:
+     logging.getLogger(__name__).warning('%s: ignoring unknown scene action %s',v.get('id','<scene>'),key_name)
+     unknown.add(key_name)
+    continue
+   row={'type':action,'actor':a['actor'],'target':a.get('target',a['actor']),'performer':a.get('performer',a['actor'])}
    entry=tuple(row.values());
    if 'addon_data'in a:row['addon_data']=copy.deepcopy(a['addon_data'])
    check(entry not in seen,'Duplicate directional action');seen.add(entry);result['actions'].append(row)

@@ -30,12 +30,30 @@ class MetadataTests(unittest.TestCase):
   self.scene['actions'].append({'type':'vaginal_sex','actor':'b','target':'a','performer':'a'});v=validate_scene(self.scene,self.registry);self.assertEqual(v['content_rating'],'EXPLICIT');self.assertEqual(v['actions'][1]['performer'],'a')
  def test_missing_actions_unclassified(self):
   self.scene['actions']=[];self.assertNotIn('content_rating',validate_scene(self.scene,self.registry))
- def test_unknown_names_and_duplicate_aliases(self):
-  for key in ['tags','actions']:
-   v=copy.deepcopy(self.scene)
-   if key=='tags':v[key]=['unregistered']
-   else:v[key][0]['type']='unregistered'
-   with self.assertRaises(ValueError):validate_scene(v,self.registry)
+ def test_skip_unknown_scene_actions(self):
+  self.scene['id']='example.grip'
+  self.scene['actions']=[{'type':'holding_hip','actor':'a'},*self.scene['actions'],
+                         {'type':'Holding-Hip','actor':'b'},{'type':'custom.missing','actor':'b'},
+                         {'type':'tongue_kiss','actor':'a','target':'b'}]
+  with self.assertLogs('scene_metadata',level='WARNING') as logs:
+   v=validate_scene(self.scene,self.registry)
+  self.assertEqual([r.getMessage() for r in logs.records],[
+   'example.grip: ignoring unknown scene action holding_hip',
+   'example.grip: ignoring unknown scene action custom.missing'])
+  self.assertEqual([a['type']for a in v['actions']],['hug','tongue_kiss'])
+  self.assertEqual(v['content_rating'],'SUGGESTIVE')
+  self.assertEqual(len(self.scene['actions']),5)
+  self.scene['actions']=self.scene['actions'][:1]
+  with self.assertLogs('scene_metadata',level='WARNING'):
+   v=validate_scene(self.scene,self.registry)
+  self.assertEqual(v['actions'],[])
+  self.assertNotIn('content_rating',v)
+ def test_unknown_tags_and_invalid_records_still_fail(self):
+  for values in [{'tags':['unregistered']},{'actions':[{'type':'missing','actor':'unknown'}]},
+                 {'actions':[{'type':'!','actor':'a'}]},
+                 {'actions':self.scene['actions']+[{'type':'hug','actor':'a','target':'b'}]}]:
+   with self.subTest(values=values),self.assertRaises(ValueError):
+    validate_scene({**self.scene,**values},self.registry)
  def test_unbound_action(self):
   self.scene['actions'][0]['performer']='missing'
   with self.assertRaises(ValueError):validate_scene(self.scene,self.registry)
@@ -48,17 +66,33 @@ class MetadataTests(unittest.TestCase):
    if len(raw['participants'])==1:self.assertEqual({a['type'] for a in v['actions']},{'idle'});continue
    expected={('male','female')}if raw['id']=='scenezoi.sofa_idle'else{('male','female'),('female','male')}
    self.assertEqual({(a['actor'],a['target']) for a in v['actions'] if a['type']=='hug'},expected)
+   fm=('holding_chest','female','male')
+   mf=('holding_waist','male','female')
+   grips={'scenezoi.sofa_idle':[('holding_thigh','female','female')],
+          'scenezoi.standing_idle':[fm,('holding_waist','female','male'),mf]}
+   self.assertEqual([(a['type'],a['actor'],a['target']) for a in v['actions'] if a['type'].startswith('holding_')],grips.get(v['id'],[mf,fm]))
  def test_curated_vocabulary(self):
-  self.assertEqual(len(self.registry['actions']),85)
+  self.assertEqual(len(self.registry['actions']),94)
   self.assertFalse(any('tail' in n for n in self.registry['actions']))
   self.assertEqual(self.registry['actions']['kissing_foot']['content_rating'],'SUGGESTIVE')
   self.assertEqual(self.registry['actions']['vampire_biting']['content_rating'],'GENERAL')
   self.assertEqual(self.registry['action_names']['finish_on_face'],'ejaculation_on_face')
   for key in ['analfingering','analsex','hj','smothering','specate','sex']:
    self.assertNotIn(key,self.registry['action_names'])
+ def test_region_holds(self):
+  regions='ankle arm back belly buttocks chest crotch elbow foot forearm hand head knee neck pelvis shin shoulder thigh toe waist wrist'.split()
+  holds={k for k in self.registry['action_names'] if k.startswith(('holding_','hold_'))}
+  self.assertEqual(holds,{'holding_'+part for part in regions}|{'holding_testicles'})
+  self.assertEqual(self.registry['actions']['holding_testicles']['content_rating'],'EXPLICIT')
+  for part in regions:
+   entry=self.registry['actions']['holding_'+part]
+   self.assertEqual(entry['content_rating'],'GENERAL')
+   self.assertEqual(entry['actor_requirements'],['hand'])
+   self.assertEqual(entry['target_requirements'],[part])
+   self.assertNotIn('sexual_activity',entry)
  def test_shared_pose_tags_are_framework_vocabulary(self):
   self.assertTrue(all(owner=='scenezoi'for owner,_,_,_ in builtin_documents()))
-  self.assertEqual(len(self.registry['tags']),80)
+  self.assertEqual(len(self.registry['tags']),79)
   self.assertTrue(SHARED_POSE_TAG_IDS<=set(self.registry['tags']))
   self.assertTrue(all('.' not in key for key in self.registry['tags']))
   for key in SHARED_POSE_TAG_IDS:
@@ -92,7 +126,7 @@ class MetadataTests(unittest.TestCase):
  def test_sexual_activity_is_optional_action_metadata(self):
   actions=self.registry['actions']
   self.assertEqual({a['id'] for a in actions.values() if a.get('sexual_activity')=='coital'},{'vaginal_sex'})
-  self.assertNotIn('sexual_activity',actions['holding_penis_at_base'])
+  self.assertNotIn('sexual_activity',actions['holding_waist'])
   self.assertNotIn('sexual_activity',actions['vaginal_toying'])
   for invalid in ('unknown',None,[]):
    docs=builtin_documents()

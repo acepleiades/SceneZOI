@@ -67,6 +67,12 @@
       "actor": "male",
       "target": "female",
       "performer": "male"
+    },
+    {
+      "type": "holding_thigh",
+      "actor": "female",
+      "target": "female",
+      "performer": "female"
     }
   ],
   "furniture": {

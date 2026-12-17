@@ -521,57 +521,106 @@
       ]
     },
     {
+      "id": "holding_ankle",
+      "aliases": [],
+      "description": "Holding the target's ankle with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "ankle"
+      ]
+    },
+    {
       "id": "holding_arm",
-      "aliases": [
-        "hold_arm",
-        "hold_arms",
-        "holding_arms"
-      ],
-      "description": "Holding arm.",
+      "aliases": [],
+      "description": "Holding the target's upper arm with one or both hands.",
       "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand",
-      "target_description": "the one with the arm",
       "actor_requirements": [
         "hand"
+      ],
+      "target_requirements": [
+        "arm"
       ]
     },
     {
-      "id": "holding_body",
-      "aliases": [
-        "hold_body"
-      ],
-      "description": "Holding body.",
+      "id": "holding_back",
+      "aliases": [],
+      "description": "Holding the target's upper back with one or both hands.",
       "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand",
-      "target_description": "the one with the body",
       "actor_requirements": [
         "hand"
+      ],
+      "target_requirements": [
+        "back"
       ]
     },
     {
-      "id": "holding_chin",
-      "aliases": [
-        "hold_chin"
-      ],
-      "description": "Holding chin.",
+      "id": "holding_belly",
+      "aliases": [],
+      "description": "Holding the target's abdomen with one or both hands.",
       "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand",
-      "target_description": "the one with the head",
       "actor_requirements": [
         "hand"
+      ],
+      "target_requirements": [
+        "belly"
+      ]
+    },
+    {
+      "id": "holding_buttocks",
+      "aliases": [],
+      "description": "Holding the target's buttocks with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "buttocks"
+      ]
+    },
+    {
+      "id": "holding_chest",
+      "aliases": [],
+      "description": "Holding the target's chest with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "chest"
+      ]
+    },
+    {
+      "id": "holding_crotch",
+      "aliases": [],
+      "description": "Holding the target's crotch with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "crotch"
+      ]
+    },
+    {
+      "id": "holding_elbow",
+      "aliases": [],
+      "description": "Holding the target's elbow with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "elbow"
       ]
     },
     {
       "id": "holding_foot",
-      "aliases": [
-        "hold_foot",
-        "hold_feet",
-        "holding_feet"
-      ],
-      "description": "Holding foot.",
+      "aliases": [],
+      "description": "Holding the target's foot with one or both hands.",
       "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand",
-      "target_description": "the one with the foot",
       "actor_requirements": [
         "hand"
       ],
@@ -580,13 +629,21 @@
       ]
     },
     {
-      "id": "holding_hand",
-      "aliases": [
-        "hold_hand",
-        "hold_hands",
-        "holding_hands"
+      "id": "holding_forearm",
+      "aliases": [],
+      "description": "Holding the target's forearm with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
       ],
-      "description": "Holding hand.",
+      "target_requirements": [
+        "forearm"
+      ]
+    },
+    {
+      "id": "holding_hand",
+      "aliases": [],
+      "description": "Holding the target's hand with one or both hands.",
       "content_rating": "GENERAL",
       "actor_requirements": [
         "hand"
@@ -597,100 +654,117 @@
     },
     {
       "id": "holding_head",
-      "aliases": [
-        "hold_head"
-      ],
-      "description": "Holding head.",
+      "aliases": [],
+      "description": "Holding the target's head with one or both hands.",
       "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand",
-      "target_description": "the one with the head",
-      "actor_requirements": [
-        "hand"
-      ]
-    },
-    {
-      "id": "holding_hip",
-      "aliases": [
-        "hold_hip",
-        "hold_hips",
-        "holding_hips"
-      ],
-      "description": "Holding hip.",
-      "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand",
-      "target_description": "the one with the hip",
-      "actor_requirements": [
-        "hand"
-      ]
-    },
-    {
-      "id": "holding_leg",
-      "aliases": [
-        "hold_leg",
-        "hold_legs",
-        "holding_legs"
-      ],
-      "description": "Holding leg.",
-      "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand",
-      "target_description": "the one with the leg",
-      "actor_requirements": [
-        "hand"
-      ]
-    },
-    {
-      "id": "holding_neck",
-      "aliases": [
-        "hold_neck"
-      ],
-      "description": "Holding neck.",
-      "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand",
-      "target_description": "the one with the neck",
-      "actor_requirements": [
-        "hand"
-      ]
-    },
-    {
-      "id": "holding_penis_at_base",
-      "aliases": [
-        "hold_penis_at_base"
-      ],
-      "description": "Supporting or positioning a partner's penis by holding its base.",
-      "content_rating": "EXPLICIT",
-      "actor_description": "Participant using their hand.",
-      "target_description": "Participant whose penis is held.",
       "actor_requirements": [
         "hand"
       ],
       "target_requirements": [
-        "penis"
+        "head"
+      ]
+    },
+    {
+      "id": "holding_knee",
+      "aliases": [],
+      "description": "Holding the target's knee with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "knee"
+      ]
+    },
+    {
+      "id": "holding_neck",
+      "aliases": [],
+      "description": "Holding the target's neck with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "neck"
+      ]
+    },
+    {
+      "id": "holding_pelvis",
+      "aliases": [],
+      "description": "Holding the target's pelvis with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "pelvis"
+      ]
+    },
+    {
+      "id": "holding_shin",
+      "aliases": [],
+      "description": "Holding the target's shin with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "shin"
+      ]
+    },
+    {
+      "id": "holding_shoulder",
+      "aliases": [],
+      "description": "Holding the target's shoulder with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "shoulder"
+      ]
+    },
+    {
+      "id": "holding_testicles",
+      "aliases": [],
+      "description": "Holding the target's testicles with one or both hands.",
+      "content_rating": "EXPLICIT",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "testicles"
       ]
     },
     {
       "id": "holding_thigh",
-      "aliases": [
-        "hold_thigh",
-        "hold_thighs",
-        "holding_thighs"
-      ],
-      "description": "Holding thigh.",
+      "aliases": [],
+      "description": "Holding the target's thigh with one or both hands.",
       "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand",
-      "target_description": "the one with the thigh",
       "actor_requirements": [
         "hand"
+      ],
+      "target_requirements": [
+        "thigh"
+      ]
+    },
+    {
+      "id": "holding_toe",
+      "aliases": [],
+      "description": "Holding the target's toes with one or both hands.",
+      "content_rating": "GENERAL",
+      "actor_requirements": [
+        "hand"
+      ],
+      "target_requirements": [
+        "toe"
       ]
     },
     {
       "id": "holding_waist",
-      "aliases": [
-        "hold_waist"
-      ],
-      "description": "Holding a partner around the waist.",
+      "aliases": [],
+      "description": "Holding the target's waist with one or both hands.",
       "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand.",
-      "target_description": "Participant whose waist is held.",
       "actor_requirements": [
         "hand"
       ],
@@ -700,15 +774,9 @@
     },
     {
       "id": "holding_wrist",
-      "aliases": [
-        "hold_wrist",
-        "hold_wrists",
-        "holding_wrists"
-      ],
-      "description": "Holding a partner by the wrist.",
+      "aliases": [],
+      "description": "Holding the target's wrist with one or both hands.",
       "content_rating": "GENERAL",
-      "actor_description": "Participant using their hand.",
-      "target_description": "Participant whose wrist is held.",
       "actor_requirements": [
         "hand"
       ],

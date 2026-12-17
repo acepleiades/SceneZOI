@@ -94,6 +94,17 @@ debug-picker entry. [Participant setup](group-support.md) · [Scene entry and hu
    keyed controls, evaluated skeleton and exported or imported playback to
    identify where the mismatch first appears.
 
+**Plan for Hand Placement while you animate.** For each sustained hold,
+write down whose palm touches which region on which Zoi. Start the palm
+close to the intended surface and facing it. Scrub the whole loop to check
+the contact and finger curl. A passing reach can look like a hold in a
+single frame.
+
+**Use the matching [holding action](scene-metadata.md#holding-a-body-region)
+in the scene JSON.** SceneZOI only adjusts declared, supported holds.
+For example, both hands on one waist need just one `holding_waist` action.
+See [how to declare a hold](authoring.md#hand-placement).
+
 If you want a scripted climax response, note the **basic cycle** of the
 thrust or stroke and where the deepest pose lands inside it. You can layer
 slower changes in posture or hand placement over that rhythm across the
@@ -268,9 +279,10 @@ Actions and contact
    whom or to themselves? Which body parts or props are involved? Is there
    external stimulation, oral contact or penetration? Where and by what?
    Who drives the movement, the giver, the receiver or both?
-9. What else happens at the same time, such as kissing, embracing or holding
-   a wrist? Where is each hand? Who does each thing? Is it reciprocated,
-   or just a resting pose?
+9. What else happens at the same time, such as kissing or embracing? Is it
+   reciprocated? For each hand, whose body does the palm touch, where does
+   it rest and does the contact last through the loop? Include hands resting
+   on the Zoi's own body or on another hand.
 
 Appearance and sound, for each role
 10. What should come off and what should stay on? Consider one-piece outfits,
@@ -348,6 +360,11 @@ completion behavior. Tell me what still needs testing.
   cannot classify a scene as Explicit. Flag missing vocabulary or an
   unexpected rating for review.
   [Metadata and ratings](scene-metadata.md)
+- **Declare the holds.** Map each sustained contact to the exact
+  [holding action](scene-metadata.md#holding-a-body-region). Use the hand's
+  owner as `actor` and the owner of the touched region as `target`.
+  Combine both hands only when actor, target and region all match.
+  Preserve descriptive holds such as `holding_wrist` for add-ons.
 - **Set up each role.** Map clothing to `outfits` and bind each attachment to
   its owner. Check profile `node_animations` for every new scene ID. Forward
   gaze means omitting that role from `gaze`. Eye contact needs two targets.
@@ -405,6 +422,9 @@ Install the filtered test build alongside SceneZOI and any declared
 dependencies. Use the intended entry or turn on **SceneZOI manual start**
 under **Debug** in Scene Settings for a compatible picker test. Check that each
 Zoi plays the right role, the tracks stay aligned through the loop, gaze and
-audio behave as intended, and **Exit** returns everyone to gameplay. If a
-problem appears only in-game, give the agent the scene ID, roster, reproduction
+audio behave as intended, and **Exit** returns everyone to gameplay.
+For scenes with holds, compare [Hand Placement](settings.md#hand-placement)
+off and on. Try different body shapes and change clothing over the contact area.
+
+If a problem appears only in-game, give the agent the scene ID, roster, reproduction
 steps, and a short recording or diagnostic log. [Player setup](../README.md#player-downloads) · [In-game validation](development.md#in-game-validation)

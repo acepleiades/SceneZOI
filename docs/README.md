@@ -9,7 +9,7 @@ add-on can do, start with the [gameplay mod Q&A](gameplay-mod-ideas.md).
 
 ## Play
 
-[Download and install](../README.md#player-downloads) · [Start a scene](playing.md#start-a-session) · [Missing scenes](playing.md#why-is-a-scene-missing) · [First-person view](playing.md#first-person-view) · [Scene Settings](settings.md) · [Report a problem](playing.md#report-a-problem)
+[Download and install](../README.md#player-downloads) · [Start a scene](playing.md#start-a-session) · [Missing scenes](playing.md#why-is-a-scene-missing) · [First-person view](playing.md#first-person-view) · [Hand Placement](settings.md#hand-placement) · [Scene Settings](settings.md) · [Report a problem](playing.md#report-a-problem)
 
 ## Make an animation pack
 
@@ -21,6 +21,7 @@ add-on can do, start with the [gameplay mod Q&A](gameplay-mod-ideas.md).
 | --- | --- |
 | Scene JSON with an AI agent | [Questionnaire for sexually explicit animations](first-animation.md#questionnaire-for-sexually-explicit-animations) |
 | Another role, furniture placement or a link from a hub | [Participant requirements](group-support.md#which-zois-can-use-this-scene) · [Furniture](furniture.md) · [Pack declarations and hub extensions](package-split.md) |
+| Hands resting on a body or on another hand | [Declare a hold](authoring.md#hand-placement) · [Supported regions](scene-metadata.md#holding-a-body-region) |
 | Tags, actions or translated names | [Metadata and ratings](scene-metadata.md) · [Localization](localization.md) |
 | Where Zois look and how they react | [Gaze](gaze.md) · [Expression contexts](expressions.md#responsibilities-and-data) · [Facial poses](facial-poses.md) |
 | Voice and sound in a scene | [Voice instructions](voices.md#scene-instructions) · [Sound effects](sfx.md) |

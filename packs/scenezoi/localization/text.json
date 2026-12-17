@@ -4,6 +4,12 @@
   "translations": {
     "en-US": {
       "messages": {
+        "Hand Placement": "Hand Placement",
+        "Adjust hand placement": "Adjust hand placement",
+        "Base clearance": "Base clearance",
+        "Extra clothing clearance": "Extra clothing clearance",
+        "Extra clearance applies to thicker clothing only.": "Extra clearance applies to thicker clothing only.",
+        "mm": "mm",
         "Right-click and drag to look around.": "Right-click and drag to look around.",
         "First Person Camera Sensitivity": "First Person Camera Sensitivity",
         "Right-click drag": "Right-click drag",
@@ -182,6 +188,12 @@
     },
     "de-DE": {
       "messages": {
+        "Hand Placement": "Handposition",
+        "Adjust hand placement": "Handposition anpassen",
+        "Base clearance": "Grundabstand",
+        "Extra clothing clearance": "Zusatzabstand für Kleidung",
+        "Extra clearance applies to thicker clothing only.": "Der zusätzliche Abstand gilt nur für dickere Kleidung.",
+        "mm": "mm",
         "Right-click and drag to look around.": "Halte die rechte Maustaste gedrückt und ziehe die Maus, um dich umzusehen.",
         "First Person Camera Sensitivity": "Kameraempfindlichkeit in der Egoperspektive",
         "Right-click drag": "Ziehen mit der rechten Maustaste",
@@ -360,6 +372,12 @@
     },
     "fr-FR": {
       "messages": {
+        "Hand Placement": "Position des mains",
+        "Adjust hand placement": "Ajuster la position des mains",
+        "Base clearance": "Écart de base",
+        "Extra clothing clearance": "Écart pour les vêtements",
+        "Extra clearance applies to thicker clothing only.": "L’écart supplémentaire s’applique uniquement aux vêtements épais.",
+        "mm": "mm",
         "Right-click and drag to look around.": "Maintenez le bouton droit de la souris et faites-la glisser pour regarder autour de vous.",
         "First Person Camera Sensitivity": "Sensibilité de la caméra à la première personne",
         "Right-click drag": "Glisser avec le bouton droit",
@@ -538,6 +556,12 @@
     },
     "es-ES": {
       "messages": {
+        "Hand Placement": "Posición de las manos",
+        "Adjust hand placement": "Ajustar la posición de las manos",
+        "Base clearance": "Separación base",
+        "Extra clothing clearance": "Separación extra por la ropa",
+        "Extra clearance applies to thicker clothing only.": "La separación adicional solo se aplica a las prendas gruesas.",
+        "mm": "mm",
         "Right-click and drag to look around.": "Mantén pulsado el botón derecho y mueve el ratón para mirar a tu alrededor.",
         "First Person Camera Sensitivity": "Sensibilidad de la cámara en primera persona",
         "Right-click drag": "Arrastrar con el botón derecho",
@@ -716,6 +740,12 @@
     },
     "it-IT": {
       "messages": {
+        "Hand Placement": "Posizione delle mani",
+        "Adjust hand placement": "Regola la posizione delle mani",
+        "Base clearance": "Distanza di base",
+        "Extra clothing clearance": "Spazio extra per i vestiti",
+        "Extra clearance applies to thicker clothing only.": "Lo spazio aggiuntivo si applica solo agli indumenti più spessi.",
+        "mm": "mm",
         "Right-click and drag to look around.": "Tieni premuto il tasto destro e muovi il mouse per guardarti intorno.",
         "First Person Camera Sensitivity": "Sensibilità della visuale in prima persona",
         "Right-click drag": "Trascinamento con il tasto destro",
@@ -894,6 +924,12 @@
     },
     "pt-BR": {
       "messages": {
+        "Hand Placement": "Posição das mãos",
+        "Adjust hand placement": "Ajustar a posição das mãos",
+        "Base clearance": "Distância básica",
+        "Extra clothing clearance": "Espaço extra para roupas",
+        "Extra clearance applies to thicker clothing only.": "O espaço extra só se aplica a roupas mais grossas.",
+        "mm": "mm",
         "Right-click and drag to look around.": "Segure o botão direito e arraste o mouse para olhar ao redor.",
         "First Person Camera Sensitivity": "Sensibilidade da câmera em primeira pessoa",
         "Right-click drag": "Arrastar com o botão direito",
@@ -1072,6 +1108,12 @@
     },
     "pt-PT": {
       "messages": {
+        "Hand Placement": "Posição das mãos",
+        "Adjust hand placement": "Ajustar a posição das mãos",
+        "Base clearance": "Distância de base",
+        "Extra clothing clearance": "Espaço extra para a roupa",
+        "Extra clearance applies to thicker clothing only.": "O espaço extra só se aplica a peças de roupa mais grossas.",
+        "mm": "mm",
         "Right-click and drag to look around.": "Mantém o botão direito premido e arrasta o rato para olhar em redor.",
         "First Person Camera Sensitivity": "Sensibilidade da câmara na primeira pessoa",
         "Right-click drag": "Arrastar com o botão direito",
@@ -1250,6 +1292,12 @@
     },
     "nl-NL": {
       "messages": {
+        "Hand Placement": "Handpositie",
+        "Adjust hand placement": "Handpositie aanpassen",
+        "Base clearance": "Basisafstand",
+        "Extra clothing clearance": "Extra ruimte voor kleding",
+        "Extra clearance applies to thicker clothing only.": "De extra ruimte geldt alleen voor dikkere kleding.",
+        "mm": "mm",
         "Right-click and drag to look around.": "Houd de rechtermuisknop ingedrukt en sleep om rond te kijken.",
         "First Person Camera Sensitivity": "Cameragevoeligheid in eerstepersoonsperspectief",
         "Right-click drag": "Slepen met de rechtermuisknop",
@@ -1428,6 +1476,12 @@
     },
     "tr-TR": {
       "messages": {
+        "Hand Placement": "El konumu",
+        "Adjust hand placement": "El konumunu ayarla",
+        "Base clearance": "Temel mesafe",
+        "Extra clothing clearance": "Giysiler için ek mesafe",
+        "Extra clearance applies to thicker clothing only.": "Ek mesafe yalnızca kalın giysiler için geçerlidir.",
+        "mm": "mm",
         "Right-click and drag to look around.": "Etrafa bakmak için farenin sağ tuşunu basılı tutup fareyi sürükleyin.",
         "First Person Camera Sensitivity": "Birinci şahıs kamera hassasiyeti",
         "Right-click drag": "Sağ fare tuşuyla sürükleme",
@@ -1606,6 +1660,12 @@
     },
     "pl-PL": {
       "messages": {
+        "Hand Placement": "Ułożenie dłoni",
+        "Adjust hand placement": "Dostosuj ułożenie dłoni",
+        "Base clearance": "Podstawowy odstęp",
+        "Extra clothing clearance": "Dodatkowy odstęp na ubranie",
+        "Extra clearance applies to thicker clothing only.": "Dodatkowy odstęp dotyczy tylko grubszych ubrań.",
+        "mm": "mm",
         "Right-click and drag to look around.": "Przytrzymaj prawy przycisk myszy i przesuń ją, aby się rozejrzeć.",
         "First Person Camera Sensitivity": "Czułość kamery pierwszoosobowej",
         "Right-click drag": "Przeciąganie prawym przyciskiem myszy",
@@ -1784,6 +1844,12 @@
     },
     "ru-RU": {
       "messages": {
+        "Hand Placement": "Положение рук",
+        "Adjust hand placement": "Корректировать положение рук",
+        "Base clearance": "Базовый зазор",
+        "Extra clothing clearance": "Доп. зазор для одежды",
+        "Extra clearance applies to thicker clothing only.": "Дополнительный зазор учитывается только для плотной одежды.",
+        "mm": "мм",
         "Right-click and drag to look around.": "Удерживайте правую кнопку мыши и двигайте мышью, чтобы осмотреться.",
         "First Person Camera Sensitivity": "Чувствительность камеры от первого лица",
         "Right-click drag": "Перетаскивание правой кнопкой мыши",
@@ -1962,6 +2028,12 @@
     },
     "ja-JP": {
       "messages": {
+        "Hand Placement": "手の位置",
+        "Adjust hand placement": "手の位置を調整する",
+        "Base clearance": "基本の間隔",
+        "Extra clothing clearance": "衣服による追加の間隔",
+        "Extra clearance applies to thicker clothing only.": "間隔が広がるのは厚手の服を着ているときだけです。",
+        "mm": "mm",
         "Right-click and drag to look around.": "マウスの右ボタンを押したままドラッグすると、周囲を見渡せます。",
         "First Person Camera Sensitivity": "一人称カメラの感度",
         "Right-click drag": "右ドラッグ",
@@ -2140,6 +2212,12 @@
     },
     "ko-KR": {
       "messages": {
+        "Hand Placement": "손 위치",
+        "Adjust hand placement": "손 위치 조정",
+        "Base clearance": "기본 간격",
+        "Extra clothing clearance": "옷 두께에 따른 추가 간격",
+        "Extra clearance applies to thicker clothing only.": "두꺼운 옷을 입었을 때만 추가 간격이 적용됩니다.",
+        "mm": "mm",
         "Right-click and drag to look around.": "마우스 오른쪽 버튼을 누른 채 드래그해 주위를 둘러보세요.",
         "First Person Camera Sensitivity": "1인칭 카메라 감도",
         "Right-click drag": "마우스 오른쪽 버튼으로 드래그",
@@ -2318,6 +2396,12 @@
     },
     "zh-CN": {
       "messages": {
+        "Hand Placement": "手部位置",
+        "Adjust hand placement": "调整手部位置",
+        "Base clearance": "基础间距",
+        "Extra clothing clearance": "衣物额外间距",
+        "Extra clearance applies to thicker clothing only.": "额外间距仅适用于较厚的衣物。",
+        "mm": "毫米",
         "Right-click and drag to look around.": "按住鼠标右键并拖动即可环顾四周。",
         "First Person Camera Sensitivity": "第一人称镜头灵敏度",
         "Right-click drag": "按住鼠标右键拖动",
@@ -2496,6 +2580,12 @@
     },
     "zh-TW": {
       "messages": {
+        "Hand Placement": "手部位置",
+        "Adjust hand placement": "調整手部位置",
+        "Base clearance": "基本間距",
+        "Extra clothing clearance": "衣物額外間距",
+        "Extra clearance applies to thicker clothing only.": "額外間距僅適用於較厚的衣物。",
+        "mm": "公釐",
         "Right-click and drag to look around.": "按住滑鼠右鍵並拖曳，即可環顧四周。",
         "First Person Camera Sensitivity": "第一人稱鏡頭靈敏度",
         "Right-click drag": "按住滑鼠右鍵拖曳",

@@ -122,9 +122,9 @@ with the same role name, body and body age as that hub. See
 
 Body tracks must load on the compatible native skeleton and agree with authored
 duration within the runtime tolerance. Paired clips use a shared origin/coordinate
-setup for their intended contact. SceneZOI preserves the game's animation instances
-and samples the tracks from one clock; it does not repair contact, author IK or
-retarget arbitrary facial/body proportions for you.
+setup for their intended contact. SceneZOI preserves the game's animation
+instances and samples the tracks from one clock. Author the full motion
+and finger poses on your reference rigs.
 
 The generic import tools validate source hashes, target skeletons and duration.
 Rigs/exporters and their application-specific authoring workflows are maintained
@@ -136,6 +136,34 @@ skeleton. `component` selects `body` or `head`; inverse-reference binding avoids
 double authored root offset. Resources have independent ownership and cleanup.
 See [head attachments and fixed facial poses](facial-poses.md) and
 [coverage/material profiles](package-split.md#presentation-and-compatibility-profiles).
+
+### Hand placement
+
+**Declare each sustained hold with the correct `holding_*` action in
+the scene's `actions` array.** This is all the scene data Hand Placement
+needs. A posture tag, a `hug` action or two hands touching in the animation
+alone won't trigger adjustment.
+
+For example, if the role named `guide` steadies `partner` with both hands
+on their waist, include this one entry alongside the other actions.
+
+```json
+{"type": "holding_waist", "actor": "guide", "target": "partner"}
+```
+
+- Use the role that owns the palm as `actor` and the role it touches as
+  `target`. For a hand on the Zoi's own thigh, both IDs are the same.
+- Choose the [region under the palm](scene-metadata.md#holding-a-body-region).
+  A palm on the lower back uses `holding_waist` even if the fingers reach
+  lower. If the other palm rests on the chest, add `holding_chest`.
+- Keep the palm close to and facing the surface as the scene begins.
+  SceneZOI checks both hands and both sides. Leave hand choice, side
+  and clearance out of the JSON.
+
+Compare a full loop with [Hand Placement](settings.md#hand-placement)
+off and on, then change the target's outfit. Fix drifting contacts and
+finger curls in the animation. Wrist grips keep their authored pose,
+so mark them accurately with `holding_wrist`.
 
 ### Port an animation without a separate attachment track
 

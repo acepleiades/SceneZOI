@@ -11,6 +11,24 @@ def standing_pack():
  return pack
 
 class FrameworkCatalogTests(unittest.TestCase):
+ def test_unknown_action_warns_and_preserves_pack_for_runtime_resolution(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   base=Path(tmp)
+   project=base/'project'
+   (project/'workspace').mkdir(parents=True)
+   (project/'workspace/native_version.json').write_text('{"version":"test"}')
+   pack=standing_pack()
+   node=pack['nodes'][0]
+   node['actions'].append({'type':'extra.brace','actor':node['anchor_participant']})
+   path=base/'pack.json'
+   path.write_text(json.dumps(pack))
+   with self.assertLogs('scene_metadata',level='WARNING') as log:
+    build([path],project)
+   self.assertEqual([r.getMessage() for r in log.records], [node['id']+': ignoring unknown scene action extra.brace'])
+   rows=json.loads((project/'Content/JsonPatch/Text_UI_patch.json').read_bytes())['PatchList']
+   payload=next(doc['data'] for doc in (json.loads(row['Value']['Text']) for row in rows) if doc['kind']=='scene_pack')
+   self.assertEqual(payload['nodes'][0]['actions'],node['actions'])
+
  def test_panel_art_and_toggle_rules_in_native_pack(self):
   with tempfile.TemporaryDirectory() as tmp:
    base = Path(tmp)

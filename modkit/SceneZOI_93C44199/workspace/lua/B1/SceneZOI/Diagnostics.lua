@@ -346,9 +346,9 @@ local function inventory()
         blocked[id] = excluded[id]
     end
     local localization = require("SceneZOI.Localization")
-    local function conflict_sample(conflicts)
+    local function sample(entries)
         local result = {}
-        for index = 1, math.min(#conflicts, 16) do result[index] = conflicts[index] end
+        for index = 1, math.min(#entries, 16) do result[index] = entries[index] end
         return result
     end
     local task_conflicts = catalog.tasks and catalog.tasks.conflicts or {}
@@ -361,8 +361,9 @@ local function inventory()
         playable_scenes_by_namespace = playable, excluded_scene_count = #excluded_ids,
         excluded_scene_sample = blocked, observed_api_addons = keys(api_addons),
         catalog_warning_count = #(catalog.warnings or {}),
-        task_conflict_count = #task_conflicts, task_conflicts = conflict_sample(task_conflicts),
-        localization_conflict_count = #label_conflicts, localization_conflicts = conflict_sample(label_conflicts),
+        unknown_action_count = #(catalog.unknown_actions or {}), unknown_action_sample = sample(catalog.unknown_actions or {}),
+        task_conflict_count = #task_conflicts, task_conflicts = sample(task_conflicts),
+        localization_conflict_count = #label_conflicts, localization_conflicts = sample(label_conflicts),
         game_phase = game.phase, map_id = game.map_id,
         ui_build = query(M.load, "ui_build"), ui_boot = query(M.load, "ui_boot"),
         registered_content_files = declarations.file_count,

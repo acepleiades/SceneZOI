@@ -129,6 +129,28 @@ assert(not Catalog.get(target.id).attachments['test.rule.lead'].animation,
     'A mismatched optional fallback clip must also keep its mesh at rest')
 assets[accessory] = 10
 check(true)
+-- A missing annotation must leave this node, both incoming routes, task
+-- completion, SDK discovery and start validation available.
+local declared = source.by_kind.scene_pack[1].data.nodes[2]
+assert(declared.id == target.id)
+declared.actions = {{type='holding_hip',actor='lead',target='partner'},
+    {type='test.brace',actor='partner',target='lead'},
+    {type='Holding-Hip',actor='partner',target='lead'}}
+source.by_kind.action_dictionary = {{owner='test', source='test.actions', data={
+    schema_version=1, id='test.actions', actions={{id='test.brace',description='Support',content_rating='GENERAL'}}}}}
+check(true)
+local with_missing = Catalog.get_snapshot()
+assert(V.equal(with_missing.unknown_actions, {'test.optional: holding_hip'}))
+assert(table.concat(with_missing.warnings,' '):find('Ignoring unknown scene action in test.optional: holding_hip',1,true))
+local surviving = Catalog.get(target.id)
+assert(surviving.content_rating=='GENERAL' and #surviving.actions==1 and surviving.actions[1].type=='test.brace')
+local fingerprint = surviving._scene_identity.fingerprint
+source.by_kind.action_dictionary = nil
+check(true)
+local all_missing = Catalog.get(target.id)
+assert(#all_missing.actions==0 and all_missing.content_rating==nil)
+assert(all_missing._scene_identity.fingerprint==fingerprint)
+source.by_kind.scene_pack[1].data.nodes[2].actions = nil
 assets[named_mesh] = nil
 check(false)
 assets[named_mesh] = true

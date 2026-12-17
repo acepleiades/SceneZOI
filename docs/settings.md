@@ -5,8 +5,8 @@ Management and the first-person eye. It opens Scene Settings in the same attache
 these panels is open at a time; task-tray ordering, resizing, compact mode,
 native-menu blocking and Exit behavior are shared.
 
-Click a number to select its current value, type the replacement, and press
-Enter or leave the field to save it.
+Click a number once to select it. Type the new value and press Enter or
+move to another field to save. Keep the game clock running while editing.
 
 ## Task progress
 
@@ -47,8 +47,8 @@ Each control accepts whole percentages from **0 to 200**, default **100**. Drag
 the slider and release to apply, use arrow keys (Page Up/Down steps by ten;
 Home/End selects the limits), or type an exact number and press Enter or leave
 the field. Saving starts on release/commit, rather than writing every drag frame.
-The controls show loading, saving and storage failures. They remain usable while
-playback is paused; preparation, navigation and Exit reject conflicting edits.
+The controls show loading, saving and storage failures. Preparation, navigation,
+a paused game clock and Exit prevent conflicting edits.
 
 These are global player preferences, saved across sessions and game restarts
 in SceneZOI's configuration (`scenezoi_settings`, key `audio`). They do not
@@ -82,6 +82,32 @@ camera keep their own speeds. Release the slider or confirm the number to
 apply the change immediately. SceneZOI saves it for future sessions and
 game restarts in `scenezoi_settings/camera.cfg`.
 
+## Hand Placement
+
+Below **First Person Camera Sensitivity**, **Adjust hand placement** is on
+by default. In scenes with supported holds, SceneZOI adjusts a nearby hand
+to fit the Zoi being held. Turn it off to return to the animated pose. You
+can change these settings during a scene. The pack author must declare
+[the matching hold](scene-metadata.md#holding-a-body-region) for the
+adjustment to apply. Wrist grips always keep their original pose.
+
+| Setting | Default | Range | When it applies |
+| --- | --- | --- | --- |
+| Base clearance | 3 mm | 0–15 mm | Every adjusted hold, including bare skin and thin fabric |
+| Extra clothing clearance | 15 mm | 0–30 mm | Added once where thicker clothing covers the contact area |
+
+The default target over a thick top is **18 mm** from the estimated body
+surface. If fingers clip in several outfits, try raising the base by a
+millimeter. If hands float only over clothing, lower the extra clearance.
+Set either value to zero to remove that allowance. Setting both to zero
+keeps hand adjustment active.
+
+SceneZOI estimates coverage from the outfit and recalculates when clothing
+changes. Tight layers such as stockings usually need only the base clearance.
+The target is approximate. Poses, individual fingers and fabric folds can
+still produce small gaps or overlaps. SceneZOI stores all three preferences
+in `scenezoi_settings/hand_placement.cfg`.
+
 ## Debug manual start
 
 Choose **Solo SceneZOI Session** below **AI Emote** on the controlled Zoi,
@@ -105,7 +131,7 @@ On the tested retail build, the package is installed at
 
 | Subdirectory | Purpose |
 | --- | --- |
-| `scenezoi_settings/` | Global camera, audio, task-rate and debug start preferences |
+| `scenezoi_settings/` | Global camera, hand placement, audio, task-rate and debug start preferences |
 | `scenezoi_personality/` | Per-Zoi expression preferences |
 | `scenezoi_voice/` | Per-Zoi voice preferences |
 | `scenezoi_runtime/` | Runtime transport, status and diagnostics |
@@ -124,8 +150,8 @@ closed and scene cleanup is complete. See [the developer workflow](development.m
 ## Implementation and verification
 
 `Settings.lua` owns bounded, versioned preference storage and session-scoped
-request acknowledgements. Task rates, audio, camera sensitivity and manual
-start each have separate storage and request counters. SceneZOI saves changes
+request acknowledgements. Task rates, audio, camera sensitivity, hand placement
+and manual start each have separate storage and request counters. SceneZOI saves changes
 before applying them to the session. Stale
 session/revision packets cannot change the saved values; malformed records fall
 back atomically to defaults. `SoundNative.lua` applies gains once to the current

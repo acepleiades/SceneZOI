@@ -5,6 +5,7 @@ local cfg = {scene_history = "event=previous_start timestamp=1\n", release_versi
 local fail_read, fail_write, fail_version_write = nil, nil, false
 local api_writes = 0
 local snapshot = {nodes = {["hzoi.idle"] = {}, ["scenezoi.idle"] = {}}, warnings = {"one"},
+    unknown_actions = {"test.optional: holding_hip"},
     excluded = {["hzoi.optional"] = {code = "asset_unavailable", asset = "/Game/Optional.Asset"}}}
 package.loaded["SceneZOI.DataFiles"] = {get = function()
     return {by_kind = {scene_pack = {{owner = "hzoi", data = {id = "hzoi", nodes = {{}, {}}}}, {owner = "scenezoi"}}}}
@@ -53,6 +54,7 @@ diagnostics.note_addon("third.party")
 diagnostics.tick(1)
 local inventory = cfg.mod_inventory
 includes(inventory, "hzoi={scene_pack=1}",
+    "unknown_action_count=1", "unknown_action_sample=", "test.optional: holding_hip",
     "playable_scenes_by_namespace={hzoi=1", "catalog_warning_count=1", "mounted_ui_mod_ids=[test]",
     "disabled_ui_only_mod_ids=[disabled-ui]", "observed_api_addons=[third.party]",
     "declared_scenes_by_namespace={hzoi=2}", "hzoi.optional={asset='/Game/Optional.Asset', code=asset_unavailable}")

@@ -20,7 +20,24 @@ assert(a.content_rating=='GENERAL'and #a.actions==1 and a.actions[1].type=='hug'
 local b=Meta.resolve_scene(registry,node('two',{{type='hug',actor='first',target='third'},{type='hugging',actor='third',target='first'}}));assert(#b.actions==2)
 local c=Meta.resolve_scene(registry,node('three',{{type='vaginal_sex',actor='third',target='first',performer='first'},{type='hug',actor='first',target='third'}}));assert(c.content_rating=='EXPLICIT'and c.actions[1].performer=='first')
 local empty=Meta.resolve_scene(registry,node('empty',{}));assert(not empty.content_rating)
-assert(not pcall(Meta.resolve_scene,registry,node('bad',{{type='made_up',actor='first'}})))
+local missing,unknown=Meta.resolve_scene(registry,node('missing',{{type='made_up',actor='first'}}))
+assert(unknown.made_up and J.encode(missing.actions)=='[]' and not missing.content_rating)
+assert(not Search.matches(missing,Search.criteria(registry,{allowed_content_ratings={'GENERAL'}})))
+local holds,skipped=Meta.resolve_scene(registry,node('holds',{
+ {type='holding_hip',actor='first',target='second'},
+ {type='holding_waist',actor='first',target='second'},
+ {type='Holding-Hip',actor='second',target='first'},
+ {type='holding_arm',actor='third',target='first'}}))
+assert(skipped.holding_hip and #holds.actions==2 and holds.content_rating=='GENERAL')
+assert(Search.matches(holds,Search.criteria(registry,{action_filters={
+ {type='holding_waist',actor='first',target='second'},{type='holding_arm',actor='third',target='first'}}})))
+assert(not pcall(Search.criteria,registry,{required_actions={'holding_hip'}}))
+local grip=Meta.resolve_scene(registry,node('grip',{{type='holding_wrist',actor='first',target='second'}}))
+assert(grip.content_rating=='GENERAL' and Search.matches(grip,Search.criteria(registry,{
+ action_filters={{type='holding_wrist',actor='first',target='second'}}})),
+ 'Wrist grips remain searchable by add-ons with the original actor and target')
+assert(not pcall(Search.criteria,registry,{action_filters={{type='made_up'}}}))
+assert(not pcall(Meta.resolve_scene,registry,node('bad',{{type='made_up',actor='missing_role'}})))
 local invalid=node('bad',{{type='hug',actor='not_a_role'}});assert(not pcall(Meta.resolve_scene,registry,invalid))
 local duplicate=node('bad',{{type='hug',actor='first'},{type='embrace',actor='first'}});assert(not pcall(Meta.resolve_scene,registry,duplicate))
 local q=Search.criteria(registry,{allowed_content_ratings={'GENERAL'},required_tags={'compassionate'},required_actions={'hugging'},participant_tags={first={required_tags={'kneeling'}}},action_filters={{type='hug',actor='first',target='third'}}})
@@ -34,6 +51,20 @@ assert(Search.random({},function()error('No-match must not draw')end)==nil)
 assert(Search.random({a,b},function(n)assert(n==2);return 2 end).id=='two')
 local conflict=V.copy(source);conflict.by_kind.tag_dictionary[#conflict.by_kind.tag_dictionary+1]={owner='extra',source='other',data={schema_version=1,id='extra.tags',tags={{id='extra.other',description='Other',aliases={'extra.same'}},{id='extra.second',description='Second',aliases={'extra.same'}}}}}
 local bad=Meta.compile(conflict);assert(#bad.warnings>0 and not bad.tags['extra.other']and not bad.tags['extra.second'])
+-- A contested action is distinct from a missing one, including each provider's aliases.
+for _,order in ipairs({{'a','b'},{'b','a'}})do
+ local disputed=V.copy(source)
+ for _,suffix in ipairs(order)do
+  local docs=disputed.by_kind.action_dictionary
+  docs[#docs+1]={owner='extra',source=suffix,data={schema_version=1,id='extra.'..suffix,actions={
+   {id='extra.move',description='Move',content_rating='GENERAL',aliases={'extra.'..suffix}}}}}
+ end
+ local reg=Meta.compile(disputed)
+ for _,name in ipairs({'extra.move','extra.a','extra.b'})do
+  local ok,err=pcall(Meta.resolve_scene,reg,node('conflict',{{type=name,actor='first'}}))
+  assert(not ok and tostring(err):find('Conflicting scene action: '..name,1,true))
+ end
+end
 local rows={{id='1',body='female'},{id='2',body='male'},{id='3',body='female'}}
 local binding=Search.bind(a,rows);assert(binding and binding.first~=binding.second and binding.third=='2')
 assert(not pcall(Search.criteria,registry,{allowed_content_ratings={'UNKNOWN'}}))
@@ -82,7 +113,11 @@ assert(Search.matches(scoped,Search.criteria(registry,{required_tags={'intimate'
 assert(not Search.matches(scoped,Search.criteria(registry,{required_tags={'eager'}})),'Actor tags are not automatically scene tags')
 assert(not Search.matches(scoped,Search.criteria(registry,{participant_tags={second={required_tags={'intimate'}}}})),'Scene tags are not inherited by actors')
 assert(not registry.tags.fellatio and not registry.tags.spanking and not registry.tags.gesture)
-assert(registry.actions.fellatio and registry.actions.spanking and registry.actions.holding_penis_at_base)
+assert(registry.actions.fellatio and registry.actions.spanking and registry.actions.holding_forearm)
+assert(registry.actions.holding_head and registry.actions.holding_testicles)
+for _,id in ipairs({'holding_body','holding_hip','holding_chin','holding_leg','hold_arm','holding_hands'})do
+ assert(not registry.action_names[id],id)
+end
 print('Metadata scope passed: shared vocabulary, independent scene/role filters and directed positioning support action.')
 
 -- Shared pose/contact vocabulary resolves and searches with the framework alone.

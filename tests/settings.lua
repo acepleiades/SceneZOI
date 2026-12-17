@@ -64,6 +64,38 @@ fail=true;camera_edit(5,100);fail=false
 assert(s.player_settings.camera.code=='settings_storage' and S.camera_sensitivity_multiplier()==2.5)
 S.publish(s);assert(P.unpack(saved[Config.section..'/settings_camera_state'])[6]=='250')
 
+local hand_key='scenezoi_settings/hand_placement'
+local hand_state=Config.section..'/settings_hand_placement_state'
+local function check_hand(enabled,base,extra)
+ local on,mm,clothing=S.hand_placement()
+ assert(on==enabled and mm==base and clothing==extra)
+end
+local function hand_edit(count,on,base,extra,rev)
+ S.request(s,'hand_placement',P.pack('test','1','settings_hand_placement',count,rev or 2,on,base,extra))
+end
+check_hand(true,3,15)
+assert(saved[hand_state]==P.pack('test','1',2,0,'ok',1,3,15))
+hand_edit(1,0,15,30);check_hand(false,15,30)
+assert(saved[hand_key]==P.pack('1',0,15,30))
+S.boot();check_hand(false,15,30)
+hand_edit(1,1,0,0);check_hand(false,15,30)
+hand_edit(2,1,0,0,1);assert(s.player_settings.hand_placement.code=='settings_stale')
+fail=true;hand_edit(3,1,3,15);fail=false
+assert(s.player_settings.hand_placement.code=='settings_storage')
+check_hand(false,15,30)
+local invalid={{2,0,0},{1,16,0},{1,0,31},{1,-1,0},{1,0,-1},{0.5,0,0},{1,0.5,0},{1,0,1.5}}
+for i,v in ipairs(invalid)do
+ hand_edit(i+3,table.unpack(v))
+ assert(s.player_settings.hand_placement.ack==i+3 and s.player_settings.hand_placement.code=='settings_invalid')
+ check_hand(false,15,30)
+end
+assert(saved[hand_key]==P.pack('1',0,15,30),'Invalid edits must preserve all three fields')
+hand_edit(12,1,0,0);S.boot();check_hand(true,0,0)
+S.publish(s);assert(saved[hand_state]==P.pack('test','1',2,12,'ok',1,0,0))
+saved[hand_key]=P.pack('1',0,16,10);S.boot();check_hand(true,3,15)
+assert(S.camera_sensitivity_multiplier()==2.5 and S.task_multiplier('male')==5 and applied.sfx==.75)
+print('Hand placement settings passed independent limits, restart, rejection, failed save and recovery.')
+
 local retired_key='scenezoi_settings/npc_scene'
 saved[retired_key]=P.pack('1',30)
 S.boot()

@@ -1,33 +1,51 @@
 require('./fixtures/localization.cjs');
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const elements={},docEvents={},timers=[],writes=[];
-for(const key of ['sfx','female','male','task-female','task-male','camera-sensitivity'])for(const part of ['slider','number','fill','thumb'])elements['volume-'+part+'-'+key]={style:{},value:'',setAttribute(k,v){this[k]=v;},addEventListener(k,f){this[k]=f;},getBoundingClientRect(){return {left:100,width:200};}};
-for(const k of ['settings-status-audio','settings-status-task_rates','audio-volume-settings','camera-settings','settings-status-camera','task-rate-settings','debug-start-settings','settings-status-debug_start'])elements[k]={};
-elements['setting-toggle-manual-start']={addEventListener(k,f){this[k]=f;},setAttribute(k,v){this[k]=v;}};
+for(const key of ['sfx','female','male','task-female','task-male','camera-sensitivity','hand-base','hand-clothing'])for(const part of ['slider','number','fill','thumb'])elements['volume-'+part+'-'+key]={style:{},value:'',setAttribute(k,v){this[k]=v;},addEventListener(k,f){this[k]=f;},getBoundingClientRect(){return {left:100,width:200};}};
+for(const k of ['settings-status-audio','settings-status-task_rates','audio-volume-settings','camera-settings','settings-status-camera','task-rate-settings','debug-start-settings','settings-status-debug_start','hand-placement-settings','settings-status-hand_placement'])elements[k]={};
+for(const key of ['manual-start','hand-enabled'])elements['setting-toggle-'+key]={addEventListener(k,f){this[k]=f;},setAttribute(k,v){this[k]=v;}};
 for(const suffix of ['','-editor','-person','-mesh','-bone','-X','-Y','-Z','-export','-status']){
  elements['attachment-preview'+suffix]={style:{},value:'',addEventListener(k,f){this[k]=f;}};
 }
-let taskRaw='',debugRaw='',cameraRaw='',settingsReads=0;
+let taskRaw='',debugRaw='',cameraRaw='',handRaw='',settingsReads=0;
 let previewRaw='',previewReads=0,previewDeferred=null;
 let s={client:'test',sequence:1,revision:2,active:true,exiting:false,pendingNavigation:null},raw='',visible=true,deferred=null;
 const document={getElementById:k=>elements[k],activeElement:null,addEventListener(k,f){(docEvents[k]??=[]).push(f);}};
 for(const [id,input] of Object.entries(elements)){
  if(!/^volume-number-|^attachment-preview-[XYZ]$/.test(id))continue;
  input.select=function(){this.selectionStart=0;this.selectionEnd=this.value.length;};
- input.focus=function(){document.activeElement=this;this.focusin?.();};
+ input.focus=function(){if(document.activeElement===this)return;leaveField();document.activeElement=this;this.focusin?.();};
 }
 const context={window:{addEventListener(){}},document,setInterval(f){timers.push(f);},Number,String,Object,Math,Promise};
 vm.runInNewContext(fs.readFileSync('modkit/SceneZOI_93C44199/ui/scenezoi/settings-ui.js','utf8'),context);
-const ui=context.window.SceneZOISettingsUI.create({container:{},state:()=>s,visible:()=>visible,write(k,v){writes.push({k,v});return Promise.resolve();},cfg(command,key){if(key.startsWith('settings_'))settingsReads++;if(key==='settings_camera_state')return Promise.resolve({value:cameraRaw});if(key==='settings_task_rates_state')return Promise.resolve({value:taskRaw});if(key==='settings_debug_start_state')return Promise.resolve({value:debugRaw});if(key==='attachment_preview_state'){previewReads++;return previewDeferred?new Promise(resolve=>{previewDeferred=resolve;}):Promise.resolve({value:previewRaw});}return deferred?new Promise(resolve=>{deferred.resolve=resolve;}):Promise.resolve({value:raw});}});
+const container={};
+const ui=context.window.SceneZOISettingsUI.create({container,state:()=>s,visible:()=>visible,write(k,v){writes.push({k,v});return Promise.resolve();},cfg(command,key){if(key.startsWith('settings_'))settingsReads++;if(key==='settings_hand_placement_state')return Promise.resolve({value:handRaw});if(key==='settings_camera_state')return Promise.resolve({value:cameraRaw});if(key==='settings_task_rates_state')return Promise.resolve({value:taskRaw});if(key==='settings_debug_start_state')return Promise.resolve({value:debugRaw});if(key==='attachment_preview_state'){previewReads++;return previewDeferred?new Promise(resolve=>{previewDeferred=resolve;}):Promise.resolve({value:previewRaw});}return deferred?new Promise(resolve=>{deferred.resolve=resolve;}):Promise.resolve({value:raw});}});
 const number=k=>elements['volume-number-'+k],slider=k=>elements['volume-slider-'+k];
 const event=x=>({button:0,clientX:x,preventDefault(){}});
 function frame(ack=0,values=[100,100,100],code='ok',rev=s.revision){return ['SZ2',s.client,s.sequence,rev,ack,code,...values].join('|');}
 async function poll(){timers[1]();for(let i=0;i<10;i++)await Promise.resolve();}
 function typed(k,value){number(k).value=value;number(k).change();}
+function leaveField(){
+ const previous=document.activeElement;
+ document.activeElement=null;
+ previous?.blur();
+}
+function clickField(input,caret=0){
+ const previous=document.activeElement;
+ input.mousedown({button:0,preventDefault(){assert.fail('Cohtml must receive the native mouse press');}});
+ assert.equal(document.activeElement,previous,'Mouse down must leave focus to the native editor');
+ // Simulate Cohtml focusing the field and placing its caret before mouseup.
+ input.selectionStart=input.selectionEnd=caret;
+ input.focus();
+ assert.deepEqual([input.selectionStart,input.selectionEnd],[caret,caret],'Native caret placement comes before selecting the value');
+ input.mouseup({button:0});
+}
 function replaceByTyping(input,value){
  const next=input.value.slice(0,input.selectionStart)+value+input.value.slice(input.selectionEnd);
- assert(next.length<=3,'The current value must be selected before typing into a full percentage field');
+ const caret=input.selectionStart+value.length;
  input.value=next;
+ input.selectionStart=input.selectionEnd=caret;
+ input.input();
 }
 function enter(input,type,fields){
  let prevented=false;
@@ -77,20 +95,20 @@ function enter(input,type,fields){
  assert(!number('task-female').disabled && !number('task-male').disabled);
  const previousAudio=number('male').value;
  const taskField=number('task-female');
- let prevented=false;
- assert.equal(typeof taskField.mousedown,'function','Clicking a percentage must focus it for replacement');
- taskField.mousedown({button:0,preventDefault(){prevented=true;}});
- assert(prevented && document.activeElement===taskField);
+ clickField(taskField,1);
  assert.deepEqual([taskField.selectionStart,taskField.selectionEnd],[0,3]);
  const beforeTyping=writes.length;
  replaceByTyping(taskField,'50');
  assert.equal(writes.length,beforeTyping,'Typing should wait for the usual commit');
  enter(number('task-female'),'keydown',{code:'NumpadEnter'});
  assert.deepEqual([taskField.selectionStart,taskField.selectionEnd],[0,2]);
- taskField.mousedown({button:0,preventDefault(){assert.fail('An already focused field must allow normal caret placement');}});
+ clickField(taskField,1);
+ assert.deepEqual([taskField.selectionStart,taskField.selectionEnd],[1,1],'A second click must preserve the requested caret');
  number('task-male').focus();
+ assert.deepEqual([number('task-male').selectionStart,number('task-male').selectionEnd],[0,3],'Keyboard focus selects the whole value');
  replaceByTyping(number('task-male'),'200');
  enter(number('task-male'),'keyup',{keyCode:13});
+ leaveField();
  assert.equal(writes.at(-1).k,'settings_task_rates');assert.match(writes.at(-1).v,/\|settings_task_rates\|2\|2\|50\|200$/);
  assert.equal(number('male').value,previousAudio,'Task edits must not alter volume controls');
  taskRaw=frame(1,[50,100]);timers[0]();for(let i=0;i<10;i++)await Promise.resolve();assert.equal(number('task-male').value,'200','An older task ack must not undo the other task slider');
@@ -130,9 +148,72 @@ function enter(input,type,fields){
  assert.match(writes.at(-1).v,/\|settings_camera\|2\|2\|250$/);
  cameraRaw=frame(2,[250]);timers[4]();for(let i=0;i<10;i++)await Promise.resolve();
  typed('camera-sensitivity','251');assert.match(elements['settings-status-camera'].textContent,/25 to 250/);
+ await checkHandPlacement();
  await checkAttachmentPreview();
  console.log('Settings UI passed: drag/keyboard/numeric input, bounded values, coalesced persistence, retry/ack ordering, stale/foreign frames, failure feedback, panel/Exit cancellation and cross-session settings.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+async function checkHandPlacement(){
+ const toggle=elements['setting-toggle-hand-enabled'],base=number('hand-base'),clothing=number('hand-clothing');
+ const status=elements['settings-status-hand_placement'];
+ const edits=()=>writes.filter(row=>row.k==='settings_hand_placement').map(row=>row.v);
+ async function read(ack,values,code='ok'){
+  handRaw=frame(ack,values,code);timers[5]();
+  for(let i=0;i<10;i++)await Promise.resolve();
+ }
+ assert.match(container.innerHTML,/id="camera-settings".*Hand Placement.*id="hand-placement-settings".*id="debug-start-settings"/);
+ const markup=elements['hand-placement-settings'].innerHTML;
+ assert.match(markup,/role="switch".*Adjust hand placement/);
+ assert.match(markup,/Base clearance.*aria-valuemin="0" aria-valuemax="15"/);
+ assert.match(markup,/Extra clothing clearance.*aria-valuemin="0" aria-valuemax="30"/);
+ assert.equal((markup.match(/data-i18n="mm"/g)||[]).length,2);
+ assert.doesNotMatch(markup,/%/);
+ assert(toggle.disabled && base.disabled && clothing.disabled);
+ await read(0,[1,3,15]);
+ assert(!toggle.disabled && !base.disabled && !clothing.disabled);
+ assert.equal(toggle['aria-checked'],'true');
+ assert.equal(slider('hand-base')['aria-valuetext'],'3 mm');
+ assert.equal(slider('hand-clothing')['aria-valuetext'],'15 mm');
+ assert.equal(slider('camera-sensitivity')['aria-valuetext'],'250%');
+ toggle.click();
+ assert.equal(toggle['aria-checked'],'false');
+ assert.deepEqual(edits(),['SZ2|test|2|settings_hand_placement|1|2|0|3|15']);
+ await read(0,[1,3,15]);
+ assert.equal(toggle['aria-checked'],'false','The previous state cannot undo an unacknowledged toggle');
+ ui.retry();assert.equal(edits().length,2);assert.equal(edits()[0],edits()[1]);
+ await read(1,[0,3,15]);
+ toggle.click();
+ assert.equal(edits().at(-1),'SZ2|test|2|settings_hand_placement|2|2|1|3|15');
+ clickField(base);replaceByTyping(base,'12');
+ await read(2,[1,3,15]);
+ assert.equal(base.value,'12','A polling update must preserve an uncommitted field');
+ assert.deepEqual([base.selectionStart,base.selectionEnd],[2,2]);
+ const prior=edits().length;
+ leaveField();
+ assert.equal(edits().length,prior+1,'A dirty blur must commit without a native change event');
+ assert.equal(edits().at(-1),'SZ2|test|2|settings_hand_placement|3|2|1|12|15');
+ clickField(clothing,1);
+ assert.deepEqual([clothing.selectionStart,clothing.selectionEnd],[0,2]);
+ replaceByTyping(clothing,'30');clothing.change();leaveField();
+ assert.equal(edits().length,prior+2,'Change followed by blur must produce only one more write');
+ assert.equal(edits().at(-1),'SZ2|test|2|settings_hand_placement|4|2|1|12|30');
+ await read(3,[1,12,15]);assert.equal(clothing.value,'30');
+ assert.match(status.textContent,/Saving/);
+ await read(4,[1,12,30]);assert.match(status.textContent,/Saved/);
+ const valid=edits().length;
+ for(const [id,value,limit] of [['hand-base','16',15],['hand-clothing','31',30],['hand-clothing','1.5',30],['hand-base','-1',15]]){
+  typed(id,value);assert.match(status.textContent,new RegExp('0 to '+limit));
+ }
+ assert.equal(edits().length,valid);
+ for(const values of [[2,1,1],[0,16,1],[0,1,31],[0,2.5,1]])await read(5,values);
+ assert.deepEqual([toggle['aria-checked'],base.value,clothing.value],['true','12','30'],'An invalid frame must be rejected as a whole');
+ slider('hand-base').keydown({key:'End',preventDefault(){}});
+ assert.equal(edits().at(-1),'SZ2|test|2|settings_hand_placement|5|2|1|15|30');
+ slider('hand-clothing').mousedown(event(100));docEvents.mouseup.forEach(f=>f());
+ typed('hand-base','0');
+ assert.equal(edits().at(-1),'SZ2|test|2|settings_hand_placement|7|2|1|0|0');
+ await read(7,[1,0,0]);assert.equal(slider('hand-base')['aria-valuetext'],'0 mm');
+}
 
 async function checkAttachmentPreview(){
  const element=(suffix='')=>elements['attachment-preview'+suffix];
@@ -162,10 +243,10 @@ async function checkAttachmentPreview(){
  assert(element('-export').disabled,'A scene with no preview edits has nothing to export');
  select('bone','joint_r');
  const x=element('-X'), y=element('-Y');
- x.mousedown({button:0,preventDefault(){}});
+ clickField(x);
  assert.equal(document.activeElement,x);
  assert.deepEqual([x.selectionStart,x.selectionEnd],[0,x.value.length],'Angle fields should also select the current value');
- document.activeElement=null;
+ leaveField();
  const oldWrites=writes.length;
  x.value='181';x.change();
  assert.equal(writes.length,oldWrites);

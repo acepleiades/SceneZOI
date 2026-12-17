@@ -26,6 +26,8 @@ SceneZOI is a free, open-source animation framework for **inZOI**. It keeps Zois
 
 SceneZOI runs on its own. It includes two solo idles and paired starting scenes for standing, single beds, double beds and sofas. Animation packs add choices to those menus. [Why some scene choices are missing](docs/playing.md#why-is-a-scene-missing)
 
+**Hand Placement** adjusts supported holds to fit different body shapes and outfits. It's on by default. Open the cog to [adjust clearance or turn it off](docs/settings.md#hand-placement). If you make animations, [declare each hold in your scene](docs/authoring.md#hand-placement) so SceneZOI can adjust it.
+
 The player guide covers [optional gameplay add-ons](docs/playing.md#optional-gameplay-add-ons), [settings and play](docs/playing.md) and [reporting a problem](docs/playing.md#report-a-problem).
 
 ## Make a mod for SceneZOI
@@ -60,4 +62,8 @@ Start with the [contribution guide](CONTRIBUTING.md) for setup, tests, and pull 
 
 ## License
 
-SceneZOI is licensed under [GPL-3.0-only](LICENSE). The inZOI ModKit and game-derived assets, including the neutral coverage meshes, remain subject to the applicable game and ModKit asset terms. The separate [HZoi Reference](https://github.com/acepleiades/HZoi-Reference) includes adult examples and has its own asset rights.
+SceneZOI is licensed under [GPL-3.0-only](LICENSE). The inZOI ModKit and game-derived assets, including the [neutral coverage meshes](docs/coverage-patches.md) and [hand placement samples](modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/SurfaceSamples.lua), remain subject to the applicable game and ModKit asset terms.
+
+The hand placement samples combine positions and skin weights from the male and female Maya reference rigs with surface normals and body regions from the inZOI ModKit meshes. The repository includes the generated table so you can build SceneZOI without Maya or the original rigs.
+
+The separate [HZoi Reference](https://github.com/acepleiades/HZoi-Reference) includes adult examples and has its own asset rights.

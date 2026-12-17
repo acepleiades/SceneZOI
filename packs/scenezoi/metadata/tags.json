@@ -109,11 +109,6 @@
       "description": "Eager or enthusiastic presentation, as described by the animation author."
     },
     {
-      "id": "energetic",
-      "aliases": [],
-      "description": "Energetic presentation."
-    },
-    {
       "id": "eye_contact",
       "aliases": [
         "mutual_gaze"

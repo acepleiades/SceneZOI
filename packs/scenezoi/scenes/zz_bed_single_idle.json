@@ -80,6 +80,12 @@
       "actor": "male",
       "target": "female",
       "performer": "male"
+    },
+    {
+      "type": "holding_chest",
+      "actor": "female",
+      "target": "male",
+      "performer": "female"
     }
   ]
 }

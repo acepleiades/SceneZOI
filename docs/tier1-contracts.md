@@ -196,9 +196,10 @@ on its regular heartbeat when a route uses `growth_steps`. Each move gets a
 fresh eligibility check before playback changes. See the
 [navigation regressions](../tests/pair-eligibility-routes.lua).
 
-An action's highest declared enum rating determines the scene rating; unclassified
-scenes cannot match an explicit rating filter. [Metadata](scene-metadata.md) is inert
-and does not implement consent/gameplay decisions or detect rendered content.
+The highest recognized action rating determines the scene rating. Unclassified
+scenes cannot match an explicit rating filter. [Supported holds](scene-metadata.md#holding-a-body-region)
+guide optional hand placement during playback. Metadata alone makes no
+gameplay or consent decisions and cannot detect rendered content.
 
 ## Tests for lifecycle changes
 

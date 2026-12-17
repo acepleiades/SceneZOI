@@ -2,16 +2,24 @@
 local Config=require('SceneZOI.Config')
 local Protocol=require('SceneZOI.Protocol')
 local M={}
-local order={'task_rates','audio','camera','debug_start'}
-local groups={task_rates={values={100,100},min=10,max=500},audio={values={100,100,100},min=0,max=200},
- camera={values={100},min=25,max=250},
- debug_start={values={0},min=0,max=1,default=0}}
+local order={'task_rates','audio','camera','hand_placement','debug_start'}
+local function group(defaults,min,max)
+ -- Successful edits replace the entire values array, leaving boot defaults intact.
+ return {values=defaults,defaults=defaults,min=min,max=max}
+end
+local groups={
+ task_rates=group({100,100},10,500),
+ audio=group({100,100,100},0,200),
+ camera=group({100},25,250),
+ hand_placement=group({1,3,15},0,{1,15,30}), -- enabled, base mm, extra clothing mm
+ debug_start=group({0},0,1)}
 local function decode(f,offset,size,spec,loading)
  if not f then return nil end
  local result={}
  for i=1,size do
   local value=tonumber(f[offset+i])
-  if not value or value~=value or value%1~=0 or value<0 or value>spec.max then return nil end
+  local maximum=type(spec.max)=='table'and spec.max[i]or spec.max
+  if not value or value~=value or value%1~=0 or value<0 or value>maximum then return nil end
   if value<spec.min then if loading then value=spec.min else return nil end end
   result[i]=value
  end
@@ -34,8 +42,7 @@ function M.boot()
   local size=#groups[group].values
   local ok,_,raw=command('load',group);local f=ok and Protocol.unpack(raw)
   local values=f and #f==size+1 and f[1]=='1'and decode(f,1,size,groups[group],true)
-  if not values then values={};for i=1,size do values[i]=groups[group].default or 100 end end
-  apply(group,values)
+  apply(group,values or groups[group].defaults)
  end
 end
 function M.task_multiplier(body)
@@ -44,6 +51,10 @@ function M.task_multiplier(body)
 end
 function M.camera_sensitivity_multiplier()
  return groups.camera.values[1]/100
+end
+function M.hand_placement()
+ local values=groups.hand_placement.values
+ return values[1]==1,values[2],values[3]
 end
 function M.debug_start_enabled()return groups.debug_start.values[1]==1 end
 function M.request(session,group,raw)

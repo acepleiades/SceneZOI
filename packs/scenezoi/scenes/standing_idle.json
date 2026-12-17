@@ -78,6 +78,24 @@
       "actor": "female",
       "target": "male",
       "performer": "female"
+    },
+    {
+      "type": "holding_chest",
+      "actor": "female",
+      "target": "male",
+      "performer": "female"
+    },
+    {
+      "type": "holding_waist",
+      "actor": "female",
+      "target": "male",
+      "performer": "female"
+    },
+    {
+      "type": "holding_waist",
+      "actor": "male",
+      "target": "female",
+      "performer": "male"
     }
   ]
 }

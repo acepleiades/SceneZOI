@@ -77,6 +77,7 @@ If you have an idea for how scenes should fit into the game, you can
 - You can switch to a free Zoi and start a second household session. Switch back to a participant to see the first session’s panel and use **Exit**.
 - While you control a participant, moving the cursor over a Zoi, object or piece of furniture leaves the view clear of outlines and names. Clicks still open the usual menus. Hover feedback returns when you switch to a free Zoi or exit the session.
 - Click the **eye** for [first-person view](#first-person-view). The **cog** opens [Scene Settings](settings.md) for camera sensitivity, audio, task progress and manual start.
+- [Hand Placement](settings.md#hand-placement) helps hands rest closer to different body shapes in scenes that declare supported holds. It's on by default. Open the **cog** to adjust the gap for skin and clothing or switch back to the original animation.
 
 If an installed gameplay add-on supplies a Scene Mode button or toggle, look
 to the right of the full panel, including any open task meters, customization

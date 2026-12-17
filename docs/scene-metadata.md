@@ -54,6 +54,83 @@ two records with reversed actor/target roles. No reverse action is inferred. Per
 anatomical actor/target assignment can remain fixed while the target performs its
 active movement. Duplicate identical canonical action records are rejected.
 
+## Holding a body region
+
+**Hand Placement requires the matching `holding_*` action.** Use one
+entry per actor, target and region. The actor owns the hand. The target
+owns the surface under the palm. A two-handed grip on one waist needs
+just one entry. Omit hand and side information.
+
+For example, the first Zoi holds the second Zoi at the waist while the third
+Zoi rests a hand on the first Zoi's hand. The scene declares all three roles.
+
+```json
+{
+  "actions": [
+    {"type": "holding_waist", "actor": "first", "target": "second"},
+    {"type": "holding_hand", "actor": "third", "target": "first"}
+  ]
+}
+```
+
+SceneZOI fits the first Zoi's hand before using it as the third Zoi's
+target. You can list the actions in either order.
+
+### Which holds adjust the pose?
+
+With [Hand Placement](settings.md#hand-placement) enabled, these eight
+actions can adjust the arm. All other holds preserve the authored pose
+and remain available to add-ons.
+
+| Where the palm rests | Action |
+| --- | --- |
+| Head, including the back of the head | `holding_head` |
+| Shoulder | `holding_shoulder` |
+| Chest or pectoral | `holding_chest` |
+| Abdomen, including just below the chest | `holding_belly` |
+| Waist or lower back | `holding_waist` |
+| Thigh, including just above the knee | `holding_thigh` |
+| Another hand | `holding_hand` |
+| Crotch | `holding_crotch` |
+
+At scene entry SceneZOI checks both palms against both sides of each
+declared region. A candidate needs a median palm distance of **5 cm or
+less** from the estimated surface and a palm facing the surface. Author
+the grip close to its intended position and keep it throughout the loop.
+SceneZOI fits the arm from the entry pose. It doesn't track a hand moving
+from one region to another or change individual finger curls.
+
+### All registered holds
+
+These names group inZOI's body and garment regions across left and right sides.
+
+| Area | Action IDs |
+| --- | --- |
+| Head, neck and shoulders | `holding_head`, `holding_neck`, `holding_shoulder` |
+| Arms and hands | `holding_arm` (upper arm), `holding_elbow`, `holding_forearm`, `holding_wrist`, `holding_hand` |
+| Torso | `holding_chest`, `holding_back` (upper back), `holding_belly`, `holding_waist` |
+| Pelvis | `holding_pelvis`, `holding_buttocks`, `holding_crotch` |
+| Legs and feet | `holding_thigh`, `holding_knee`, `holding_shin`, `holding_ankle`, `holding_foot`, `holding_toe` |
+
+For self-contact use the same role as actor and target. For example, a
+seated Zoi resting both palms on their own thighs needs one `holding_thigh`.
+
+Keep `holding_wrist` on wrist grips so add-ons can detect them. Hand Placement
+leaves these grips as animated. Other holds in the same scene, such as
+`holding_waist`, still adjust independently.
+
+These supporting holds have a GENERAL rating. The separate EXPLICIT action
+`holding_testicles` describes contact for add-ons without implying a body
+region or any other activity. Declare other activities separately so the
+scene receives the correct rating.
+
+When updating an older scene, check the animation before replacing a hold.
+A hand resting above the hips may belong at the waist, while a hand on the
+hip bone may belong on the pelvis. SceneZOI does not guess a replacement
+for `holding_hip`, `holding_body`, `holding_chin` or `holding_leg`. Use the exact IDs above in place of old
+`hold_*` or plural aliases. An unknown action produces a warning and is
+skipped. The scene can still play with its recognized actions.
+
 ## Registered dictionaries
 
 SceneZOI owns the shared tag vocabulary in
@@ -132,19 +209,31 @@ The field is independent of `content_rating`. Add-ons can read it through
 Core names are global vocabulary. Custom definitions and aliases must use their
 owner namespace. Aliases are case-normalized, trimmed, and whitespace/hyphens
 normalize to underscores. Canonical IDs are normalized identifiers. Unknown
-references fail validation. Ambiguous aliases/conflicting definitions are rejected
-by author builds; runtime isolates the conflicting definitions and dependent
-scenes, with warnings, independently of load order.
+tags, invalid roles, malformed records and duplicate resolved actions still
+fail validation. Author builds reject conflicting definitions and ambiguous
+aliases. The runtime isolates the affected definitions and dependent scenes.
 
-At runtime, SceneZOI merges dictionaries from enabled packs. Scenes that
-reference a custom term need its provider enabled. The catalog builder
+### Missing scene actions
+
+If a scene names a well-formed action that is missing from the dictionary,
+the catalog builder warns once per scene and missing name. The package keeps
+the original declaration so an enabled provider can resolve it in game.
+At runtime an unresolved action produces a catalog warning in `inzoi_lua.log`.
+`mod_inventory.cfg` records the count and up to 16 scene and action pairs.
+
+The scene stays available. Only recognized actions reach scene searches,
+add-ons and rating calculation. A scene with no recognized actions remains
+unclassified. A search that requires a rating will exclude it. Check warnings
+for missing rating-relevant activities before publishing a pack.
+
+At runtime, SceneZOI merges dictionaries from enabled packs. The catalog builder
 validates terms against the core dictionaries and the dictionaries supplied
 to that build. A native `dependencies` entry alone does not import another
 pack's dictionary into a standalone build. For tags in a standalone
 build, use the shared core vocabulary. Add missing tags to SceneZOI before
 using them in your pack.
 
-SceneZOI curates 85 actions using anatomical canonical names, full-word aliases
+SceneZOI curates 94 actions using anatomical canonical names, full-word aliases
 and the author's reviewed content ratings. Tail-specific vocabulary is excluded.
 These definitions describe activity; they do not add assets or gameplay effects.
 `blowjob` resolves to `fellatio`;
@@ -207,18 +296,19 @@ traces the two directed hugs and separate scene/role scopes.
 
 | Scenes | Whole-scene tags | Role facts and directed actions |
 | --- | --- | --- |
-| Framework standing hub; HZoi standing idle | affectionate, standing, eye_contact | Both standing and mutually hugging. Female leans against male, hand on his chest and arm around his hips. |
-| Both bed hubs | affectionate, lying | Male supine and looking up; female on her side, leg over his leg, head on his shoulder, hand on his chest and looking at her own hand. Mutual hugs; male holds female waist. |
+| Framework standing hub; HZoi standing idle | affectionate, standing, eye_contact | Both standing and mutually hugging. Female leans against male, right hand on his chest and left hand on his lower back. He holds her lower back. |
+| Sofa hub and HZoi sofa idle | affectionate, sitting, eye_contact | The female role rests both hands just above the knees. One `holding_thigh` entry has `female` as both actor and target. |
+| Both bed hubs and HZoi bed idles | affectionate, lying | The pair hug. He holds her lower back (`holding_waist`) and she rests her hand on his chest (`holding_chest`). |
 | HZoi standing handjob | standing, eye_contact, intimate | Female eager/devoted presentation; female-to-male handjob; mutual hugs and waist holding. |
-| HZoi standing/kneeling fellatio | eye_contact | Male standing upright and pleased; female kneeling and looking up. Female performs fellatio and holds male penis at its base for positioning. No hug or handjob is inferred. |
-| HZoi standing rear | standing | Female facing away and bent forward; male behind her, energetic, performing vaginal penetration and holding her waist and wrist. |
+| HZoi standing/kneeling fellatio | eye_contact | Male standing upright and pleased, female kneeling and looking up. The male rests his left hand on his own thigh. |
+| HZoi standing rear | standing | Female facing away and bent forward; male behind her, performing vaginal penetration and holding her waist and wrist. |
 
 In these examples, the idle and hub scenes are GENERAL and the activity scenes are EXPLICIT.
 `fellatio`, `spanking` and `gesture` are not core tags: the first two activities
 are represented by actions, and the last was too broad. Static contact such as
 `hand_on_partner_chest`, `head_on_partner_shoulder` or `leg_over_partner_leg`
 describes a pose. Explicit holding/hugging activity is a directed action.
-`holding_penis_at_base` describes support/positioning; it does not imply a handjob.
+See [holding a body region](#holding-a-body-region) for supported grip names.
 Mood tags such as `eager`, `devoted`, `pleased` and `intimate` record the author's
 description of the presentation, not participant personality or gameplay eligibility.
 
@@ -253,7 +343,7 @@ Do not infer a named position from unrelated tags or apply it automatically.
 
 The vocabulary review used 290 OARE and 272 OA3PP scene files as input. Their pack
 IDs and legacy concatenated spellings are not universal core vocabulary. The
-current dictionary contains 80 tags. Romantic, platonic, affectionate and cuddling
+current dictionary contains 79 tags. Romantic, platonic, affectionate and cuddling
 remain separate concepts with no implied hierarchy.
 
 ### Author role-specific facts

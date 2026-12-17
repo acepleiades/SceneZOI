@@ -37,21 +37,20 @@ function M.dictionary(data,kind,owner)
  return out
 end
 function M.compile(source)
- local result={tags={},actions={},tag_names={},action_names={},warnings={}}
+ local result={tags={},actions={},tag_names={},action_names={},conflicting_actions={},warnings={}}
  for _,kind in ipairs({'tag_dictionary','action_dictionary'})do
   local key=kind=='tag_dictionary'and 'tags'or 'actions';local defs,conflict={},{}
+  local aliases,claims={},{}
+  local function claim(name,id)
+   claims[name]=claims[name]or {};claims[name][id]=true
+  end
   for _,doc in ipairs((source.by_kind or {})[kind]or {})do
    local ok,rows=pcall(M.dictionary,doc.data,kind,doc.owner)
    if ok then for id,value in pairs(rows)do
+    -- Collect both definitions' aliases even when the same ID is in dispute.
+    claim(id,id);for _,alias in ipairs(value.aliases)do claim(alias,id)end
     if defs[id]and not V.equal(defs[id],value)then conflict[id]=true else defs[id]=value end
    end else result.warnings[#result.warnings+1]=doc.source..': '..tostring(rows)end
-  end
-  local aliases,claims={},{}
-  for id,d in pairs(defs)do
-   local list={id};for _,a in ipairs(d.aliases)do list[#list+1]=a end
-   for _,name in ipairs(list)do
-    claims[name]=claims[name]or {};claims[name][id]=true
-   end
   end
   for name,ids in pairs(claims)do
    local count=0;for _ in pairs(ids)do count=count+1 end
@@ -60,6 +59,9 @@ function M.compile(source)
   for id,d in pairs(defs)do
    if conflict[id]then result.warnings[#result.warnings+1]='Conflicting metadata definition: '..id
    else result[key][id]=d;aliases[id]=id;for _,a in ipairs(d.aliases)do aliases[a]=id end end
+  end
+  if key=='actions'then
+   for name in pairs(claims)do if not aliases[name]then result.conflicting_actions[name]=true end end
   end
   result[key=='tags'and 'tag_names'or 'action_names']=aliases
  end
@@ -88,14 +90,21 @@ function M.resolve_scene(registry,node)
  M.validate_scene(node)
  local out=V.copy(node);out.tags=resolved(registry,'tags',node.tags);out.participant_tags={};out.actions=J.array({})
  for role,tags in pairs(node.participant_tags or {})do out.participant_tags[role]=resolved(registry,'tags',tags)end
- local highest=0;local seen={}
+ local highest=0;local seen,unknown={},{}
  for _,a in ipairs(node.actions or {})do
-  local id=M.resolve_name(registry,'actions',a.type)
-  local r={type=id,actor=a.actor,target=a.target or a.actor,performer=a.performer or a.actor,addon_data=V.copy(a.addon_data)}
-  local key=table.concat({id,r.actor,r.target,r.performer},'|');assert(not seen[key],'Duplicate directional action');seen[key]=true
-  out.actions[#out.actions+1]=r
-  local rating=registry.actions[id].content_rating;if M.ratings[rating]>highest then highest=M.ratings[rating];out.content_rating=rating end
+  -- Only scene annotations may be missing. Query names still use resolve_name.
+  local name=M.name(a.type)
+  local id=registry.action_names[name]
+  if not id then
+   assert(not registry.conflicting_actions[name],'Conflicting scene action: '..name)
+   unknown[name]=true
+  else
+   local r={type=id,actor=a.actor,target=a.target or a.actor,performer=a.performer or a.actor,addon_data=V.copy(a.addon_data)}
+   local key=table.concat({id,r.actor,r.target,r.performer},'|');assert(not seen[key],'Duplicate directional action');seen[key]=true
+   out.actions[#out.actions+1]=r
+   local rating=registry.actions[id].content_rating;if M.ratings[rating]>highest then highest=M.ratings[rating];out.content_rating=rating end
+  end
  end
- return out
+ return out,unknown
 end
 return M

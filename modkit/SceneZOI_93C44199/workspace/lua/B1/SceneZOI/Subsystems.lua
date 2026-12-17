@@ -169,6 +169,15 @@ end
 
 function M.load(node, duration, session)
     local result = attachments(node, duration, session)
+    for _,action in ipairs(node.actions or {}) do
+        if action.type:match("^holding_") then
+            local engine=require("SceneZOI.HandContact")
+            if engine.target_region(action.type) then
+                result[#result+1]={id=engine.id,key=engine.id,engine=engine,resources={},node=node}
+                break
+            end
+        end
+    end
     result[#result+1] = {id="completion_effects",key="completion_effects",engine={id="completion_effects",
         prepare=CompletionEffects.prepare,ready=CompletionEffects.ready,enter=CompletionEffects.enter,
         sample=CompletionEffects.sample,guard=CompletionEffects.guard,leave_node=CompletionEffects.leave_node,
@@ -405,6 +414,7 @@ end
 
 function M:enter_appearance()
     for _, item in ipairs(self.items) do
+        if item.engine.appearance_ready then item.engine.appearance_ready(item.context) end
         if item.engine.id == "attachment" then item.engine.enter(item.context) end
     end
 end
@@ -558,6 +568,7 @@ end
 
 function M:begin_outfit(change)
     for _, item in ipairs(self.items) do
+        if item.engine.outfit_changing then item.engine.outfit_changing(item.context,change.participant) end
         if item.owner_id == change.participant.id and item.engine.begin_outfit then
             discard_standby(self, item)
             item.engine.begin_outfit(item.context, change.participant, change)
