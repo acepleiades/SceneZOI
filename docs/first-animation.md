@@ -1,23 +1,21 @@
 # Make your first SceneZOI animation
 
-SceneZOI is an agnostic, data-driven animation framework. However, it is the
-case that sexual, suggestive and affectionate looping scenes (and transitions
-connecting them) are likely to be the main use for SceneZOI animation packs,
-because the game's own animation systems do not provide an adequate experience
-for that. You can start with the scene you want to make.
+**Already know a scene like yours?** Send your AI agent a link from the public
+[HZoi Reference collection](https://github.com/acepleiades/HZoi-Reference/tree/main/packs/hzoi/scenes)
+and describe just the differences.
 
-The supplied Maya and Blender rigs and exporters have been tested to translate
-their exports accurately in game, so don't be afraid of using them to already
-try to make the scene you envision.
-A separate practice animation is optional. If you prefer to learn the workflow
-with a short standing loop before starting a more involved scene, that is fine
-too. Either way, check your finished scene in game before publishing it.
+> It's like [HZoi Sofa Idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/10_sofa_idle.json),
+> except she rests both hands on his thigh instead of her own.
 
-I recommend working with an AI agent, especially for your first pack. Give it
-this guide, the SceneZOI repository, and access to a working copy of your project.
-It can help set up the rigs, inspect odd playback, import FBXs, write scene JSON,
-and package the mod. You decide how the animation should look and verify the
-result in-game.
+If you have your clips ready, jump to the [short prompt](#start-with-a-similar-scene).
+If you're inventing a scene from scratch, [describe it in your own words](#start-from-scratch).
+The [full questionnaire](#questionnaire-for-sexually-explicit-animations) is optional.
+
+**Still animating?** Start with the scene you want to make. The steps below
+take you from a Maya or Blender rig to a scene you can play in game. You can
+make a short practice loop first if you like. An agent with this guide, the
+SceneZOI repository and a working copy of your pack can help with the rig,
+FBX imports, scene JSON and packaging.
 
 For feedback on your animation or help with rigging, export and packaging, ask
 in the [OStim/SceneZOI Community Discord server](https://discord.gg/RECvhVaRcU).
@@ -129,6 +127,8 @@ clip, and the exported FBX preserves that motion.
 
 ### Export male genitals and other skeletal attachments
 
+If you only animated the Zois' bodies, [skip to importing the tracks](#import-the-tracks-and-connect-them-to-the-scene).
+
 For an adult content pack, **male genitals are a separate skeletal mesh with
 their own animation track** in the supplied HZoi rigs. Exporting the male Zoi's
 body does not export the male genitals, even when you animated both together
@@ -226,21 +226,72 @@ for that scene. Use a separate animation clip when it needs movement of its own.
 
 ## 5. Describe the scene for the agent
 
+### Start with a similar scene
+
+Pick the closest [HZoi Reference scene](content-examples.md#choose-a-scene-to-start-from)
+and share its link or scene ID with your agent. Give it this guide, your pack
+and your clips or import records. A preview helps if a pose is hard to describe.
+Here's a complete request using [HZoi Sofa Idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/10_sofa_idle.json)
+and example filenames.
+
+```text
+Add “Quiet Evening” to my pack. It's like HZoi Reference's hzoi.sofa_idle.
+Use my evening_male.fbx and evening_female.fbx. Keep the seating and eye contact.
+She rests both hands on his thigh instead of her own.
+Open it from SceneZOI's sofa menu. The only button I want in the scene is Return.
+Check the result against my clips and tell me what to try in game.
+```
+
+“His thigh” tells the agent exactly what to change. She still performs the
+[hold](authoring.md#hand-placement), but now he's the target. Describe any
+other changes the same way, such as “he stays silent” or “make it available
+on single beds too.”
+
+HZoi Reference has the scene definitions, rest-pose clips and silent audio.
+Your pack uses its own scene ID and imported motion. Studying an example
+doesn't make HZoi a requirement. If you want to use its actual sounds or
+other resources, [tell the agent which ones](authoring.md#reuse-hzoi-resources-through-a-dependency).
+
+Once the agent has [checked the scene](#how-the-agent-should-use-the-answers),
+[package and test it](#6-package-and-test-in-game).
+
+### Start from scratch
+
+Describe who is there, where the scene takes place, what the player sees
+and how it ends. For example, you could send this with your clips.
+
+> Add “Stargazing” to my pack's standing menu. The two Zois stand side by
+> side looking up. She rests her hand on his shoulder throughout the loop.
+> Keep their outfits on. No voices or sound effects. Return takes them back
+> to the standing menu.
+
+You can refine one detail at a time. If your scene tracks progress, describe
+[what each meter measures](#other-scene-tasks) and what happens when it fills.
+
 ### Questionnaire for sexually explicit animations
 
-Copy the whole block into your agent's chat. Answer by number in plain
-language. Give the agent this repository, your pack, the clips or import
-records, and a preview if you have one. You can name an existing scene and
-list just the differences. If you're starting from scratch, pick a close
-example from [HZoi Reference](content-examples.md).
+Use this as a checklist, answer a few questions by number, or copy the full
+template for a detailed brief. You can combine any answers with a reference
+scene. For example, to change only the voices and meter speeds, answer **14**
+and **18**.
+
+| I want to specify… | Questions |
+| --- | --- |
+| Clips, cast and placement | 1–5 |
+| Actions, posture and hand contact | 6–9 |
+| Outfits, attachments, gaze, expressions and voices | 10–14 |
+| Timing and sound effects | 15–17 |
+| Excitement, reactions and climax transitions | 18–23 |
+| Menu buttons, translations and delivery | 24–25 |
+
+<details>
+<summary>Show all 25 questions and sample answers</summary>
 
 Use **none** to switch something off, **match [scene]** to reuse a choice,
-and **check the files** for facts the agent can measure or look up. Give
-each role a consistent name. Repeat the relevant answers for each role,
-action, sound or variation. Skip anything that doesn't apply.
+and **check the files** for facts the agent can measure. Keep role names
+consistent. Repeat the relevant answers for each role, action or variation.
 
-For example, three answers for [Standing Handjob](content-examples.md#connect-progress-to-independent-responses)
-would read like this.
+Here are three sample answers for [Standing Handjob](content-examples.md#connect-progress-to-independent-responses).
 
 > **14.** She uses the breathing voice. He stays silent.
 >
@@ -249,11 +300,11 @@ would read like this.
 > **18.** He gains 1 point per second up to 100%. She gains 0.5 up to 50%. Only he can finish here.
 
 ```text
-Please turn my answers into SceneZOI scene JSON for my pack. Read step 5 of
+Please turn my notes into SceneZOI scene JSON for my pack. Read step 5 of
 docs/first-animation.md in SceneZOI, including the checks after this form.
-Inspect my pack and the closest compatible example first. Use the reference
-for defaults and my answers for overrides. Group any remaining questions
-that affect the result into one message. Never guess asset paths, resource
+Inspect my pack and clips. If I named a reference, follow it where it fits
+my scene and give my changes priority. Ask about any remaining decisions
+that affect the result in one message. Never guess asset paths, resource
 IDs, anatomy, actions or timing.
 
 Scene and clips
@@ -336,7 +387,16 @@ Summarize the derived rating, route through the menus and each role's
 completion behavior. Tell me what still needs testing.
 ```
 
+</details>
+
 ### How the agent should use the answers
+
+Whether you sent a short prompt or a detailed brief, the agent can check the
+technical details below. Ask it to flag anything it can't verify from the
+files, especially changes that would introduce a new dependency.
+
+<details>
+<summary>Show the checks for scene JSON, timing, resources and navigation</summary>
 
 - **Match the clips and the entry.** Resolve each body FBX to its imported
   Unreal object path in `tracks`. Verify `duration` and `fps` against the
@@ -398,6 +458,8 @@ completion behavior. Tell me what still needs testing.
   file checks from playback checks. [Pack setup](authoring.md#files-and-native-project) ·
   [Button order](authoring.md#order-the-navigation-buttons) · [Localization](localization.md) ·
   [Worked HZoi examples](content-examples.md)
+
+</details>
 
 ### Other scene tasks
 

@@ -1,13 +1,30 @@
 # Read a complete content pack
 
-Follow the [HZoi Reference source](https://github.com/acepleiades/HZoi-Reference/tree/main)
-for the examples below. The older 1.6.1 snapshot predates the standing
-hold declarations. The reference ships as
-source with rest-pose animation placeholders and silent audio. Its
-[authoring walkthrough](https://github.com/acepleiades/HZoi-Reference/blob/main/docs/authoring-walkthrough.md) explains
-why it uses the features below and how to test them. Check its [asset rights](https://github.com/acepleiades/HZoi-Reference/blob/main/README.md#rights-and-attribution)
-before reusing material. Use the [HZoi player pack](authoring.md#reuse-hzoi-resources-through-a-dependency)
-if your mod depends on its actual animations or sounds.
+## Choose a scene to start from
+
+Find a scene with a similar cast and setting in the public
+[HZoi Reference collection](https://github.com/acepleiades/HZoi-Reference/tree/main/packs/hzoi/scenes).
+If you're working with an agent, copy the link into the
+[short prompt](first-animation.md#start-with-a-similar-scene) and describe
+what changes. A link or ID distinguishes scenes that share a menu name.
+
+| My animation features… | Example to share | What you can keep if it fits |
+| --- | --- | --- |
+| A standing embrace | [Standing Idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/01_standing_idle.json) | Mutual gaze, hugs and hand contact |
+| Two Zois on a sofa | [Sofa Idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/10_sofa_idle.json) | Seating, eye contact and the return to the sofa menu |
+| A pair on a bed | [Single bed](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/05_single_bed_idle.json) or [queen bed](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/05_queen_bed_idle.json) | Placement and menu links for that bed size |
+| One Zoi choosing between loops | [Solo Standing Idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/solo/solo_standing_idle.json) | One role with two menu choices |
+| Different progress for each partner | [Standing Handjob](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/02_standing_hand_job.json) | How fast each meter fills and who can finish |
+
+You can borrow one idea from a second example. For instance, ask for the
+seating from Sofa Idle and the progress rates from Standing Handjob. Describe
+the actions in your own animation so the agent knows which contacts to keep.
+
+HZoi Reference pairs the scene definitions with rest-pose clips and silent
+audio. Use your own imported tracks. See the [authoring walkthrough](https://github.com/acepleiades/HZoi-Reference/blob/main/docs/authoring-walkthrough.md)
+for the reasoning behind each choice, [asset rights](https://github.com/acepleiades/HZoi-Reference/blob/main/README.md#rights-and-attribution)
+before reusing material, and [HZoi dependencies](authoring.md#reuse-hzoi-resources-through-a-dependency)
+if your pack uses HZoi's actual animations or sounds.
 
 For the simpler structure behind these scenes, open
 [SceneZOI's paired standing hub](../packs/scenezoi/scenes/standing_idle.json).

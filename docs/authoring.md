@@ -5,18 +5,20 @@ contain your own sexual, suggestive or affectionate animations, ports from
 another source, or other interactions such as vampire feeding. It can also add
 voices or expressions to scenes that already exist.
 
+**Working with an AI agent?** [Choose a similar scene from HZoi Reference](content-examples.md#choose-a-scene-to-start-from)
+and [describe just the differences](first-animation.md#start-with-a-similar-scene).
+The agent can handle the steps below. If you're writing the JSON yourself,
+keep that example open as you work.
+
 1. [Create a ModKit project and pack manifest](#files-and-native-project).
 2. [Declare the scene, roles and entry](#scenes-and-participants).
 3. [Import the body and attachment tracks](#animation-and-attachment-requirements).
 4. Choose the [voices, expressions, sounds and task behavior](#optional-scene-data)
    that suit the scene, then [package and test it](#verify-your-pack).
 
-You can work on the scene you intend to publish from the start. Follow
-[Make your first SceneZOI animation](first-animation.md) for the Maya and Blender
-rigs and exporters. For complete scene data and the reasons behind its choices,
-read the [HZoi examples](content-examples.md). The
-[framework scenes](../packs/scenezoi/scenes/) show how the neutral hubs connect
-animation packs.
+See [Make your first SceneZOI animation](first-animation.md) for the Maya and
+Blender rigs and exporters. The [framework scenes](../packs/scenezoi/scenes/)
+show how the neutral hubs connect animation packs.
 
 If your pack supplies only [voices](voice-set-authoring.md),
 [expressions](expressions.md#authoring-your-own-sets) or [sounds](sfx.md#import-and-register-sounds),
@@ -264,52 +266,30 @@ pose take effect.
 
 ## Hand an animation pack to an AI agent
 
-For sexually explicit animations, copy the [scene questionnaire](first-animation.md#questionnaire-for-sexually-explicit-animations)
-and answer by number. Describe what happens and how each role should react.
-The agent can look up the matching tags, actions and resources.
+Share this guide, your pack and the [short prompt](first-animation.md#start-with-a-similar-scene).
+You can also point to a [neutral SceneZOI scene](../packs/scenezoi/scenes/standing_idle.json)
+or [describe an original idea](first-animation.md#start-from-scratch).
+Use the [optional questionnaire](first-animation.md#questionnaire-for-sexually-explicit-animations)
+to explore details like gaze, sound timing and each Zoi's reactions. Answer
+only the parts you want to direct yourself.
 
-For help with the whole pack, give the agent this repository and the following inputs.
+What to share depends on where you want help.
 
-- **Animation files.** Provide one exported FBX per participant and any animated
-  attachments. Include the role for each file, the shared frame range and frame
-  rate, and the intended starting pose and placement (standing or furniture).
-  If you only have an editable rig file, provide the rig and exporter too.
-- **Project and access.** Give the path to your registered ModKit project and
-  its authoring files, or ask the agent to help create a project. Give it access
-  to ModKit for import and packaging. For a local playback test, provide a
-  working SceneZOI installation and a test save with a compatible roster.
-- **How to enter the scene.** Say whether it should appear in a compatible hub
-  or be selectable directly from the [debug picker](group-support.md#solo-launcher-and-debug-picker).
-  Mention any required attachments, clothing behavior or other content dependencies.
-- **What the scene depicts.** Describe the beats, who does what to whom, and
-  each role's posture and contact points so the agent can choose accurate
-  actions and tags. Specify gaze targets, facial expression contexts, voice
-  contexts or silence, and any sound effects and their timing.
+| I want help with… | Give the agent… |
+| --- | --- |
+| Writing the scene | Your clips or import records, who plays each role, and where players should find the scene. Mention changes to poses, [hand contacts](#hand-placement), outfits or sound. |
+| Exporting and importing | Your rig and exporter, or one FBX per body and animated attachment. Share the common frame range and frame rate if you know them. For fixed attachments, include any [pose export](#find-the-angles-in-game). |
+| Packaging | Your registered ModKit project and authoring files, or ask for help creating the project. Specify any allowed dependencies. Ask for a [filtered test package](development.md#isolated-packaging). |
+| Testing in game | An installation with the required mods and a test save with a compatible cast. Specify the entry menu or [debug picker](group-support.md#solo-launcher-and-debug-picker). |
 
-New tags belong in SceneZOI's
-[shared tag dictionary](../packs/scenezoi/metadata/tags.json). Ask the agent to
-reuse existing tags or prepare a framework addition with tests; do not create
-a separate tag dictionary in your content pack. [Tag authoring](scene-metadata.md)
+Ask the agent to [check the result](first-animation.md#how-the-agent-should-use-the-answers)
+and list what still needs testing. Check contacts and the loop seam in game.
+For a scene with audio or tasks, test voice and effects volume separately
+and watch each task finish. [Verify your pack](#verify-your-pack)
 
-For a first standing pair, point the agent to the
-[neutral standing scene](../packs/scenezoi/scenes/standing_idle.json) and the
-[hub extension example](package-split.md#roles-entry-and-extensions).
-Ask it to import your tracks, adapt the JSON in your own pack, and build and
-[filter a test package](development.md#isolated-packaging) to its owned assets.
-
-If you're porting clips without separate attachment tracks, include the
-[attachment pose reference export](#find-the-angles-in-game) for any meshes
-you aligned in game.
-
-A successful first test means the scene appears at the intended entry, all
-tracks play together, and Exit restores gameplay. Test with SceneZOI and your
-pack enabled, plus any dependencies you actually declared. Have the agent report
-which checks it ran. Review contact, clipping and the loop seam in-game yourself.
-
-For a fuller scene, give the agent the [HZoi authoring walkthrough](https://github.com/acepleiades/HZoi-Reference/blob/main/docs/authoring-walkthrough.md).
-Ask it to show where your pack uses voice contexts, contact sounds, and any
-task completion responses you requested. Test a Zoi's voice choice and
-volume separately from the effects slider, then watch the task finish.
+Use SceneZOI's [shared tags](../packs/scenezoi/metadata/tags.json).
+If a tag is missing, propose it in SceneZOI with tests so other packs can
+use it too. [Tag authoring](scene-metadata.md)
 
 ## Optional scene data
 

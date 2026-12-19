@@ -13,13 +13,17 @@ add-on can do, start with the [gameplay mod Q&A](gameplay-mod-ideas.md).
 
 ## Make an animation pack
 
+**Have a scene in mind?** [Find a similar scene in HZoi Reference](content-examples.md#choose-a-scene-to-start-from)
+and [tell your agent what changes](first-animation.md#start-with-a-similar-scene).
+If nothing fits, [start with a short description](first-animation.md#start-from-scratch).
+
 1. [Make your first animation](first-animation.md). Open the Maya or Blender rig, animate the scene you want to make and export it.
 2. [Write and package your first scene](authoring.md). Import the tracks, connect the scene to a hub or the picker, and test it in game.
 3. [Read a complete scene](content-examples.md). Start with a neutral example from SceneZOI or study HZoi Reference's adult scene definitions, rest-pose animation placeholders and silent audio.
 
 | I'm adding… | Read |
 | --- | --- |
-| Scene JSON with an AI agent | [Questionnaire for sexually explicit animations](first-animation.md#questionnaire-for-sexually-explicit-animations) |
+| Scene JSON with an AI agent | [Short prompt](first-animation.md#start-with-a-similar-scene) · [What files to share](authoring.md#hand-an-animation-pack-to-an-ai-agent) · [Optional questionnaire](first-animation.md#questionnaire-for-sexually-explicit-animations) |
 | Another role, furniture placement or a link from a hub | [Participant requirements](group-support.md#which-zois-can-use-this-scene) · [Furniture](furniture.md) · [Pack declarations and hub extensions](package-split.md) |
 | Hands resting on a body or on another hand | [Declare a hold](authoring.md#hand-placement) · [Supported regions](scene-metadata.md#holding-a-body-region) |
 | Tags, actions or translated names | [Metadata and ratings](scene-metadata.md) · [Localization](localization.md) |
