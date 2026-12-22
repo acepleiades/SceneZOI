@@ -103,9 +103,10 @@ booth across scene changes and stops on exit. It uses the game's furniture
 steam effect without any character animation effects. If the mist is
 unavailable, the spray, sound and scene continue.
 
-Use the native `ShowerBooth` object category so the game offers the
-debug menu entry. SceneZOI recognizes that category, the corresponding
-filter category or the `ShowerBooth` tag and requires an interaction slot.
+Set the object's `filterCategory` to `ShowerBooth` for the debug menu.
+SceneZOI can discover a booth through `filterCategory`, `objectCategory`
+or an entry in `objectTags` equal to `ShowerBooth`. It also needs an
+interaction slot.
 A `Shower_Check` tag alone does not identify a booth. Background discovery
 looks for an FX slot on unfamiliar booths. A direct lookup can also detect
 a custom booth without one. If the booth has no recognizable overhead
@@ -303,6 +304,12 @@ middle seat or cross an L-shaped corner. An unavailable pair should reject
 entry without leaving participants owned or a Dismiss panel from a new session.
 For an API start, handle the returned failure in your add-on.
 
-After Exit, confirm seats are usable again and participants can move. If entry
-is absent, check `starting_hub`, the roster, furniture kind, native sofa
-classification or bed profile, and current occupancy before changing clip offsets.
+For showers, test the idle and a direct start into an activity. Check the
+tray height, the approach at the door and the outfit on both Zois. Try a
+second start on the occupied booth. On booths with effects, confirm that
+the water, sound and mist continue across scene changes and stop on Exit.
+
+After Exit, confirm the furniture is usable again and participants can move.
+If entry is absent, check `starting_hub`, the roster, furniture kind, menu
+filter, booth or sofa classification, bed profile and current occupancy
+before changing clip offsets.

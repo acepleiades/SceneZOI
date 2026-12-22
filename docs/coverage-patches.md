@@ -50,6 +50,12 @@ lower-body garment coverage. A transparent layer used by a body replacer stays
 compatible with attachment playback when its garment data leaves that area
 uncovered.
 
+For `scenezoi.male_crotch`, worn swim bottoms and full swimsuits also
+hide the attachment, even if the garment reports zero covered regions.
+A swim top alone has no effect on lower-body coverage. This applies in
+every scene. The [outfit setting](tier1-contracts.md#outfits-and-appearance)
+`preserve_swimwear` decides whether to keep the garment on.
+
 Supponpon replaces default underwear with its own `SKM_M_Titit` mesh and keeps
 the original underwear coverage metadata. The shared profile recognizes that
 exact replacement mesh as uncovered.

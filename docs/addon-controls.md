@@ -45,8 +45,12 @@ the same radius, scene and availability checks. An unloaded or out-of-range
 object produces an empty result. Omit the ID to search nearby furniture or
 when using a host that lacks the feature.
 
-Results contain `furniture_id`, `distance_m`,
-profile, `available` and `status` (`available`, `occupied`, `unknown`). Sofas return
+Results contain `furniture_id`, `distance_m`, `profile`, `available` and
+`status` (`available`, `occupied`, `unknown`). A [shower booth](furniture.md#shower-booths)
+has `profile.kind == "shower.booth"` and a single reservation for the
+whole object. Pass its `furniture_id` without a seat pair.
+
+Sofas return
 one row per adjacent sitting pair, including `furniture_pair_id` and `sitting_spots`.
 Pass both furniture IDs to the start call to retain that pair. Pass the intended
 `participants` to discovery when they may already occupy the selected seats;
@@ -79,7 +83,11 @@ sessions in this host instance. Snapshots/results include `result_facts`:
   including `restore_error`/`restore_timeout` when applicable.
   `cleanup_complete` describes the participant/furniture/owned-engine barrier;
   independent global autosave/overhead restoration may still retry while idle.
-  If a participant unloads, the session ends once the remaining cleanup settles.
+  If inZOI unloads a participant or the furniture during playback, SceneZOI
+  closes the session quietly. Look for `participant_unloaded` or
+  `furniture_changed`, respectively. Moving furniture can also produce
+  `furniture_changed`, so check the [unload diagnostics](../tests/session-unload.lua)
+  before treating it as a normal unload.
   `participant_unloaded` with `cleanup_complete=false` can mean that SceneZOI
   queued restoration of the unloaded Zoi or their furniture for when they return.
 - `playing_seconds` is host real time actually playing while game time advances;

@@ -13,6 +13,7 @@ what changes. A link or ID distinguishes scenes that share a menu name.
 | A standing embrace | [Standing Idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/01_standing_idle.json) | Mutual gaze, hugs and hand contact |
 | Two Zois on a sofa | [Sofa Idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/10_sofa_idle.json) | Seating, eye contact and the return to the sofa menu |
 | A pair on a bed | [Single bed](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/05_single_bed_idle.json) or [queen bed](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/05_queen_bed_idle.json) | Placement and menu links for that bed size |
+| Two Zois in a shower booth | [Shower Idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/14_shower_idle.json) | Tray height, hand placement and keeping swimwear on |
 | One Zoi choosing between loops | [Solo Standing Idle](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/solo/solo_standing_idle.json) | One role with two menu choices |
 | Different progress for each partner | [Standing Handjob](https://github.com/acepleiades/HZoi-Reference/blob/main/packs/hzoi/scenes/02_standing_hand_job.json) | How fast each meter fills and who can finish |
 
@@ -70,6 +71,12 @@ and [Sofa Rear Sex](https://github.com/acepleiades/HZoi-Reference/blob/main/pack
 nodes: they keep `sofa.pair`, the authored support plane and the same roles
 while changing the action. SceneZOI reserves a neighboring seat pair rather
 than the whole sofa.
+
+For a [shower booth](furniture.md#shower-booths), each scene declares
+`shower.booth` and the same tray height (5.08 cm in these clips).
+Compare the [direct-entry example](https://github.com/acepleiades/HZoi-Reference/blob/main/docs/authoring-walkthrough.md#support-direct-entry-into-a-shower-scene)
+with the idle. Both roles repeat `remove_slots` and `preserve_swimwear: true`
+in each activity so a gameplay mod can skip the idle and get the same outfits.
 
 [Furniture](furniture.md) · [Optional animation assets](authoring.md#optional-animation-assets)
 

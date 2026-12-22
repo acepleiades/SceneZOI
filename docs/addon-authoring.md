@@ -379,22 +379,32 @@ counting the encounter as started.
 [No-match handling](#handle-a-start-with-no-matching-scene) ·
 [HZoi Gameplay's plan builder](https://github.com/acepleiades/HZoi-Gameplay/blob/main/prototype/queen-bed/HZoiGameplay_4BD2AC16/lua/B2/EncounterArguments.lua)
 
-## Use a bed, sofa or a different body
+<a id="use-a-bed-sofa-or-a-different-body"></a>
+
+## Use furniture or a different body
 
 For furniture scenes, call `find_furniture` with the intended `participants`
 and a suitable `scene_id`. Pass the returned `furniture_id` to your start.
-For a sofa, also pass `furniture_pair_id`: it identifies two adjacent seats,
-leaving the rest available. Preflight is a check, not a reservation.
+For a sofa, also pass `furniture_pair_id` to choose two adjacent seats.
+For a shower, use the booth's ID alone. SceneZOI reserves the whole booth
+when the session starts. Preflight leaves it available to other Zois.
 [Furniture discovery](addon-controls.md#starting-and-finding)
 
 If players should start an encounter from a furniture menu, declare an
 `interaction_menu` UI Mod trigger with `"id": "scenezoi_furniture"`,
-`"target": "object"` and your own `label_key`. SceneZOI shows that entry on
-objects with a supported bed or sofa profile, including sofas it discovers
-from native sitting slots. Add `"filter": {"objectCategory": ["Bed", "Sofa"]}`
-to have inZOI skip the entry when it opens menus for other kinds of furniture.
-In this filter, `objectCategory` reads the object's inZOI `filterCategory`.
-Set that field to `Bed` or `Sofa` when creating these objects in ModKit.
+`"target": "object"` and your own `label_key`. Use the categories your
+add-on supports. The [manual starter](../modkit/SceneZOI_93C44199/ui/scenezoi-starter/uimod_manifest.json)
+uses all three.
+
+```json
+"filter": {"objectCategory": ["Bed", "Sofa", "ShowerBooth"]}
+```
+
+In this menu filter, `objectCategory` reads the object's inZOI `filterCategory`.
+For a custom booth, set `filterCategory` to `ShowerBooth`. An object can
+pass SceneZOI's [booth discovery checks](furniture.md#shower-booths) and
+still lack a menu entry if its filter category differs.
+
 The entry uses the ModKit icon on the left. Your trigger still handles the click. Pass its
 `targetEntityId` to your add-on and check availability for the chosen Zois
 before requesting playback. [Furniture profiles](furniture.md)

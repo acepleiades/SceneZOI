@@ -163,9 +163,11 @@ failure reply; the manual starter gives a toast and leaves the existing session
 alone.
 
 Switching the controlled Zoi changes which session the panel shows. Controlling
-a Zoi outside every session hides it while the others keep playing. Each
-session keeps its own roster and ownership. Furniture also needs enough free
-seats for concurrent sessions. [Sofa reservations](furniture.md#sofa-authoring-and-placement)
+a Zoi outside every session hides the panel. Background sessions continue
+while their participants and furniture stay loaded. If inZOI unloads
+either, the affected session ends quietly. Separate sessions can reserve
+[disjoint seat pairs](furniture.md#sofa-authoring-and-placement) on one
+sofa. A [shower booth](furniture.md#shower-booths) hosts one session at a time.
 
 Switching Zois exits [first-person view](playing.md#first-person-view), even
 when both Zois are in the same scene. Click the eye again to watch from the

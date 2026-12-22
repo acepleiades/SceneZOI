@@ -292,7 +292,8 @@ HZoi Gameplay uses staged Auto-mode for player invitations as well as NPC starts
 
 Supply `initiator` and `participants` as decimal string IDs for loaded Zois.
 Include the initiator in the roster. Optional `bindings` pin named roles and
-`furniture_id` selects supported furniture. For a sofa, also pass the
+`furniture_id` selects supported furniture. A [shower booth](furniture.md#shower-booths)
+uses just this ID and reserves the whole booth. For a sofa, also pass the
 `furniture_pair_id` returned by `find_furniture` to choose an exact adjacent
 pair. Without it, the first available pair ID alphabetically is selected.
 Preflight and discovery do not reserve the pair; startup rechecks its seats.
