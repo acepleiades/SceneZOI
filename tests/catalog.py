@@ -85,6 +85,16 @@ class FrameworkCatalogTests(unittest.TestCase):
   with self.assertRaises(ValueError):compile_packs([self.pack])
 
  def setUp(self):self.pack=standing_pack()
+ def test_outfit_swimwear_exception(self):
+  node=self.pack['nodes'][0]
+  directive={'remove_slots':['Full','Top','Bottom']}
+  node['outfits']={'female':directive}
+  for value in (True,False):
+   directive['preserve_swimwear']=value
+   self.assertEqual(compile_packs([self.pack])['nodes'][node['id']]['outfits'],node['outfits'])
+  for invalid in (None,1,'true',[]):
+   directive['preserve_swimwear']=invalid
+   with self.assertRaisesRegex(ValueError,'preserve_swimwear'):compile_packs([self.pack])
  def test_appearance_variants_and_role_defaults(self):
   import appearance_data
   body={'schema_version':1,'id':'example.body','body':'female','mesh':'/Example/Body.Body'}
@@ -113,7 +123,9 @@ class FrameworkCatalogTests(unittest.TestCase):
   self.assertFalse(result['nodes']['scenezoi.standing_idle']['navigation'])
   self.assertNotIn('HZoi',json.dumps(result))
   inventory=json.loads((ROOT/'asset-inventory.json').read_text(encoding='utf-8'))['plugins']['SceneZOI_93C44199']
-  self.assertEqual(len(inventory),10)
+  self.assertEqual(len(inventory),12)
+  for side in ('F','M'):
+   self.assertIn(f'SceneZOI/Animations/SceneZOI_Shower_idle_{side}.uasset',inventory)
   self.assertIn('Compatibility/StockCoveragePatch.uasset',inventory)
   self.assertIn('Compatibility/ZoiBitsMaleCoveragePatch.uasset',inventory)
   self.assertIn('Compatibility/ZoiBitsMaleSectionBlend.uasset',inventory)
@@ -121,7 +133,7 @@ class FrameworkCatalogTests(unittest.TestCase):
   for rel in inventory:
    if rel.startswith('Compatibility/'):
     self.assertTrue((ROOT/'modkit/SceneZOI_93C44199/Content'/rel).is_file(),rel)
-  self.assertEqual(len(json.loads((ROOT/'imports.json').read_text(encoding='utf-8'))),6)
+  self.assertEqual(len(json.loads((ROOT/'imports.json').read_text(encoding='utf-8'))),8)
  def test_starting_hub_requires_boolean(self):
   self.pack['nodes'][0]['starting_hub']='true'
   with self.assertRaises(ValueError):compile_packs([self.pack])

@@ -7,12 +7,12 @@ function M.actor(id)
  local manager=inzoi.UB1System.Get().ManagerMap:Find(inzoi.EB1ManagerType.Entity)
  return manager and manager.GameObjectMap:Find(entity(id))
 end
-function M.profile(id)
+function M.profile(id,background)
  local actor=M.actor(id);if not actor then return end
  local p=(require('SceneZOI.Catalog').get_snapshot().furniture or {}).objects
  local declared=p and p[tostring(actor.ObjectDataTableId)]
  -- Authored profiles are optional measured corrections, not an admission list.
- return declared or require('SceneZOI.NativeSofas').profile(id,actor),actor
+ return declared or require('SceneZOI.NativeSofas').profile(id,actor,background),actor
 end
 -- Search uses recent B2 status as a hint. Only acquire reserves the object.
 function M.available(id,pair_id,allowed_ids)
@@ -68,7 +68,7 @@ function M.reply(actor,content)
  end
  require('SceneZOI.Runtime').furniture_reply(actor,f)
 end
--- Profiles belong to an immutable catalog or native sofa discovery result.
+-- Profiles belong to an immutable catalog or native discovery result.
 -- A refresh replaces the table. Keep no strong references to retired profiles.
 local sofa_packets=setmetatable({}, {__mode="k"})
 local function status_profile(profile)
@@ -81,26 +81,26 @@ local function status_profile(profile)
  return packet
 end
 function M.tick(dt,actor)
- local native_sofas=require('SceneZOI.NativeSofas')
- if actor then native_sofas.tick()end
+ local discovery=require('SceneZOI.NativeSofas')
+ if actor then discovery.tick()end
  M.elapsed=M.elapsed+dt;if M.elapsed<.5 or not actor then return end;M.elapsed=0
  local profiles=require('SceneZOI.Catalog').get_snapshot().furniture
  if not profiles then return end
  local manager=inzoi.UB1System.Get().ManagerMap:Find(inzoi.EB1ManagerType.Entity)
  if not manager then return end
- local alive={};local discover=native_sofas.scan_due();local candidates={}
+ local alive={};local discover=discovery.scan_due();local candidates={}
  for key,obj in pairs(manager.GameObjectMap:ToTable())do
   local id=tostring(key.Value);alive[id]=true
   local declared=profiles.objects[tostring(obj.ObjectDataTableId)]
-  local profile=declared or native_sofas.peek(id,obj)
+  local profile=declared or discovery.peek(id,obj)
   if discover and not declared then candidates[#candidates+1]={id=id,actor=obj}end
   if profile then
    require('SceneZOI.SimulationRoute').send(actor,'SceneZOI.Furniture',P.pack('status',tostring(key.Value),'status',
     status_profile(profile)))
   end
  end
- if discover then native_sofas.begin_scan(candidates)end
- native_sofas.prune(alive)
+ if discover then discovery.begin_scan(candidates)end
+ discovery.prune(alive)
 end
 function M.prepare(id,node,pair_id)
  local profile,actor=M.profile(id)
@@ -116,7 +116,7 @@ function M.prepare(id,node,pair_id)
   spots=Pairs.spots(profile,pair)
   for _,axis in ipairs({'x','y','z'})do o[axis]=(o[axis]or 0)+(spots[1].offset_cm[axis]+spots[2].offset_cm[axis])*.5 end
   facing=facing+spots[1].yaw_degrees
- else assert(not pair_id,'A bed does not have sitting pairs')end
+ else assert(not pair_id,'This furniture does not have sitting pairs')end
  -- Align the authored support plane to the profile's surface in object space.
  local point=UE.UKismetMathLibrary.TransformLocation(transform,UE.FVector(o.x or 0,o.y or 0,(o.z or 0)+profile.surface_height_cm-node.furniture.surface_height_cm))
  local rotation=actor:K2_GetActorRotation()
@@ -133,7 +133,7 @@ function M.prepare(id,node,pair_id)
   selected_pair_id=pair and pair.id,spot_ids=pair and V.copy(pair.spots),slots=pair and slots}
 end
 function M.valid(f)
- local actor=M.actor(f.id);if not actor then return false end
+ local actor=M.actor(f.id);if not actor then return false,'furniture_unloaded'end
  local p=actor:K2_GetActorLocation();local r=actor:K2_GetActorRotation();local transform=actor:GetTransform();local s=transform.Scale3D
  local detail=string.format('bed=%s position=%.4f,%.4f,%.4f original=%.4f,%.4f,%.4f yaw=%.4f original_yaw=%.4f pitch=%.4f roll=%.4f scale=%.4f,%.4f,%.4f',f.id,p.X,p.Y,p.Z,f.original.X,f.original.Y,f.original.Z,r.Yaw,f.yaw,r.Pitch,r.Roll,s.X,s.Y,s.Z)
  -- Keep the same upright requirement after entry that prepare enforces.
@@ -149,7 +149,7 @@ function M.find(args,actors,data)
  local function add_object(id,obj)
   local point=obj:K2_GetActorLocation();local distance=math.sqrt((point.X-origin.X)^2+(point.Y-origin.Y)^2+(point.Z-origin.Z)^2)/100
   if distance<=radius then
-   local profile=M.profile(id)
+   local profile=M.profile(id,args.furniture_id==nil)
    if profile and(not node or require('SceneZOI.FurnitureData').compatible(node,profile))then
     local status=M.status[id];local fresh=status and os.time()-status.time<=3
     local candidates=profile.seat_pairs or {false}

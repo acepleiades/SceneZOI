@@ -101,7 +101,7 @@ end
 ```
 
 SceneZOI Pregnancy uses the standard action and task for this check. Standing,
-bed and sofa scenes can all qualify. Pack authors can use the directed
+bed, sofa and shower scenes can all qualify. Pack authors can use the directed
 `vaginal_sex` action and an Excitement task that reports an orgasm, with no
 extra finish metadata. The example finds a candidate. Pregnancy also checks
 the native pair, encounter origin and committed protection state before rolling.

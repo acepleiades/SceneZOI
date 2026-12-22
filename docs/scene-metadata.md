@@ -306,6 +306,7 @@ traces the two directed hugs and separate scene/role scopes.
 | Framework standing hub; HZoi standing idle | affectionate, standing, eye_contact | Both standing and mutually hugging. Female leans against male, right hand on his chest and left hand on his lower back. He holds her lower back. |
 | Sofa hub and HZoi sofa idle | affectionate, sitting, eye_contact | The female role rests both hands just above the knees. One `holding_thigh` entry has `female` as both actor and target. |
 | Both bed hubs and HZoi bed idles | affectionate, lying | The pair hug. He holds her lower back (`holding_waist`) and she rests her hand on his chest (`holding_chest`). |
+| [Shower hub](furniture.md#shower-booths) | affectionate, standing, eye_contact | The pair hug. He holds her waist (`holding_waist`) and she rests both hands on his chest (`holding_chest`). Each hold covers both hands. |
 | HZoi standing handjob | standing, eye_contact, intimate | Female eager/devoted presentation; female-to-male handjob; mutual hugs and waist holding. |
 | HZoi standing/kneeling fellatio | eye_contact | Male standing upright and pleased, female kneeling and looking up. The male rests his left hand on his own thigh. |
 | HZoi standing rear | standing | Female facing away and bent forward; male behind her, performing vaginal penetration and holding her waist and wrist. |

@@ -429,7 +429,7 @@ in the code that accepts the click. If the game has no tooltip for a mood,
 you can supply a fallback in `data.mood_tooltip` with its own `label` and
 `translations`. The declaration styles the row during
 the shared menu pass. Your add-on still handles invitations, eligibility
-and gameplay outcomes. HZoi Gameplay uses this for its bed, sofa, ground and
+and gameplay outcomes. HZoi Gameplay uses this for its bed, sofa, shower booth, ground and
 Romance menu options. Its walkthrough shows the SceneZOI participant picker handoff and
 where to recheck the chosen partner and seat pair.
 [Menus and venue checks in HZoi Gameplay](https://github.com/acepleiades/HZoi-Gameplay/blob/main/docs/gameplay-authoring.md#add-the-interaction-and-get-an-answer)

@@ -97,9 +97,9 @@ Any eligible loop may declare `starting_hub: true`, separately from its navigati
 using appearance body and optional body-age/growth requirements, then selects an
 eligible start uniformly. Roles are independent of body type and control status.
 
-All six bundled hubs use `body_age: "Adult"`. Two are solo standing idles.
-Four have one male and one female role for standing, single beds, queen beds
-and sofas. Character entry selects ground scenes. Furniture entry selects
+All seven bundled hubs use `body_age: "Adult"`. Two are solo standing idles.
+Five have one male and one female role for standing, single beds, queen beds,
+sofas and shower booths. Character entry selects ground scenes. Furniture entry selects
 scenes with a matching profile.
 The manual picker supports one to three Zois with compatible authored data. The
 add-on API supports larger fixed rosters. No match shows

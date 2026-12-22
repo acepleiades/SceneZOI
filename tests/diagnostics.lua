@@ -92,6 +92,11 @@ local recovered = read_history()
 assert(#recovered == 4 and recovered[2] == initial[2])
 includes(recovered[4], "event=start_requested", "scene_id=test.retry")
 
+diagnostics.session({id = "session.unload"}, "session_ended", "participant_unloaded",
+    {unload_detail = "inZOI unloaded Zoi 3. This can happen when the controlled Zoi is far away."})
+diagnostics.flush()
+includes(read_history()[5], "code=participant_unloaded", "unload_detail='inZOI unloaded Zoi 3.", "far away.'")
+
 for i = 1, 300 do diagnostics.record("start_rejected", {sequence = i}) end
 diagnostics.flush()
 rows = read_history()

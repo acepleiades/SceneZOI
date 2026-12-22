@@ -24,7 +24,7 @@ SceneZOI is a free, open-source animation framework for **inZOI**. It keeps Zois
 
 **Try first-person view** in a solo or group scene. Click the **eye icon** above the scene panel, then right-click and drag or use the right stick to look around. Click the eye again to return to your previous view. [Camera controls and sensitivity](docs/playing.md#first-person-view)
 
-SceneZOI runs on its own. It includes two solo idles and paired starting scenes for standing, single beds, double beds and sofas. Animation packs add choices to those menus. [Why some scene choices are missing](docs/playing.md#why-is-a-scene-missing)
+SceneZOI runs on its own. It includes two solo idles and paired starting scenes for standing, single beds, double beds, sofas and [shower booths](docs/furniture.md#shower-booths). Animation packs add choices to those menus. [Why some scene choices are missing](docs/playing.md#why-is-a-scene-missing)
 
 **Hand Placement** adjusts supported holds to fit different body shapes and outfits. It's on by default. Open the cog to [adjust clearance or turn it off](docs/settings.md#hand-placement). If you make animations, [declare each hold in your scene](docs/authoring.md#hand-placement) so SceneZOI can adjust it.
 

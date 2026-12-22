@@ -18,6 +18,11 @@ local ground=F.prepare('50',{furniture={kind='bed.single',surface_height_cm=0}})
 assert(ground.anchor.Translation.Z==305,'Ground-authored clips use the profile height directly')
 assert(f.anchor.Scale3D.X==1 and F.valid(f));assert(f.original~=location,'Restoration/validation snapshot must hold plain independent coordinates')
 location.X=location.X+1;assert(not F.valid(f));location.X=location.X-1;assert(F.valid(f))
+local loaded=actor
+actor=nil
+local present,cause=F.valid(f)
+assert(not present and cause=='furniture_unloaded')
+actor=loaded
 -- The held target must remain upright as well as stay in place. This is
 -- shared by whole-bed and sofa placements, independent of slot reservations.
 rotation.Yaw=91;assert(not F.valid(f));rotation.Yaw=90
@@ -33,4 +38,12 @@ assert(not F.valid(f),'A deleted or streamed-out target cannot remain valid')
 F.actor=find_actor;assert(F.valid(f),'The original unchanged target remains usable')
 scale.X=2;assert(not pcall(F.prepare,'50',{furniture={kind='bed.single',surface_height_cm=45}}));scale.X=1
 rotation.Pitch=10;assert(not pcall(F.prepare,'50',{furniture={kind='bed.single',surface_height_cm=45}}))
+rotation.Pitch=0
+profile={id='scenezoi.shower.native.50',kind='shower.booth',surface_height_cm=5.08}
+local booth=F.prepare('50',{furniture={kind='shower.booth',surface_height_cm=5.08}})
+assert(booth.anchor.Translation.X==location.X and booth.anchor.Translation.Y==location.Y and booth.anchor.Translation.Z==location.Z,
+ 'An authored tray height cancels the matching support height. Keep the center, not the entrance')
+assert(math.abs(booth.anchor.Rotation.Z-math.sqrt(.5))<1e-9 and math.abs(booth.anchor.Rotation.W-math.sqrt(.5))<1e-9)
+assert(not booth.selected_pair_id and not booth.spot_ids and not booth.slots)
+assert(not pcall(F.prepare,'50',{furniture={kind='shower.booth',surface_height_cm=5.08}},'seats_1_2'))
 print('Furniture placement passed: reflected default construction, explicit quaternion/translation/scale, realistic world coordinates, rotated offsets, low-bed height correction and independent numeric snapshot.')

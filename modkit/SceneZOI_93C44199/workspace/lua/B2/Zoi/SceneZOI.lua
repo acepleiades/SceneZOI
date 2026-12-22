@@ -576,7 +576,11 @@ local function advance_prepare(self, owner, first_commit, paused, source)
     -- Retries reconcile the current layer, including later manual changes.
     -- Only a new revision may reassert the node's original removals.
     local directive = lease.directive_revision ~= lease.revision and lease.node.outfits and lease.node.outfits[lease.role]
-    Outfit.apply(owner, lease, directive and directive.remove_slots or {})
+    local slots = directive and directive.remove_slots or {}
+    if directive and directive.preserve_swimwear then
+        slots = Wardrobe.except_swimwear(lease, slots, lease.node.swimwear)
+    end
+    Outfit.apply(owner, lease, slots)
     lease.directive_revision = lease.revision
     lease.ready = true
     reply_ready(owner, lease)

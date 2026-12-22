@@ -1,4 +1,4 @@
--- Beds reserve a whole surface; sofas hold only an authored pair of physical spots.
+-- Beds and showers reserve the whole object. Sofas hold an authored pair of seats.
 local P=require('SceneZOI.Protocol')
 local Json=require('SceneZOI.Json')
 local Pairs=require('SceneZOI.FurniturePairs')
@@ -73,7 +73,7 @@ end
 local function clear_restriction(bed,owner,l)
  local o=object(bed);if not o then return false end
  local s=assert(slot(o),'Furniture has no native interaction slots')
- if l and l.pair_id then
+ if l and (l.pair_id or l.target_slots) then
   local expected={};for _,row in ipairs(l.slots)do expected[key(row.component_name,row.slot_name)]=true end
   -- Native removal is owner-wide. Prove it cannot erase an unrecorded
   -- restriction for this owner; other owners and other reasons survive.
@@ -111,6 +111,13 @@ local function vacancy(states)
  return true
 end
 local function validate_native_layout(o,profile)
+ local shower_id=profile.id:match('^scenezoi%.shower%.native%.(%d+)$')
+ if shower_id then
+  assert(shower_id==id(o:GetEntityId())and profile.kind=='shower.booth','Automatic shower identity changed')
+  local row=o:GetObjectTableRow()
+  assert(o:HasObjectTag('ShowerBooth')or(row and(tostring(row.FilterCategory)=='ShowerBooth'or tostring(row.ObjectCategory)=='ShowerBooth')),'Object is no longer a shower booth')
+  return
+ end
  local native_id=profile.id:match('^scenezoi%.sofa%.native%.(%d+)$')
  if native_id then
   assert(native_id==id(o:GetEntityId())and profile.kind=='sofa.pair','Automatic sofa identity changed')
@@ -334,12 +341,14 @@ local function allowed_participants(encoded,who)
  end
  assert(allowed[who],'Furniture owner is not a scene participant');return allowed
 end
-local function held_pair_error(l)
+local function held_slots_error(l)
  local o=object(l.bed);if not o then return 'furniture_unloaded'end
  local s=slot(o);if not s then return 'native_slots_missing'end
  -- A mod can rebuild its slots without moving the furniture actor. Keep the
  -- captured automatic layout valid as well as checking ordinary occupancy.
- if l.profile and not pcall(validate_native_layout,o,l.profile)then return 'native_sofa_layout_changed'end
+ if l.profile and not pcall(validate_native_layout,o,l.profile)then
+  return l.pair_id and'native_sofa_layout_changed'or'native_shower_layout_changed'
+ end
  local wanted,states={},{}
  for _,row in ipairs(l.target_slots)do wanted[key(row.component_name,row.slot_name)]=row end
  for _,state in ipairs(s.SlotStateInfos)do
@@ -363,9 +372,10 @@ local function held_pair_error(l)
  end
 end
 local function acknowledge_held(owner,l,why)
- if l.pair_id then
+ if l.target_slots then
   -- A Lua lease alone cannot prove that the native reservation still exists.
-  local lost,row=held_pair_error(l)
+  local lost,row=held_slots_error(l)
+  if lost and not l.pair_id then lost=lost:gsub('^native_pair_','native_shower_')end
   if lost then
    l.releasing=true
    if row then l.component=row.component_name;l.slot=row.slot_name end
@@ -378,6 +388,12 @@ local function acknowledge_held(owner,l,why)
   end
  end
  reply(owner,l.token,l.bed,'held',why,l)
+end
+-- A shower's entrance slot can be named arbitrarily. Check its native type
+-- before claiming it, leaving audio, water and object slots untouched.
+local function shower_slot(s,state,param)
+ local found=s:FindSlotStateInfoBySlotParam(inzoi.EB1SlotType.Interaction,param)
+ return found and rowkey(found)==rowkey(state)
 end
 ---@param owner FB2Character
 function M.message(owner,content)
@@ -440,18 +456,28 @@ function M.message(owner,content)
   advance_pair(owner,tentative);return
  end
  if conflicts(bed)or o:IsInUse()then reply(owner,token,bed,'busy','native_occupied');return end
+ local shower=profile.kind=='shower.booth'
+ if shower and next(owned_restrictions(s,who))then reply(owner,token,bed,'busy','native_occupied');return end
  local tentative={key=bed,bed=bed,token=token,owner=who,time=os.time(),acquired=false,acquiring=true};M.leases[bed]=tentative
  for _,state in ipairs(s.SlotStateInfos)do
   local name=tostring(state.ComponentName):lower()
-  if not name:find('youth',1,true)and not name:find('reform',1,true)and not name:find('fx',1,true)and not state.Blocked then
+  if not state.Blocked and(shower or(not name:find('youth',1,true)and not name:find('reform',1,true)and not name:find('fx',1,true)))then
    local param=inzoi.FB2TargetSlotParam();param.ComponentName=state.ComponentName;param.SlotName=state.SlotName
    param.OccupyEntityId=owner:GetEntityId();param.OccupyingReason=inzoi.EB1SlotOccupyingReason.Restricted
-   param.bCheckCanMove=false;param.bCheckOwnershipSlot=false;tentative.acquired=true
-   if s:TryOccupySlot(inzoi.EB1SlotType.Interaction,param)then
-    tentative.component=tostring(state.ComponentName):gsub('[^%w_.:+%-]','_');tentative.slot=tostring(state.SlotName):gsub('[^%w_.:+%-]','_')
-    tentative.acquiring=nil;reply(owner,token,bed,'held','native_slot_reserved',tentative);return
+   param.bCheckCanMove=false;param.bCheckOwnershipSlot=false
+   if not shower or shower_slot(s,state,param)then
+    if shower then
+     tentative.profile=profile
+     tentative.slots={{component_name=tostring(state.ComponentName),slot_name=tostring(state.SlotName)}}
+     tentative.target_slots=tentative.slots
+    end
+    tentative.acquired=true
+    if s:TryOccupySlot(inzoi.EB1SlotType.Interaction,param)then
+     tentative.component=tostring(state.ComponentName):gsub('[^%w_.:+%-]','_');tentative.slot=tostring(state.SlotName):gsub('[^%w_.:+%-]','_')
+     tentative.acquiring=nil;acknowledge_held(owner,tentative,'native_slot_reserved');return
+    end
+    tentative.acquired=false
    end
-   tentative.acquired=false
   end
  end
  M.leases[bed]=nil;reply(owner,token,bed,'busy','no_slot_available')

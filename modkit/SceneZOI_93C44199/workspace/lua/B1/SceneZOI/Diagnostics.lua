@@ -142,12 +142,14 @@ local function check_handoffs(unloading)
             watch.ui_boot = identifier(reply[4])
         end
         local status = watch.ui_status
-        if unloading or watch.polls >= 5 or (status and status ~= "written" and status ~= "state_read_failed") then
+        local waiting = status == "watching_selection" or status == "state_read_failed" or
+            status == "catalog_limited" or status == "possession_limited"
+        if unloading or watch.polls >= 5 or (status and status ~= "written" and not waiting) then
             picker_handoffs[token] = nil
             watch.picker_id = token
             watch.code = unloading and "runtime_unloaded" or status == "written" and "start_unobserved"
                 or status or "no_ui_report"
-            if not status or status == "state_read_failed" then
+            if not status or waiting then
                 local request = mailbox("selection_request")
                 watch.request_picker_id = request and identifier(request[1])
                 watch.request_action = request and identifier(request[2])
@@ -325,7 +327,7 @@ function M.session(snapshot, name, code, context)
             post_completion_stay_seconds = plan.post_completion_stay_seconds},
         task_id = task.id or task.task_id, completed_by = snapshot.participant_id, completion_index = task.completion_index,
         route_target = route.target_node_id or route.target, integration = snapshot.integration,
-        stop_reason = facts.stop_reason, stop_origin = facts.stop_origin,
+        stop_reason = facts.stop_reason, stop_origin = facts.stop_origin, unload_detail = context.unload_detail,
         playing_seconds = facts.playing_seconds, cleanup_code = facts.cleanup_code, cleanup_complete = facts.cleanup_complete})
 end
 

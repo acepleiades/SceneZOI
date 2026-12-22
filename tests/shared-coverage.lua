@@ -63,6 +63,34 @@ local function after(slot,asset,enabled)
  return Body.after_outfit(owner,{piece=piece,enabled=enabled and '1' or '0'},profile.id)
 end
 
+-- The stock men's swim trunks use Full and a zero mask. This also
+-- applies when a player toggles them during an unrelated scene.
+local trunks='M_Swim002_001'
+owner.original_outfit_metadata.Full={asset=trunks,flags=0,mesh_id=trunks}
+assert(after('Full',trunks,true)==true)
+garments.Full={GarmentId=trunks,BodyFlags=0}
+assert(Body.attachment_covered(actor,profile.id) and not Body.covered(actor,profile.id))
+assert(not Body.attachment_covered(actor,'designer.region'))
+assert(after('Full',trunks,false)==false)
+assert(after('Bottom','trousers',false)==true)
+garments.Full=nil
+local baseQuery,reads=inzoi.cli.execute,0
+inzoi.cli.execute=function(cmd)
+ if cmd:find('alias=GarmentBottom row="custom_suit"',1,true) then
+  reads=reads+1
+  return true,'',J.encode({subCategories={'Swimsuit'},outfitCategoryTags={'Summer','Swimwear'}})
+ end
+ return baseQuery(cmd)
+end
+garments.Bottom={GarmentId='custom_suit',BodyFlags=0}
+for i=1,50 do assert(Body.attachment_covered(actor,profile.id)) end
+assert(reads==1)
+garments.Bottom=nil
+garments.InnerTop={GarmentId='M_Swim001_001',BodyFlags=0}
+assert(not Body.attachment_covered(actor,profile.id))
+garments.InnerTop=nil
+inzoi.cli.execute=baseQuery
+
 garments.Bottom={GarmentId='trousers',BodyFlags=1<<17}
 garments.InnerUnder=real
 local hidden,flags=after('Bottom','trousers',false)

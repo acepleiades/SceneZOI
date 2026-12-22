@@ -68,6 +68,18 @@ M.tick({},true)
 
 -- Add-ons opt in with their own object trigger and use the framework's profile.
 local addonMarker = '_UIMod_MyGameplay_12345678/furniture~scenezoi_furniture'
+-- A GENERAL shower hub can be launched even while the existing bed/sofa
+-- add-on has no compatible interaction for it.
+local showerDebug=entry('_UIMod_SceneZOI_93C44199/scenezoi-starter~scenezoi_furniture',32)
+local showerExtra=entry(addonMarker,32)
+local booth={kind='shower.booth'}
+package.loaded['SceneZOI.Furniture']={tick=function()end,pickable=function()return booth end,profile=function()return booth end}
+package.loaded['SceneZOI.Catalog']={get_snapshot=function()return {nodes={shower={starting_hub=true,furniture=booth}}}end}
+debug_start=true;object_rows={showerDebug,showerExtra}
+assert(M.tick({['2']={}},true)and showerDebug.visibility==0 and showerExtra.visibility==1)
+debug_start=false
+assert(M.tick({['2']={}},true)and showerDebug.visibility==1)
+M.stop()
 local queen, single, sofa = entry(addonMarker, 40), entry(addonMarker, 41), entry(addonMarker, 42)
 sofa.SizeBox_Tag=entry('MOD',1)
 sofa.BW_Image_Modkit=entry('ModKit',1);sofa.BW_Image_Modkit.visibility=2

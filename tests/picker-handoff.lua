@@ -41,6 +41,15 @@ reply=nil
 for i=1,4 do D.tick(1) end
 assert(row("missing"):find("code=no_ui_report"))
 assert(row("missing"):find("request_picker_id=next") and row("missing"):find("state_picker_id=next"))
+select("limited")
+reply="SZ2|limited|catalog_limited|none|ui.123"
+D.tick(1)
+assert(not row("limited"),"A retry in progress is not a failure")
+D.record("start_requested",{picker_id="limited"})
+select("stalled")
+reply="SZ2|stalled|watching_selection|none|ui.123"
+for i=1,5 do D.tick(1) end
+assert(not row("limited") and row("stalled"):find("code=watching_selection") and row("stalled"):find("selection_status=selected"))
 select("delayed")
 reply="SZ2|delayed|written|none|ui.123"
 D.tick(1)

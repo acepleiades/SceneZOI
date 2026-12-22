@@ -23,7 +23,9 @@ function M.bind(current)
     for role, participant in pairs(current.bindings) do
         participant.role = role
         local directive = current.node.outfits and current.node.outfits[role]
-        participant.removed_slots = OutfitState.merge(participant.removed_slots, directive and directive.remove_slots)
+        -- A participant's resolved inventory may have arrived before the last Ready.
+        participant.removed_slots = OutfitState.merge(participant.removed_slots,
+            directive and not directive.preserve_swimwear and directive.remove_slots)
     end
 end
 

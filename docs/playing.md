@@ -46,6 +46,11 @@ SceneZOI checks for a matching scene when you confirm. On a sofa you
 may then get a choice of adjacent seats. If someone becomes unavailable
 while you choose, reopen the picker to refresh the list and try again.
 
+**Shower booths.** Choose manual start on an available booth and pick two
+compatible Zois. The water runs while they stand together. They keep their
+swimwear and accessories. If they have no swimwear on, the base game shows
+its usual underwear. Exit stops the water and restores their outfits.
+
 Animation packs can add choices to the built-in solo and paired idle hubs. What you see depends on which packs are installed, which Zois you chose, and where the scene is taking place. For example, a bed scene needs a supported bed and clips made for that placement.
 
 If you have an idea for how scenes should fit into the game, you can
@@ -58,8 +63,8 @@ If you have an idea for how scenes should fit into the game, you can
   to use the picker.
 - **No scenes match at this spot.** The built-in paired starts need one male
   and one female appearance body, both using the Adult rig. A different
-  pairing or a trio needs a pack with a matching starting scene. A bed or
-  sofa also needs to be supported and available.
+  pairing or a trio needs a pack with a matching starting scene. A bed,
+  sofa or shower booth also needs to be supported and available.
 - **The idle works, but a button is missing.** A pack can limit a scene to
   specific life stages. A gameplay mod can also limit the session. For a group
   to enter a Suggestive or Explicit scene, every pair must pass inZOI's
@@ -74,7 +79,7 @@ If you have an idea for how scenes should fit into the game, you can
 ## During a session
 
 - Use the scene panel to pick another scene, adjust playback speed, or select **Exit** to end the session. Pausing inZOI pauses playback. If an add-on started the session with **Auto-mode**, turn it off to take manual control when the add-on permits it.
-- You can switch to a free Zoi and start a second household session. Switch back to a participant to see the first session’s panel and use **Exit**.
+- You can switch to a free Zoi and start a second household session. Switch back to a participant to see the first session’s panel and use **Exit**. If you move far enough away for inZOI to unload a participant or the furniture in use, the session ends quietly.
 - While you control a participant, moving the cursor over a Zoi, object or piece of furniture leaves the view clear of outlines and names. Clicks still open the usual menus. Hover feedback returns when you switch to a free Zoi or exit the session.
 - Click the **eye** for [first-person view](#first-person-view). The **cog** opens [Scene Settings](settings.md) for camera sensitivity, audio, task progress and manual start.
 - [Hand Placement](settings.md#hand-placement) helps hands rest closer to different body shapes in scenes that declare supported holds. It's on by default. Open the **cog** to adjust the gap for skin and clothing or switch back to the original animation.

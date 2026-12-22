@@ -170,7 +170,9 @@ def compile_packs(packs, link=True):
             outfits = node.get('outfits', {})
             fields(outfits, participants.keys(), [])
             for instruction in outfits.values():
-                fields(instruction, ['remove_slots'], ['remove_slots'])
+                fields(instruction, ['remove_slots', 'preserve_swimwear'], ['remove_slots'])
+                check(isinstance(instruction.get('preserve_swimwear', False), bool),
+                      'preserve_swimwear must be a boolean')
                 slots = instruction['remove_slots']
                 check(isinstance(slots, list) and all(isinstance(x, str) for x in slots), 'Invalid outfit slot array')
                 check(len(slots) == len(set(slots)) and set(slots) <= SLOTS, 'Unsupported or duplicate outfit slots')

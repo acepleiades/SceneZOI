@@ -2,6 +2,7 @@
 local M = {}
 local Profiles=require("SceneZOI.Profiles")
 local ClothingCoverage=require("SceneZOI.ClothingCoverage")
+local Garments=require("SceneZOI.ContactGarments")
 local Diagnostics=require("SceneZOI.Diagnostics")
 local unavailable_sources={}
 local MALE_CROTCH_PROFILE="scenezoi.male_crotch"
@@ -74,7 +75,7 @@ function M.attachment_covered(actor, profile_id)
     local garments = resolved_garments(actor)
     local covered, flags = resolved_coverage(garments, Profiles.body(profile_id))
     if covered or profile_id ~= MALE_CROTCH_PROFILE then return covered, flags end
-    return underwear_covers(underwear_mesh(garments.InnerUnder)) == true, flags
+    return Garments.swim_bottom_worn(garments) or underwear_covers(underwear_mesh(garments.InnerUnder)) == true, flags
 end
 
 -- Predict only from the captured starting piece and current resolved garments.
@@ -87,11 +88,13 @@ function M.after_outfit(owner, change, profile)
     if piece.kind ~= "garment" then return M.attachment_covered(owner.actor, profile_id) end
     local garments = resolved_garments(owner.actor)
     local replacement = 0
+    local replacement_swim = false
     local underwear = piece.key ~= "InnerUnder" and underwear_mesh(garments.InnerUnder) or nil
     if change.enabled == "1" then
         local original = owner.original_outfit_metadata and owner.original_outfit_metadata[piece.key]
         if not original or original.asset ~= piece.asset or type(original.flags) ~= "number" then return nil end
         replacement = original.flags
+        replacement_swim = Garments.swim_bottom(piece.key, original.asset, original.mesh_id)
         if piece.key == "InnerUnder" then
             underwear = original.mesh_id
             if not underwear or underwear == "" or underwear == "None" then underwear = original.asset end
@@ -103,6 +106,7 @@ function M.after_outfit(owner, change, profile)
     end
     local covered, mask = coverage(flags,profile)
     if covered or profile_id ~= MALE_CROTCH_PROFILE then return covered, mask end
+    if replacement_swim or Garments.swim_bottom_worn(garments, piece.key) then return true, mask end
     return underwear_covers(underwear), mask
 end
 

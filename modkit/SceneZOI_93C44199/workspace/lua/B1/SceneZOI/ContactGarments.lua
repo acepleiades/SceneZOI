@@ -18,15 +18,22 @@ local function bits(n)
 end
 
 local function swimStyle(style)
-    return style == 7 or tostring(style):lower():match("swimwear$") ~= nil
+    local name = tostring(style):lower()
+    return name == "7" or name == "swimwear" or name:match("[.:]swimwear$") ~= nil
 end
+
+-- Use clothing categories, not a user's garment name or a whole outfit's
+-- occasion. An everyday shirt can be layered over an actual swimsuit.
+local SWIM = {swimsuit=true, swimwear=true, bikini=true, rashguard=true,
+              wetsuit=true, swimtrunks=true, swimshorts=true}
 
 -- Look at category names, not a list of catalog items. IDs often contain
 -- generic family names too. A generic dress is open below its waistband,
 -- whereas a jumpsuit/legging covers each leg separately.
 local function family(value)
-    local key = tostring(value or ""):lower():gsub("[^a-z]", "")
-    if key:find("swimsuit") or key:find("swimwear") or key:find("bikini")
+    local raw = tostring(value or ""):lower()
+    local key = raw:gsub("[^a-z]", "")
+    if raw:find("_swim%d") or key:find("swimsuit") or key:find("swimwear") or key:find("bikini")
        or key:find("rashguard") or key:find("wetsuit") or key:find("legging")
        or key:find("tights") or key:find("skintight") or key:find("compression")
        or key:find("leotard") or key:find("bodysuit") or key:find("underwear")
@@ -36,31 +43,100 @@ local function family(value)
        or key:find("slacks") or key:find("jumpsuit") or key:find("jeans") then return "pants" end
 end
 
-local function catalog(slot, id)
-    local key = slot .. ":" .. id
-    if CACHE[key] ~= nil then return CACHE[key] end
+local function lookup(slot, id)
     local json = require("SceneZOI.Json")
     local ok, _, raw = inzoi.cli.execute("data.table_get alias=Garment" .. slot .. " row=" .. json.encode(id))
     if not ok then return nil end
     local row = json.decode(raw)
-    local category = false
-    for _, field in ipairs({"subCategories","subcategories","tags"}) do
+    local occasions = row.outfitCategoryTags or row.OutfitCategoryTags
+    local category = type(occasions) == "table" and #occasions == 1 and swimStyle(occasions[1]) and "swimwear"
+    for _, field in ipairs({"subCategories","subcategories","SubCategories","tags","Tags"}) do
         local values = row[field]
         if type(values) == "table" then
             for _, value in ipairs(values) do
-                category = family(value) or category
-                if category then break end
+                if SWIM[tostring(value):lower()] then category = "swimwear"; break end
+                category = category or family(value) or false
             end
         end
-        if category then break end
+        if category == "swimwear" then break end
     end
-    local occasions = row.outfitCategoryTags
-    if not category and type(occasions) == "table" and #occasions == 1 and swimStyle(occasions[1]) then
-        category = "thin"
-    end
-    if count >= 256 then CACHE, count = {}, 0 end
-    CACHE[key], count = category, count+1
     return category
+end
+
+-- Body coverage can be evaluated every frame, including for a custom
+-- garment without a catalog row. Cache misses as well as positive matches.
+local function catalog(slot, id)
+    local key = slot .. ":" .. id
+    if CACHE[key] == nil then
+        local ok, kind = pcall(lookup, slot, id)
+        if count >= 256 then CACHE, count = {}, 0 end
+        CACHE[key], count = ok and kind or false, count+1
+    end
+    return CACHE[key]
+end
+
+local function native_swim(value)
+    local key = tostring(value or ""):lower() .. "_"
+    return key:match("^[mw]_swim%d+_") or key:match("^[mw]_[a-z_]+_swim%d+_")
+end
+
+-- Full is also the native slot for men's swim trunks. Some of them
+-- leave every BodyFlags bit clear even while visible.
+local LOWER_SLOTS = {"Full", "Bottom", "InnerUnder"}
+local lower_matches, lower_count = {}, 0
+function M.swim_bottom(slot, id, mesh)
+    if slot ~= "Full" and slot ~= "Bottom" and slot ~= "InnerUnder" then return false end
+    id, mesh = tostring(id or ""), tostring(mesh or "")
+    if (id == "" or id == "None") and (mesh == "" or mesh == "None") then return false end
+    local key = slot .. ":" .. id .. ":" .. mesh
+    if lower_matches[key] == nil then
+        if lower_count >= 256 then lower_matches, lower_count = {}, 0 end
+        lower_count = lower_count + 1
+        lower_matches[key] = native_swim(id) ~= nil or native_swim(mesh) ~= nil or
+            (id ~= "" and id ~= "None" and #id <= 128 and catalog(slot, id) == "swimwear")
+    end
+    return lower_matches[key]
+end
+
+function M.swim_bottom_worn(garments, except)
+    for _, slot in ipairs(LOWER_SLOTS) do
+        local item = garments[slot]
+        if item and slot ~= except and M.swim_bottom(slot, item.GarmentId, item.MeshId) then return true end
+    end
+    return false
+end
+
+-- Table queries are B1-only. Send possible garment IDs, not a decision
+-- about a slot. Task cleanup may reveal a different layer before B2 settles.
+local SUIT_SLOTS = {Top=true, Bottom=true, Full=true, InnerTop=true, InnerUnder=true}
+function M.swimwear(actor, slots)
+    local setting = get(get(actor,"AppearanceComponent"),"AppearanceSetting")
+    if not setting then return end
+    local found, seen = {}, {}
+    local function inspect(style)
+        local garments = get(get(style,"Outfit"),"Garments")
+        if not garments then return end
+        for _, slot in ipairs(slots) do
+            if SUIT_SLOTS[slot] then
+                local garment = garments:Find(slot)
+                local id = garment and tostring(garment.GarmentId or "")
+                if id and id ~= "None" and id:match("%S") and not id:find("%c") and #id <= 128 and not seen[slot..":"..id] then
+                    seen[slot..":"..id] = true
+                    if catalog(slot, id) == "swimwear" then
+                        local list = found[slot] or {}
+                        if #list < 32 then list[#list+1] = id end
+                        found[slot] = list
+                    end
+                end
+            end
+        end
+    end
+    inspect(setting.FinalStyle)
+    if setting.Outfit then
+        inspect(setting.Outfit.BaseStyle)
+        for _, style in ipairs(setting.Outfit.ActiveStyleList or {}) do inspect(style) end
+    end
+    if next(found) then return found end
 end
 
 local function classify(slot, garment, swim)
@@ -69,8 +145,7 @@ local function classify(slot, garment, swim)
     local mesh = tostring(get(garment, "MeshId") or "")
     local kind = family(mesh) or family(id)
     if not kind and id ~= "" and id ~= "None" and #id <= 128 then
-        local ok, metadata = pcall(catalog, slot, id)
-        if ok then kind = metadata end
+        kind = catalog(slot, id)
     end
     if kind then return kind end
     if swim then return "thin" end
@@ -105,7 +180,7 @@ function M.read(actor)
         -- A second, thicker layer still wins through union of the remaining masks.
         if mask ~= 0 and OUTER[slot] then
             local kind = classify(slot, garment, swim)
-            if kind ~= "thin" then
+            if kind ~= "thin" and kind ~= "swimwear" then
                 local overlap = bits(get(garment,"CoveredFlags"))
                 if kind == "skirt" then
                     mask = mask & ~LEGS

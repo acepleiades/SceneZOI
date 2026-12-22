@@ -107,6 +107,20 @@ local function start_bed(sequence)
     return token,scene
 end
 
+-- A release failure following an unload takes precedence on the panel.
+do
+    local failed=start(30,1,2,bed_id)
+    R.furniture_reply(F.actors[1],{failed,bed_id,'held','native_slot_reserved','slot','slot'})
+    R.unregister(F.actors[2])
+    R.furniture_reply(F.actors[1],{failed,bed_id,'released','native_restriction_cleared'})
+    F.reply(failed,1,'released','restore_error')
+    R.flush_notifications()
+    local state=P.unpack(cfg.state)
+    assert(ended[failed].code=='restore_error' and state[3]=='error' and state[4]=='restore_error')
+    R.reply(F.actors[3],P.pack(failed,'released_unloaded','2','simulation_end'))
+    F.add_actor(2)
+end
+
 local owner_unloaded, owner_scene=start_bed(31)
 assert(#focus_as(3)==2,'The player switches to a bystander before streaming the scene out')
 R.unregister(F.actors[1])
@@ -119,6 +133,9 @@ R.flush_notifications()
 assert(not R.snapshot(owner_unloaded) and ended[owner_unloaded].code=='participant_unloaded',
     'Once the remaining partner replies, the nonresponsive bed owner must not force a timeout')
 assert(owner_scene.cleanup_complete==false,'The deferred participant and bed were not yet confirmed restored')
+local replay=P.unpack(cfg.state)
+assert(replay[1]=='ui' and replay[2]=='31' and replay[3]=='idle' and replay[4]=='ok' and replay[5]==nil,
+    'A persistent Start must not replay a background unload as an error')
 assert(not Sessions.holder('1') and not Sessions.furniture_holder(bed_id),'Retirement releases live claims')
 local pending=assert(journal_record(owner_unloaded))
 assert(pending.participants['1'] and not pending.participants['2'])
@@ -149,6 +166,30 @@ end
 assert(#focus_as(2)==2 and Save.overlaps({},bed_id),'Late participant replies leave only the deferred bed')
 R.save_reply(F.actors[1],P.pack(everyone_unloaded,'furniture_recovered'))
 assert(not journal_record(everyone_unloaded))
+
+-- Furniture can stream out first. A change to a still-loaded transform remains an error.
+do
+    local valid=Furniture.valid
+    for index, detail in ipairs({'furniture_unloaded','bed moved'}) do
+        local token,scene=start_bed(33+index)
+        scene.started=true
+        Furniture.valid=function()return false,detail end
+        R.tick(.05)
+        Furniture.valid=valid
+        assert(scene.stopping and scene.stop_reason=='furniture_changed')
+        R.furniture_reply(F.actors[1],{token,bed_id,'released','native_restriction_cleared'})
+        F.reply(token,1,'released')
+        F.reply(token,2,'released')
+        R.flush_notifications()
+        local state=P.unpack(cfg.state)
+        assert(ended[token].code=='furniture_changed')
+        if detail=='furniture_unloaded' then
+            assert(state[3]=='idle' and state[4]=='ok' and cfg.diagnostic:find('unloaded_furniture_50',1,true))
+        else
+            assert(state[3]=='error' and state[4]=='furniture_changed')
+        end
+    end
+end
 
 local reachable_bed, reachable_scene=start_bed(33)
 R.stop('ok',reachable_bed)
@@ -300,6 +341,14 @@ assert(lease_person(host, "9").prepare_attempts == 1)
 F.reply(relay, 8, "released")
 R.flush_notifications()
 assert(ended[relay].code == "participant_unloaded")
+do
+    local state,focus=P.unpack(cfg.state),P.unpack(cfg.focus_session)
+    assert(state[3]=='idle' and state[4]=='ok' and state[5]==nil)
+    assert(focus[2]=='none' and focus[5]=='idle' and focus[6]=='ok' and focus[7]==nil)
+    assert(cfg.diagnostic:find('participant_unloaded',1,true) and cfg.diagnostic:find('unloaded_Zoi_9',1,true))
+    R.tick(.25)
+    assert(P.unpack(cfg.state)[3]=='idle','The cached start must also close quietly')
+end
 print("Participant release causes passed: sender ownership, missing cause, direct report, relay, and public stop codes.")
 
 -- Host attempts are not proof of receipt. Drop one native send while keeping

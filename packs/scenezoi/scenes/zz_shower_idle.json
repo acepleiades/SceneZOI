@@ -1,0 +1,131 @@
+{
+  "id": "scenezoi.shower_idle",
+  "label": "Shower Idle Hub",
+  "kind": "loop",
+  "hub": "shower.booth",
+  "duration": 3,
+  "fps": 60,
+  "tracks": {
+    "male": "/SceneZOI_93C44199/SceneZOI/Animations/SceneZOI_Shower_idle_M.SceneZOI_Shower_idle_M",
+    "female": "/SceneZOI_93C44199/SceneZOI/Animations/SceneZOI_Shower_idle_F.SceneZOI_Shower_idle_F"
+  },
+  "navigation": [],
+  "participants": {
+    "male": {
+      "body": "male",
+      "body_age": "Adult",
+      "is_lovable": true
+    },
+    "female": {
+      "body": "female",
+      "body_age": "Adult",
+      "is_lovable": true
+    }
+  },
+  "anchor_participant": "male",
+  "gaze": {
+    "male": {
+      "participant": "female",
+      "component": "head",
+      "bones": [
+        "FACIAL_L_Eye",
+        "FACIAL_R_Eye"
+      ]
+    },
+    "female": {
+      "participant": "male",
+      "component": "head",
+      "bones": [
+        "FACIAL_L_Eye",
+        "FACIAL_R_Eye"
+      ]
+    }
+  },
+  "expressions": {
+    "male": {
+      "context": "Idle"
+    },
+    "female": {
+      "context": "Idle"
+    }
+  },
+  "starting_hub": true,
+  "tags": [
+    "affectionate",
+    "standing",
+    "eye_contact"
+  ],
+  "participant_tags": {
+    "male": [
+      "standing"
+    ],
+    "female": [
+      "standing",
+      "hand_on_partner_chest"
+    ]
+  },
+  "actions": [
+    {
+      "type": "hug",
+      "actor": "male",
+      "target": "female",
+      "performer": "male"
+    },
+    {
+      "type": "hug",
+      "actor": "female",
+      "target": "male",
+      "performer": "female"
+    },
+    {
+      "type": "holding_waist",
+      "actor": "male",
+      "target": "female",
+      "performer": "male"
+    },
+    {
+      "type": "holding_chest",
+      "actor": "female",
+      "target": "male",
+      "performer": "female"
+    }
+  ],
+  "furniture": {
+    "kind": "shower.booth",
+    "surface_height_cm": 5.08
+  },
+  "outfits": {
+    "male": {
+      "remove_slots": [
+        "Top",
+        "Bottom",
+        "Full",
+        "Jacket",
+        "Shoes",
+        "Socks",
+        "InnerTop",
+        "InnerUnder",
+        "Stockings",
+        "Gloves",
+        "Scarf"
+      ],
+      "preserve_swimwear": true
+    },
+    "female": {
+      "remove_slots": [
+        "Top",
+        "Bottom",
+        "Full",
+        "Jacket",
+        "Shoes",
+        "Socks",
+        "InnerTop",
+        "InnerUnder",
+        "Stockings",
+        "Gloves",
+        "Scarf"
+      ],
+      "preserve_swimwear": true
+    }
+  }
+}

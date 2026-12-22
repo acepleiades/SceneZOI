@@ -14,7 +14,15 @@ local scene=require('SceneZOI.SceneData')
 local native=Json.decode(TEST_SCENE_PACKS).scenezoi
 local ids={};for _,n in ipairs(native.nodes)do ids[n.id]=n;scene.node(n,'scenezoi')end
 assert(ids['scenezoi.bed_single_idle'].duration==4 and ids['scenezoi.bed_queen_idle'].duration==4)
-assert(V.equal(ids['scenezoi.bed_single_idle'].tracks,ids['scenezoi.bed_queen_idle'].tracks));assert(#native.nodes==6)
+assert(V.equal(ids['scenezoi.bed_single_idle'].tracks,ids['scenezoi.bed_queen_idle'].tracks));assert(#native.nodes==7)
+local shower=assert(ids['scenezoi.shower_idle'])
+assert(shower.starting_hub and shower.hub=='shower.booth' and shower.furniture.kind==shower.hub)
+assert(shower.duration==3 and shower.fps==60 and shower.furniture.surface_height_cm==5.08)
+for _,role in ipairs({'female','male'}) do
+ local outfit=shower.outfits[role]
+ assert(outfit.preserve_swimwear and #outfit.remove_slots==11 and not shower.attachments)
+ assert(shower.tracks[role]:find('SceneZOI_Shower_idle_',1,true))
+end
 local sofa=assert(ids['scenezoi.sofa_idle'])
 assert(sofa.starting_hub and sofa.hub=='sofa.pair'and sofa.duration==4 and sofa.fps==60)
 assert(sofa.furniture.kind=='sofa.pair'and sofa.furniture.surface_height_cm==44 and not sofa.outfits)

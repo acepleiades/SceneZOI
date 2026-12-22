@@ -44,3 +44,46 @@ assert(count==1,'Native slot initialization/rebuild invalidates a negative disco
 M.profile=original
 M.prune({});assert(not next(M.cache)and not next(M.models)and not next(M.reported),'Unload drops object wrappers and model caches')
 print('Native sofa discovery passed: semantic tags/category, native-array iteration, posture filtering, cached reads, bounded background work and unload cleanup.')
+
+-- The booth's only Interaction marker is an entrance with no activity tags.
+-- Two DLC booths have no model-specific object tags, only the filter category.
+local rows={
+ DlcOnly={filterCategory='ShowerBooth',objectCategory='None',objectTags={'Shower_Check'},objectSoundNotifyId='CustomSound'},
+ CustomSound={soundNotifyMap={Use='/Custom/Water.Water',open='/Custom/Door.Door'}},
+ Custom={objectTags={'ShowerBooth'}},
+ Bathtub={displayName='Shower Booth',filterCategory='Bathtub',objectTags={'Shower_Check'}},
+ Other={objectCategory='ShowerBooth'}
+}
+local reads={}
+inzoi.EB1SlotType.Fx=3
+inzoi.cli.execute=function(cmd)
+ local model=assert(cmd:match('row="([^"]+)"'))
+ reads[model]=(reads[model]or 0)+1
+ return true,'',J.encode(assert(rows[model]))
+end
+local function fixture(model)
+ local entrance={SlotComponentData={SlotType=1,InteractionSlot={BodyAge=0,EnableOnlyInteractionTags={}}},ComponentName='ArbitraryDoor',SlotName='Access'}
+ local water={SlotComponentData={SlotType=3},ComponentName='ArbitrarySpray',SlotName='Water'}
+ return {ObjectDataTableId=model,RuntimeSlotInfos=native_array({entrance,water})}
+end
+local dlc,other=fixture('DlcOnly'),fixture('Other')
+M.begin_scan({{id='92',actor=dlc}});M.tick()
+local shower=assert(M.peek('92',dlc))
+assert(shower.kind=='shower.booth'and shower.id=='scenezoi.shower.native.92'and shower.surface_height_cm==5.08)
+assert(shower.sitting_spots==nil and shower.offset_cm==nil and not shower.yaw_degrees)
+assert(log[#log].profile_source=='native_shower_booth'and log[#log].code=='automatic_shower_booth')
+for i=1,50 do assert(M.profile('92',dlc)==shower)end
+assert(reads.DlcOnly==1 and M.profile('93',other).kind=='shower.booth')
+assert(not reads.CustomSound and not M.use_sound(other),'Discovery and silent booths need no sound lookup')
+assert(M.use_sound(dlc)=='/Custom/Water.Water'and reads.CustomSound==1 and reads.DlcOnly==1)
+assert(not M.profile('94',fixture('Bathtub')),'Names and broad shower activity tags do not classify a booth')
+local custom=fixture('Custom')
+custom.RuntimeSlotInfos[2]=nil
+M.begin_scan({{id='95',actor=custom}});M.tick()
+assert(not reads.Custom,'No per-model CLI reads on background scans of ordinary props without FX')
+assert(M.profile('95',custom).kind=='shower.booth'and reads.Custom==1,'Direct requests can recognize custom booths without stock FX slots')
+local no_entry=fixture('Other')
+no_entry.RuntimeSlotInfos[1]=no_entry.RuntimeSlotInfos[2]
+assert(not M.profile('96',no_entry),'An FX slot alone cannot reserve a booth')
+M.prune({});assert(not next(M.cache)and not next(M.models)and not next(M.reported))
+print('Native shower discovery passed for category-only, tagged, custom, missing and unrelated fixtures.')

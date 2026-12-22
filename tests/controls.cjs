@@ -96,6 +96,11 @@ const reads=(ui,...keys)=>ui.commands.filter(c=>c.command==='uimod.cfg_load' && 
 async function run(){
   const probe=fixture({controlled:1}), reports=[];
   const pickerEntry={initiator:'1',bindings:{a:'1',b:'2'},picker_id:'pick.1',reportHandoff:(code,id)=>reports.push([code,id])};
+  const changed=fixture({controlled:1});
+  const delayed={...pickerEntry,readPossession:read=>{changed.setControlled(3);return read();}};
+  assert.equal(await changed.start(delayed),false);
+  assert.deepEqual(reports.pop(),['control_changed','3']);
+  assert.equal(writes(changed,'request').length,0);
   probe.setControlled(3);
   assert.equal(await probe.start(pickerEntry),false);
   assert.deepEqual(reports.pop(),['control_changed','3']);

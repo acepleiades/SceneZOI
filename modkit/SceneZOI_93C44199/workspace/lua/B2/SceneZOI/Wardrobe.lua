@@ -16,6 +16,32 @@ function M.garment_id(outfit, slot)
     return garment and identity(garment, "garment")
 end
 
+-- Native garment families include M_Swim001_001 and W_CHY_Swim001_001.
+-- Match the asset family when the catalog is unavailable or the piece
+-- changed during task cleanup. Never classify by CustomGarmentName.
+local function native_swim(value)
+    local key = tostring(value or ""):lower() .. "_"
+    return key:match("^[mw]_swim%d+_") or key:match("^[mw]_[a-z_]+_swim%d+_")
+end
+
+function M.except_swimwear(lease, slots, swimwear)
+    local result = {}
+    local outfit = lease.wardrobe.snapshot.Outfit
+    for _, slot in ipairs(slots) do
+        local garment = outfit.Garments:Find(slot)
+        local keep = false
+        if garment and (slot == "Full" or slot == "Top" or slot == "Bottom"
+                        or slot == "InnerTop" or slot == "InnerUnder") then
+            keep = native_swim(garment.GarmentId) or native_swim(garment.MeshId)
+            for _, id in ipairs(swimwear and swimwear[slot] or {}) do
+                if tostring(garment.GarmentId) == id then keep = true; break end
+            end
+        end
+        if not keep then result[#result+1] = slot end
+    end
+    return result
+end
+
 local function add(wardrobe, kind, key, label, asset, extra)
     local item = {id = "piece" .. (#wardrobe.items + 1), kind = kind, key = key, label = label, asset = asset, extra = extra}
     wardrobe.items[#wardrobe.items + 1], wardrobe.by_id[item.id] = item, item

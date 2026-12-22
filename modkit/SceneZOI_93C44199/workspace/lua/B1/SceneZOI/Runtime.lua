@@ -30,6 +30,7 @@ local CompletionEffects = require('SceneZOI.CompletionEffects')
 local Tasks = require('SceneZOI.Tasks')
 local TaskRoutes = require('SceneZOI.TaskRoutes')
 local Furniture=require('SceneZOI.Furniture')
+local ShowerWater=require('SceneZOI.ShowerWater')
 local Controller=require('SceneZOI.Controller')
 local FirstPerson=require('SceneZOI.FirstPerson')
 local HoverOutline=require('SceneZOI.HoverOutline')
@@ -118,7 +119,8 @@ local function notify(current, name, code, source)
     current.event_index = (current.event_index or 0) + 1
     local snapshot = Session.snapshot(current)
     snapshot.event_index = current.event_index
-    Events.emit(name, snapshot, code, {client = current.client, sequence = current.sequence, source = source})
+    Events.emit(name, snapshot, code, {client = current.client, sequence = current.sequence, source = source,
+        unload_detail = name == "session_ended" and current.unload_detail or nil})
 end
 
 -- Only the session the controls are bound to writes the controls' mailboxes.
@@ -257,6 +259,12 @@ local function finish_stop(old, code)
             panel_code = "restore_error"
         end
     end
+    -- Store a quiet close for both the focused panel and later replays of
+    -- the same Start. Keep the real end code for logs, add-ons and recovery.
+    -- A separate cleanup failure must still reach the panel.
+    if code == "participant_unloaded" or (code == "furniture_changed" and old.furniture_unloaded) then
+        panel_code = "ok"
+    end
     local panel_phase = normal[panel_code] and "idle" or "error"
     if show_for_current and stop_notice then
         local members = {}
@@ -277,7 +285,7 @@ local function finish_stop(old, code)
             pcall(require('SceneZOI.Localization').toast,'SceneZOI ended because the game is saving.')
         end
     end
-    M.diagnostic("Ended " .. old.token .. ": " .. code)
+    M.diagnostic("Ended " .. old.token .. ": " .. code .. (old.unload_detail and " - " .. old.unload_detail or ""))
 end
 
 local function finish_if_ready(current)
@@ -339,6 +347,7 @@ local function request_release(old)
 end
 
 local function stop_session(old, code)
+    if old.water then ShowerWater.stop(old) end
     HoverOutline.leave(old)
     FirstPerson.leave(old)
     require("SceneZOI.Speech").cancel(old,nil,"session_ending")
@@ -680,6 +689,7 @@ local function start_playback(current)
     current.clock:reset_node()
     if not current.started then
         current.started = true
+        if current.furniture then ShowerWater.begin(current) end
         notify(current, "session_started")
         for _, participant in ipairs(current.participants) do
             Diagnostics.record("wardrobe_ready", require("SceneZOI.WardrobeDiagnostics").sample(current, participant, "entry"))
@@ -733,7 +743,12 @@ function M.unregister(actor)
     unregistrations=unregistrations+1;last_unregistered_id=id
     if M.actors[id] ~= actor then non_owner_unregistrations=non_owner_unregistrations+1 end
     for _, current in ipairs(Sessions.list()) do
-        if drop_unloaded(current, actor) then stop_session(current, "participant_unloaded") end
+        if drop_unloaded(current, actor) then
+            if not current.stopping then
+                current.unload_detail = "inZOI unloaded Zoi " .. id .. ". This can happen when the controlled Zoi is far away."
+            end
+            stop_session(current, "participant_unloaded")
+        end
     end
     -- A late on_end from an older object must not remove its replacement.
     if M.actors[id] == actor then
@@ -1584,7 +1599,16 @@ local function advance(current, dt, frame)
     end
     if current.furniture then
         local valid,detail=Furniture.valid(current.furniture)
-        if not valid then M.diagnostic('Furniture changed: '..tostring(detail));stop_session(current,'furniture_changed');return end
+        if not valid then
+            if current.started and detail == "furniture_unloaded" then
+                current.furniture_unloaded = true
+                current.unload_detail = "inZOI unloaded furniture " .. current.furniture.id .. ". This can happen when the controlled Zoi is far away."
+            else
+                M.diagnostic("Furniture changed: " .. tostring(detail))
+            end
+            stop_session(current, "furniture_changed")
+            return
+        end
     end
     if current.started and not current.preparing and not TemporaryBody.guard(current) then
         -- A native clothing rebuild can replace FinalBody outside our outfit
@@ -1663,6 +1687,7 @@ local function advance(current, dt, frame)
         end
     end
     local game_scale = Clock.game_scale(frame)
+    if current.water then ShowerWater.tick(current, dt, game_scale) end
     require("SceneZOI.Speech").tick(current,dt,game_scale,M.actors)
     local previous_scale = current.clock.scale
     current.clock:advance(0, game_scale)

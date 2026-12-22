@@ -45,11 +45,19 @@ function M.roles(roles)
  assert(n<=64,'Too many scene roles');return roles
 end
 M.slots={Top=true,Bottom=true,Full=true,Jacket=true,Shoes=true,Socks=true,InnerTop=true,InnerUnder=true,Stockings=true,Gloves=true,Scarf=true}
-function M.outfits(value,roles)
+function M.outfits(value,roles,swimwear)
  assert(M.object(value),'Expected outfit directives')
  for role,spec in pairs(value)do
-  assert(roles[role],'Unbound outfit owner');M.fields(spec,{'remove_slots'},{'remove_slots'});M.array(spec.remove_slots,32)
+  assert(roles[role],'Unbound outfit owner');M.fields(spec,{'remove_slots','preserve_swimwear'},{'remove_slots'});M.array(spec.remove_slots,32)
+  if spec.preserve_swimwear~=nil then M.boolean(spec.preserve_swimwear)end
   local seen={};for _,slot in ipairs(spec.remove_slots)do assert(M.slots[slot]and not seen[slot],'Unsupported or duplicate outfit slot');seen[slot]=true end
+ end
+ if swimwear~=nil then
+  assert(M.object(swimwear),'Invalid swimwear snapshot')
+  for slot,ids in pairs(swimwear)do
+   assert(M.slots[slot],'Invalid swimwear slot')
+   for _,id in ipairs(M.array(ids,32))do M.name(id)end
+  end
  end
 end
 return M

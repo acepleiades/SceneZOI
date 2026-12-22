@@ -23,7 +23,7 @@
       "type": "interaction_menu",
       "target": "object",
       "label_key": "(Debug) SceneZOI manual start",
-      "filter": {"objectCategory": ["Bed", "Sofa"]}
+      "filter": {"objectCategory": ["Bed", "Sofa", "ShowerBooth"]}
     }
   ]
 }

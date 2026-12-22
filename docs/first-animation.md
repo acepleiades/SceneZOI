@@ -316,8 +316,8 @@ Scene and clips
    What are the first and last frames, FPS and imported length in seconds?
 4. Who is in the scene? For each adult role, which body, rig, eligibility
    requirements and body clip go together? Whose position anchors the scene?
-5. Is it free-standing, on a single bed, queen bed, sofa or another supported
-   surface? Which versions do you need? Where is the support plane in the
+5. Is it free-standing, on a single bed, queen bed or sofa, or in a shower
+   booth? Which versions do you need? Where is the support plane in the
    game clips, in cm, and how should the cast face or line up with the hub?
 
 Actions and contact
@@ -337,7 +337,7 @@ Actions and contact
 
 Appearance and sound, for each role
 10. What should come off and what should stay on? Consider one-piece outfits,
-    underwear, stockings, shoes and accessories separately.
+    swimwear, underwear, stockings, shoes and accessories separately.
 11. Which anatomy, tongue or prop meshes belong to this role? When should
     each appear? Which profile or mesh, skeleton and attachment point does
     it use? Does it have a separate clip, fixed angles or a rest pose?
@@ -425,8 +425,9 @@ files, especially changes that would introduce a new dependency.
   owner as `actor` and the owner of the touched region as `target`.
   Combine both hands only when actor, target and region all match.
   Preserve descriptive holds such as `holding_wrist` for add-ons.
-- **Set up each role.** Map clothing to `outfits` and bind each attachment to
-  its owner. Check profile `node_animations` for every new scene ID. Forward
+- **Set up each role.** Map clothing to `outfits`. If swimwear should stay on,
+  set [`preserve_swimwear`](tier1-contracts.md#outfits-and-appearance) on that role.
+  Bind each attachment to its owner. Check profile `node_animations` for every new scene ID. Forward
   gaze means omitting that role from `gaze`. Eye contact needs two targets.
   Check each expression context, optional `facial_pose`, voice context and
   response against its provider. [Attachments](content-examples.md#trace-an-attachment-through-its-profiles) ·

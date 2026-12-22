@@ -216,8 +216,8 @@ function M.compile(documents,check_tracks)
  return result
 end
 function M.simulation(v)
- V.fields(v,{'id','participants','outfits','cleanup_layers','roster','content_rating'},{'id','participants'})
- V.id(v.id);V.roles(v.participants);V.outfits(v.outfits or {},v.participants)
+ V.fields(v,{'id','participants','outfits','cleanup_layers','roster','content_rating','swimwear'},{'id','participants'})
+ V.id(v.id);V.roles(v.participants);V.outfits(v.outfits or {},v.participants,v.swimwear)
  if v.content_rating then
   assert(v.content_rating=='GENERAL' or v.content_rating=='SUGGESTIVE' or v.content_rating=='EXPLICIT','Invalid scene rating')
  end

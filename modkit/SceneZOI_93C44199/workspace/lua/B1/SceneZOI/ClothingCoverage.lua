@@ -1,6 +1,7 @@
 -- Native mesh merging removes garment-covered body regions. Unmerged bodies
 -- need the same resolved mask, independently of any optional region attachment.
 local Diagnostics = require("SceneZOI.Diagnostics")
+local Garments = require("SceneZOI.ContactGarments")
 local Json = require("SceneZOI.Json")
 local M = {}
 local REGION_COUNT, FULL, CROTCH = 32, 0xffffffff, 17
@@ -70,8 +71,9 @@ local function flags(setting)
     local effective = result
     -- Covering underwear may leave the native crotch bit clear. Keep ownership
     -- in this guard so both removing and redressing release the right sections.
-    if (result & (1 << CROTCH)) == 0 and garments.InnerUnder and setting.Gender and
-        setting.Gender == inzoi.EB1GenderType.Male and M.underwear_covers(M.underwear_mesh(garments.InnerUnder)) then
+    if (result & (1 << CROTCH)) == 0 and setting.Gender and setting.Gender == inzoi.EB1GenderType.Male
+        and (Garments.swim_bottom_worn(garments) or
+             (garments.InnerUnder and M.underwear_covers(M.underwear_mesh(garments.InnerUnder)))) then
         effective = result | (1 << CROTCH)
     end
     return effective, result

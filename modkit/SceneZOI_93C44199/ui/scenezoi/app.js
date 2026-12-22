@@ -352,8 +352,9 @@
             var failure = 'localization_failed';
             return window.SceneZOILocalization.refresh().then(function(){
                 failure = 'possession_failed';
-                return inzoi.cli.execute('entity.get_possessed');
-            }).then(decode).then(function(data){
+                function read(){return inzoi.cli.execute('entity.get_possessed').then(decode);}
+                return entry.readPossession ? entry.readPossession(read) : read();
+            }).then(function(data){
                 var controlled = entityId(data);
                 if (!initiator || controlled!==initiator) {
                     if (entry.reportHandoff) entry.reportHandoff(controlled ? 'control_changed' : 'possession_unknown', controlled);

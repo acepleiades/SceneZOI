@@ -3,6 +3,10 @@ const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict'),pat
 const base=path.join(__dirname,'../modkit/SceneZOI_93C44199/ui');
 const receiver=fs.readFileSync(path.join(base,'scenezoi/demo-entry.js'),'utf8');
 const launcher=fs.readFileSync(path.join(base,'scenezoi-starter/app.js'),'utf8');
+// The native menu filters objects before Lua can inspect the furniture.
+const manifest=JSON.parse(fs.readFileSync(path.join(base,'scenezoi-starter/uimod_manifest.json'),'utf8'));
+const furnitureTrigger=manifest.triggers.find(t=>t.id==='scenezoi_furniture'&&t.target==='object');
+for(const kind of ['Bed','Sofa','ShowerBooth'])assert.ok(furnitureTrigger.filter.objectCategory.includes(kind),kind);
 async function flush(){for(let i=0;i<45;i++)await Promise.resolve();}
 function fixture(controlled='1',body={1:'Male',2:'Male',3:'Female',4:'Female'},fault={}){
  const values={state:'SZ2|none|0|idle|ok',selection_request:'SZ2|old|open|1',selection_host_ready:'SZ2|host|ready|none'};
@@ -13,6 +17,7 @@ function fixture(controlled='1',body={1:'Male',2:'Male',3:'Female',4:'Female'},f
   if(command==='entity.get_possessed')return Promise.resolve({data:{entity_id:controlled}});
   if(command==='entity.get_character_info')return Promise.resolve({data:{gender:body[p.entity_id],growth_step:'Youth'}});
   if(command==='uimod.cfg_save'){
+   if(p.key==='selection_handoff'&&fault.limitReport>0){fault.limitReport--;return Promise.resolve({success:false,message:'Request limit exceeded'});}
    if(p.key==='selection_handoff'&&fault.noDiagnostics)return Promise.reject(new Error('Diagnostic channel unavailable'));
    if(p.key==='selection_ui_ready'&&fault.readyWrites>0){fault.readyWrites--;return Promise.resolve({success:false,message:'Temporary write failure'});}
    if(p.key==='selection_pair'&&fault.pairWrites>0){fault.pairWrites--;return Promise.resolve({success:false,message:'Temporary write failure'});}
@@ -28,9 +33,10 @@ function fixture(controlled='1',body={1:'Male',2:'Male',3:'Female',4:'Female'},f
   throw Error(command);
  }
  const common={Promise,Math,JSON,String,Number,Set,Error,Date:{now:()=>++tick}};
- const c={...common,wf:{MOD_ID:'mod'},window:null,
+ const c={...common,wf:{MOD_ID:'mod'},window:null,setTimeout:f=>retries.push(f),
   SceneZOIControls:{bootId:'ui.new',refreshCatalog:()=>fault.catalogFailure?Promise.reject(new Error('Bad catalog')):Promise.resolve(),available:()=>available,sceneActive:()=>!available,decline:(id,token)=>{declines.push(id);declineTokens.push(token);},reject:(...a)=>notices.push(a),start:e=>{starts.push(e);return Promise.resolve(true);},chooseFurniturePair:choices=>{pairChoices.push(choices);return Promise.resolve(fault.pairChoice===undefined?choices[0].id:fault.pairChoice);}},
   inzoi:{cli:{execute:cli}},setInterval:(f,t)=>{assert.equal(t,200);timer=f;}};
+ if(fault.limitCatalog)c.SceneZOIControls.refreshCatalog=()=>fault.limitCatalog-- > 0 ? Promise.reject(Error('Request limit exceeded')) : Promise.resolve();
  c.window=c;function startReceiver(){vm.runInNewContext(receiver,c);}
  if(!fault.delayedReceiver)startReceiver();
  const l={...common,setTimeout:(f)=>retries.push(f),inzoi:{cli:{execute:cli},trigger:{onActivated:f=>activate=f},view:{hide:()=>{visible=false;hides++;}}}};
@@ -75,6 +81,28 @@ async function run(){
   if(expected)assert.equal(probe.handoff,'SZ2|'+token+'|'+expected+'|none|ui.new');
   if(!expected || expected==='written')assert.equal(probe.starts[0].picker_id,token);
   else{assert.equal(probe.starts.length,0);assert.equal(probe.declines.length,1);}
+ }
+ for(const expire of ['none','host','request','exhausted']){
+  const f=await boot(fixture('26919',undefined,{limitCatalog:expire==='exhausted'?6:1,limitReport:2}));
+  await f.activate('27153','scenezoi_furniture');await f.poll();
+  f.set('opening','none');
+  const before=f.reads.length;await f.poll();
+  assert.deepEqual(f.reads.slice(before),['selection_request','selection_state']);
+  f.set('selected','26919+26921','scenezoi.shower_idle','female:26921+male:26919','27153');
+  const first=f.poll();await flush();
+  if(expire==='host')f.restartHost();
+  if(expire==='request')f.setRequest('SZ2|new.pick|open|26919|27153');
+  for(let i=0;i<4;i++){f.retry();await flush();}
+  await first;await flush();
+  assert.equal(f.starts.length,expire==='none'?1:0,expire);
+  assert.ok(f.handoff.includes(expire==='none'?'|written|':'|catalog_failed|'));
+  if(expire==='none'){
+   const read=f.starts[0].readPossession;
+   let attempts=0;
+   const job=read(()=>++attempts===1?Promise.reject(Error('요청 제한 초과')):Promise.resolve('26919'));
+   await flush();f.retry();await flush();assert.equal(await job,'26919');
+   await f.poll();assert.equal(f.starts.length,1,'No duplicate after a delayed first pick');
+  }
  }
  const bed=await boot(fixture());await bed.activate('50','scenezoi_furniture');await bed.poll();await flush();assert(bed.request.endsWith('|1|50'));
  bed.set('selected','1+3','scenezoi.bed_single_idle','male:1+female:3','50');await bed.poll();await flush();assert.equal(bed.starts[0].furniture,'50');assert.equal(bed.starts[0].node,'scenezoi.bed_single_idle');

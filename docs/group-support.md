@@ -11,13 +11,12 @@ clips and scene declarations determine which groups can play.
 | Participant field | What it controls |
 | --- | --- |
 | `body` | Required appearance body, `"male"` or `"female"`. Give each role its own body requirement. |
-| `body_age` | Optional rig category such as `"Adult"` or `"Youth"`. Different life stages can share a rig. |
+| `body_age` | Optional rig category such as `"Adult"` or `"Youth"`. |
 | `growth_steps` | Optional list of 1–16 distinct native life stages. A Zoi must match one entry as well as any declared body requirements. |
 | `is_lovable` | Optional boolean accepted on scene roles since 1.11.3. The bundled paired hubs declare it. The rating and native pair result determine access regardless of this field’s value or presence. |
 
 For example, a General group animation made for the Youth rig can use
-`body_age: "Youth"` with its own compatible starting hub. All six bundled
-hubs use the Adult rig. A body age alone does not identify a life stage.
+`body_age: "Youth"` with its own compatible starting hub.
 
 In group scenes, SceneZOI checks inZOI's native `IsLovable` condition for
 every pair. The result gates Suggestive and Explicit scenes, including

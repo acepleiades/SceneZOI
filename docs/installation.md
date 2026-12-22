@@ -84,9 +84,9 @@ intermediate files stay in the working project.
 
 ### Animation assets
 
-Full native packaging requires the **six framework animation packages** listed
-in [asset-inventory.json](../asset-inventory.json): female/male standing idle and
-female/male bed and sofa idles. Their object paths and FBX inputs are recorded in
+Full native packaging requires the **eight framework animation packages** listed
+in [asset-inventory.json](../asset-inventory.json). Each standing, bed, sofa and
+shower idle has female and male clips. Their object paths and FBX inputs are recorded in
 [imports.json](../imports.json), with source fingerprints in
 [animation-inventory.json](../animation-inventory.json).
 

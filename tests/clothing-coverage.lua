@@ -113,6 +113,10 @@ clothes.InnerUnder=nil
 assert(C.guard(dressed));crotch_shown(false)
 clothes.Bottom=nil
 assert(C.guard(dressed));crotch_shown(true)
+clothes.Full={GarmentId='M_Swim002_001',BodyFlags=0}
+assert(C.guard(dressed));crotch_shown(false)
+clothes.Full=nil
+assert(C.guard(dressed));crotch_shown(true)
 clothes.InnerUnder=stock_underwear
 dressed_style.Gender=inzoi.EB1GenderType.Female
 assert(C.guard(dressed));crotch_shown(true)

@@ -1,11 +1,10 @@
-# Make scenes for beds and sofas
+# Make scenes for beds, sofas and shower booths
 
 <a id="furniture-support"></a>
 
-Declare furniture when an animation needs a bed or sofa underneath the Zois.
+Declare furniture when an animation needs a bed, sofa or shower booth.
 SceneZOI places the scene on the chosen object and reserves the space it uses.
-Your clips still determine the pose and contact: the framework does not reshape
-an animation to fit every cushion or mattress.
+Your clips determine the pose and how the Zois fit the available space.
 
 For a bed scene, connect to the matching single- or queen-bed hub. For a sofa
 scene, use `sofa.pair` and author around the midpoint between two neighboring
@@ -19,9 +18,9 @@ gameplay mod should finish walking and setup before asking for playback.
 
 ## Scene and profile data
 
-A scene declares `furniture: {"kind":"bed.single", "surface_height_cm":0}`,
-`bed.queen`, or `sofa.pair`. Height describes the support plane in the authored animation, not
-the destination's global height. Entry matches furniture kind, available state
+Set `furniture.kind` to `bed.single`, `bed.queen`, `sofa.pair` or
+`shower.booth`. Set `surface_height_cm` to the height of the support plane
+in the authored animation. Entry matches furniture kind, available state
 and the complete participant roster. The bundled furniture hubs have one male
 and one female role with `body_age: "Adult"`. For other casts, supply a
 [matching starting hub](group-support.md#which-zois-can-use-this-scene).
@@ -36,8 +35,8 @@ builds. Active sessions capture the selected profile. See the public
 The bundled bed profiles cover declared standard-single, standard-double,
 alternate-double, single-futon and double-futon objects/variants. An English catalog
 description does not establish bed support. Unknown bed models need tested
-profile data. Sofas use the automatic detection described below; their model IDs
-do not need to appear in SceneZOI's bundled profiles.
+profile data. SceneZOI discovers sofas and shower booths automatically using
+their native classification and slots.
 
 ## Example from a bed animation pack
 
@@ -77,6 +76,43 @@ preserving assignment/foreign occupancy. Partial acquisitions retain ownership
 for retry; participant acknowledgements alone cannot finish Exit while furniture
 release remains outstanding. The save journal records the exact object/owner for
 recovery. See [lifecycle contracts](tier1-contracts.md).
+
+## Shower booths
+
+Use the GENERAL [Shower Idle Hub](../packs/scenezoi/scenes/zz_shower_idle.json)
+as a starting point. Connect to `shower.booth` and keep the same furniture
+kind. The reference clips place the tray **5.08 cm** above the booth origin.
+
+```json
+{
+  "furniture": {"kind": "shower.booth", "surface_height_cm": 5.08}
+}
+```
+
+Center the pair on the booth origin with local +Y toward the door. The
+interaction marker sits outside the door. Use it only for the approach.
+The session reserves the whole booth, so there is no seat pair to choose.
+SceneZOI uses the booth's overhead water effect and its native running water
+sound. The object row's `objectSoundNotifyId` selects a `GameObjectSound` row.
+Map its `use` event to the water sound. Audio follows the SceneZOI sound
+effects volume and pauses with the game. It continues across scene changes
+and stops on exit. A missing sound leaves the spray and animation running.
+
+SceneZOI centers one mist effect on the booth floor. It stays with the
+booth across scene changes and stops on exit. It uses the game's furniture
+steam effect without any character animation effects. If the mist is
+unavailable, the spray, sound and scene continue.
+
+Use the native `ShowerBooth` object category so the game offers the
+debug menu entry. SceneZOI recognizes that category, the corresponding
+filter category or the `ShowerBooth` tag and requires an interaction slot.
+A `Shower_Check` tag alone does not identify a booth. Background discovery
+looks for an FX slot on unfamiliar booths. A direct lookup can also detect
+a custom booth without one. If the booth has no recognizable overhead
+water effect, the animation still plays and the session log records it.
+
+To keep swimsuits on, set [`preserve_swimwear`](tier1-contracts.md#outfits-and-appearance)
+for each role. The hub also leaves accessory slots out of `remove_slots`.
 
 ## Sofa authoring and placement
 

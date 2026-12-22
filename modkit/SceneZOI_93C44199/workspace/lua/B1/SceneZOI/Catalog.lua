@@ -325,7 +325,12 @@ function M.simulation(node,participant,participants)
  if roster and node.kind == "transition" then
   rating = pair_rating(node, M.get_snapshot().nodes) or rating
  end
- return {id=node.id,participants=node.participants,outfits=node.outfits,cleanup_layers=Json.array(layers),
+ local directive = node.outfits and node.outfits[participant.role]
+ local swimwear
+ if directive and directive.preserve_swimwear then
+  swimwear = require('SceneZOI.ContactGarments').swimwear(participant.actor, directive.remove_slots)
+ end
+ return {id=node.id,participants=node.participants,outfits=node.outfits,swimwear=swimwear,cleanup_layers=Json.array(layers),
   roster=roster,content_rating=rating}
 end
 

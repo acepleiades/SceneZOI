@@ -30,8 +30,8 @@ postures can share a slot with task montages, so the slot alone is insufficient.
 Leave Smart Zoi untouched. Membership and named-role assignments remain fixed
 until Exit. Debug start supports one to three Zois with compatible authored roles,
 including repeated body types. The bundled neutral library includes two solo
-standing hubs and four male/female paired hubs (standing, single bed,
-queen bed and sofa). All six declare `body_age: "Adult"`.
+standing hubs and five male/female paired hubs (standing, single bed,
+queen bed, sofa and shower booth). All seven declare `body_age: "Adult"`.
 
 B2 checks each role's declared body age and growth stages during preparation,
 again before the first commit and before reporting ready. For a group,
@@ -86,6 +86,12 @@ Loops and [one-shot transitions](transitions.md) are supported. Transition nodes
 
 ## Outfits and appearance
 
+Set `"preserve_swimwear": true` alongside `remove_slots` in an individual
+role's `outfits` entry to skip recognized swimwear in those slots. It defaults
+to false. The check uses the garment itself, so an ordinary shirt in a
+Swimwear outfit can still come off. The flag never equips a swimsuit or
+restores clothing removed earlier. See the [shower example](furniture.md#shower-booths).
+
 Each participant lease captures original garment/accessory descriptions and ownership once. Automatic remove_slots directives accumulate in SceneZOI's sparse Script layer; omitted directives retain current state. A game work outfit (Job costume tag, newest Script layer) can be borrowed
 and restored on Exit. Several outfits can share the Script reason. SceneZOI
 removes only the costume ID it applied, preserving other Script layers. Manual
@@ -113,11 +119,16 @@ Requests, resolved appearance and session-entry originals are distinct. B2 ackno
 
 Coverage attachments are declared by content through coverage_attachment, body_profile and material_profile. Resolved garment coverage controls conditional attachments at entry, after manual outfit edits and during playback. If coverage changes after entry, the existing attachment updates its visibility at the same playback position. Scene transitions keep the outgoing visibility until the incoming appearance is ready. The shared male profile also reads the resolved underwear mesh's native covering regions. This handles underwear that covers the attachment while leaving its body-region mask clear. Custom profiles use their declared coverage bits. The retired attachment_extensions authoring field is rejected.
 
+The shared male profile also treats worn swim bottoms and full swimsuits
+as coverage, even when the game reports no covered regions. This applies
+in every scene, independently of `preserve_swimwear`. A swim top alone
+leaves the lower body unchanged.
+
 Unmerged native bodies retain all 32 region sections. `ClothingCoverage` mirrors
 the game's resolved `BodyFlags` mask before attachment guards run, including the
-native whole-body exception. For covering male underwear, the guard also masks
+native whole-body exception. For covering male underwear or swim bottoms, the guard also masks
 the crotch when the resolved garment leaves that bit clear. The shared coverage
-patch follows the same resolved underwear. The guard maps native source slots
+patch follows the same resolved outfit. The guard maps native source slots
 to the rendered body by slot name across every LOD. Clothing removal releases only owned masks; native
 and other owners' hidden sections stay hidden. Body swaps recover the underlying
 visibility before reapplying clothing and attachment masks in the same tick.
@@ -216,7 +227,7 @@ native and playback checks.
 
 While the controlled Zoi participates in a session, SceneZOI hides the native world hover outline and the name next to the cursor, including when the cursor is already over an object on entry. You can still click furniture or Zois to open their usual interaction menus. Switching control to a nonparticipant or leaving the session restores the previous outline width and name opacity. This applies in the normal camera and in first person, even when the SceneZOI panel is hidden.
 
-Actual B1 controller identity, not the participant's captured entry-control trait, selects the focused session. The panel, task tray, input and autosave suspension follow that session. Control can move anywhere without ending a session. NPC-only picker starts and add-on background sessions have bounded lifetimes. Closed-panel input uses a currently registered world-context actor. A failed or missing controller lookup is not treated as a switch.
+Actual B1 controller identity, not the participant's captured entry-control trait, selects the focused session. The panel, task tray, input and autosave suspension follow that session. Changing control alone leaves the session running. If inZOI unloads a participant or the furniture during playback, the panel closes quietly. Session events and diagnostics retain the stop reason, and the recovery journal tracks unconfirmed releases. NPC-only picker starts and add-on background sessions have bounded lifetimes. Closed-panel input uses a currently registered world-context actor. A failed or missing controller lookup is not treated as a switch.
 
 Busy entry is a native toast and rejection, including stale launcher/native/runtime requests. The active session's status mailbox is preserved; duplicate rejected commands do not repeatedly toast. Optional toast failures cannot end the existing session. last_stop records the initiating reason, last_exit records final and initiating results, and controller_range retains the latest bounded distance/readiness diagnostic. An older last_error is not evidence of a new failure.
 
