@@ -68,17 +68,17 @@ M.tick({},true)
 
 -- Add-ons opt in with their own object trigger and use the framework's profile.
 local addonMarker = '_UIMod_MyGameplay_12345678/furniture~scenezoi_furniture'
--- A GENERAL shower hub can be launched even while the existing bed/sofa
--- add-on has no compatible interaction for it.
+-- The add-on opts in through its own ShowerBooth trigger. Only the
+-- framework's manual starter depends on debug mode and an available hub.
 local showerDebug=entry('_UIMod_SceneZOI_93C44199/scenezoi-starter~scenezoi_furniture',32)
 local showerExtra=entry(addonMarker,32)
 local booth={kind='shower.booth'}
 package.loaded['SceneZOI.Furniture']={tick=function()end,pickable=function()return booth end,profile=function()return booth end}
 package.loaded['SceneZOI.Catalog']={get_snapshot=function()return {nodes={shower={starting_hub=true,furniture=booth}}}end}
 debug_start=true;object_rows={showerDebug,showerExtra}
-assert(M.tick({['2']={}},true)and showerDebug.visibility==0 and showerExtra.visibility==1)
+assert(M.tick({['2']={}},true)and showerDebug.visibility==0 and showerExtra.visibility==0)
 debug_start=false
-assert(M.tick({['2']={}},true)and showerDebug.visibility==1)
+assert(M.tick({['2']={}},true)and showerDebug.visibility==1 and showerExtra.visibility==0)
 M.stop()
 local queen, single, sofa = entry(addonMarker, 40), entry(addonMarker, 41), entry(addonMarker, 42)
 sofa.SizeBox_Tag=entry('MOD',1)
@@ -86,7 +86,7 @@ sofa.BW_Image_Modkit=entry('ModKit',1);sofa.BW_Image_Modkit.visibility=2
 local chair, unknown = entry(addonMarker, 43), entry(addonMarker, 44)
 local otherTrigger = entry('_UIMod_MyGameplay_12345678/furniture~scenezoi_furniture_extra', 43)
 local nativeSameSuffix = entry('Native~scenezoi_furniture', 43)
-local supportedKinds = {['40'] = 'bed.queen', ['41'] = 'bed.single', ['42'] = 'sofa.pair', ['43'] = 'chair'}
+local supportedKinds = {['40'] = 'bed.queen', ['41'] = 'bed.single', ['42'] = 'sofa.pair', ['43'] = 'chair', ['45'] = 'shower.booth'}
 package.loaded['SceneZOI.Furniture'] = {
     tick = function() end,
     pickable = function() return nil end,
@@ -116,6 +116,10 @@ chair.Data.InteractionBagId = 'Native_Sit'
 unknown.Data.TargetEntityId.Value = 42
 assert(M.tick(actors, false))
 assert(chair.visibility == 0 and unknown.visibility == 0, 'Pooled menu rows restore when reused by a native entry or supported target')
+unknown.Data.TargetEntityId.Value = 44
+assert(M.tick(actors, false) and unknown.visibility == 1)
+unknown.Data.TargetEntityId.Value = 45
+assert(M.tick(actors, false) and unknown.visibility == 0, 'A pooled add-on row must reappear on a shower booth')
 unknown.Data.TargetEntityId.Value = 44
 assert(M.tick(actors, false) and unknown.visibility == 1)
 local furniture_ticks=0

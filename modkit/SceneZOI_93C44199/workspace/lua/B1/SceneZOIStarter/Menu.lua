@@ -4,7 +4,7 @@ local Settings=require('SceneZOI.Settings')
 local Rules=require('SceneZOIStarter.MenuRules')
 local marker="_UIMod_SceneZOI_93C44199/scenezoi-starter~scenezoi_demo"
 local furniture_marker="_UIMod_SceneZOI_93C44199/scenezoi-starter~scenezoi_furniture"
-local venue_kinds={['bed.single']=true,['bed.queen']=true,['sofa.pair']=true}
+local venue_kinds={['bed.single']=true,['bed.queen']=true,['sofa.pair']=true,['shower.booth']=true}
 local last_error
 local collapsed=1
 local icon_visible=4 -- SelfHitTestInvisible

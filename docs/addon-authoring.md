@@ -400,7 +400,9 @@ uses all three.
 "filter": {"objectCategory": ["Bed", "Sofa", "ShowerBooth"]}
 ```
 
-In this menu filter, `objectCategory` reads the object's inZOI `filterCategory`.
+SceneZOI 1.15.2 and later show add-on actions on supported shower booths
+even when manual debug start is off. In this menu filter, `objectCategory`
+reads the object's inZOI `filterCategory`.
 For a custom booth, set `filterCategory` to `ShowerBooth`. An object can
 pass SceneZOI's [booth discovery checks](furniture.md#shower-booths) and
 still lack a menu entry if its filter category differs.
