@@ -73,5 +73,6 @@ want to make.
 - [Contributing](../CONTRIBUTING.md) explains how to report bugs and open a pull request.
 - [Developer setup](installation.md) gets the source checks running. [Development and packaging](development.md) covers ModKit, native testing and GitHub Pages.
 - [Architecture](architecture.md) shows where to start reading the source. [Runtime contracts](tier1-contracts.md) explains the behavior to preserve when changing it.
+- [Contact-driven morph proposal](proposals/contact-driven-morphs.md) describes the ZoiBits mesh findings, the contact test and how to validate a new body morph.
 - [Participant picker proposal](proposals/participant-picker.md) compares the native group picker with a SceneZOI design for choosing roles while preserving gameplay groups.
 - [Release checks](validation/README.md) covers testing a package. [Troubleshooting the runtime](investigations/runtime-and-ui-issues.md) links recurring symptoms to the relevant code and tests.
