@@ -123,12 +123,13 @@ class FrameworkCatalogTests(unittest.TestCase):
   self.assertFalse(result['nodes']['scenezoi.standing_idle']['navigation'])
   self.assertNotIn('HZoi',json.dumps(result))
   inventory=json.loads((ROOT/'asset-inventory.json').read_text(encoding='utf-8'))['plugins']['SceneZOI_93C44199']
-  self.assertEqual(len(inventory),12)
+  self.assertEqual(len(inventory),13)
   for side in ('F','M'):
    self.assertIn(f'SceneZOI/Animations/SceneZOI_Shower_idle_{side}.uasset',inventory)
   self.assertIn('Compatibility/StockCoveragePatch.uasset',inventory)
   self.assertIn('Compatibility/ZoiBitsMaleCoveragePatch.uasset',inventory)
   self.assertIn('Compatibility/ZoiBitsMaleSectionBlend.uasset',inventory)
+  self.assertIn('Compatibility/ZoiBitsMaleSectionBlendV5.uasset',inventory)
   self.assertIn('Compatibility/ZoiBitsMaleSectionBlendSkin.uasset',inventory)
   for rel in inventory:
    if rel.startswith('Compatibility/'):

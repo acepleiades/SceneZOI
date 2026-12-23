@@ -184,11 +184,14 @@ This supports unlisted replacement bodies that preserve the declared section,
 coverage mapping and skin/skeleton conventions. It does not infer the anatomical
 meaning of arbitrary geometry or remap a body that moves the region elsewhere.
 The shared `scenezoi.male_crotch` profile declares section/coverage bit 17 in
-framework data. The built-in wider ZoiBits fit adds a section map for that
-specific body. Other profiles supply their own section and coverage bit.
+framework data. Its [ZoiBits fits](coverage-patches.md) share a wider section
+map. SceneZOI distinguishes the two layouts by their post-process class
+because both versions use the same mesh path. Other profiles supply their
+own section and coverage bit.
 Attachments awaiting a rebuilding native body, layout or source material remain
-hidden and retry under the ordinary preparation timeout. A declared coverage
-patch that cannot load fails preparation. Test stock and actual replacements for fit,
+hidden and retry under the ordinary preparation timeout. When no compatible
+patch can load for a replacement body, SceneZOI keeps the body visible and
+skips the attachment. Test stock and actual replacements for fit,
 shading, clothing masks and restoration.
 
 ### Fit a coverage patch to another body
@@ -219,8 +222,8 @@ SceneZOI reads the mesh actually rendering the Zoi's body after unmerging. An
 exact match uses its fitted patch; any unlisted mesh uses `patch_mesh`. This is
 checked again after a body change or clothing rebuild. It does not depend on
 the mod's folder name, installation order or the Zoi's display name. If a matched
-patch is missing or cannot load, SceneZOI reports a preparation failure
-rather than substituting a patch with a different fit. The observed body and
+patch is missing or cannot load, SceneZOI reports `body_patch_unavailable`
+unless it has a compatible fallback for that body. The observed body and
 chosen patch are recorded in `scenezoi_runtime`.
 
 Match the patch's outer edge to the target body's cutout, including bone weights

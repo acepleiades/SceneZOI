@@ -13,6 +13,7 @@
       "Compatibility/StockCoveragePatch.uasset",
       "Compatibility/ZoiBitsMaleCoveragePatch.uasset",
       "Compatibility/ZoiBitsMaleSectionBlend.uasset",
+      "Compatibility/ZoiBitsMaleSectionBlendV5.uasset",
       "Compatibility/ZoiBitsMaleSectionBlendSkin.uasset"
     ]
   }

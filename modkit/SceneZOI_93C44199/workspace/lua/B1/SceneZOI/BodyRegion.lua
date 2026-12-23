@@ -11,6 +11,8 @@ local underwear_covers=ClothingCoverage.underwear_covers
 local STOCK_BODY="/Game/Characters/AvatarParts/Body/Male/Mesh/SKM_Male_Base.SKM_Male_Base"
 local ZOIBITS_BODY="/NaturalSkin_B5AE5C0D/Mesh/SKM_Male_Base_NS.SKM_Male_Base_NS"
 local ZOIBITS_BLEND="/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlend.ZoiBitsMaleSectionBlend"
+local ZOIBITS_BLEND_V5="/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlendV5.ZoiBitsMaleSectionBlendV5"
+local ZOIBITS_V5_CLASS="/NaturalSkin_B5AE5C0D/Anim/ABP_ZBGenital.ABP_ZBGenital_C"
 local BLEND_SECTIONS={16,17,18,24}
 local BLEND_SKIN="/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlendSkin.ZoiBitsMaleSectionBlendSkin"
 local BASE_COLOR="BaseColor MAIN"
@@ -147,22 +149,43 @@ local function select_patch(profile,source)
     return selected
 end
 
+-- v4 and v5 share the same mesh path. Only the v5 mesh imports this
+-- post-process blueprint. Some builds expose its generated class but
+-- not the mesh property. Probe only after the exact body match, once
+-- per game load, without retaining any Unreal object in the cache.
+local zoibits_detection
+local function zoibits_fit(source)
+    if zoibits_detection then return zoibits_detection end
+    local ok,post=pcall(function()return source.PostProcessAnimBlueprint end)
+    if ok and post and source_name(post)=="ABP_ZBGenital_C" then
+        zoibits_detection="mesh_post_process"
+    else
+        local loaded,marker=pcall(function()return UE.UClass.Load(ZOIBITS_V5_CLASS)end)
+        zoibits_detection=loaded and marker and "mounted_class" or "original"
+    end
+    return zoibits_detection
+end
+
 function M.load(profile,source)
     local profile_id=profile
     profile=Profiles.body(profile)
     local selected=select_patch(profile,source)
-    -- The wider fit is an optional framework asset, not a new authoring contract.
-    -- Select it only for the verified source and built-in profile; an older or
-    -- missing asset retains the existing fitted single-region behavior.
-    local asset
     if profile_id==MALE_CROTCH_PROFILE and selected.matched_source==ZOIBITS_BODY then
-        asset=load_asset(ZOIBITS_BLEND)
+        selected.fit_detection=zoibits_fit(source)
+        if selected.fit_detection~="original" then
+            -- Neither earlier fit shares v5's boundary. A missing v5 patch
+            -- must leave the native surface intact and skip the attachment.
+            selected.path,selected.reason,selected.sections=ZOIBITS_BLEND_V5,"body_mesh_section_blend_v5",BLEND_SECTIONS
+            return load_asset(selected.path),selected
+        end
+        local asset=load_asset(ZOIBITS_BLEND)
         if asset then
             selected.path,selected.reason,selected.sections=ZOIBITS_BLEND,"body_mesh_section_blend",BLEND_SECTIONS
+            return asset,selected
         end
     end
-    -- A known replacement needs its own fit; never substitute the stock patch.
-    return asset or load_asset(selected.path),selected
+    -- The earlier ZoiBits layout also supports the single-region fit.
+    return load_asset(selected.path),selected
 end
 
 local function visibility_record(body, mesh)
@@ -462,7 +485,7 @@ function M.prepare(session, actor)
             participant_role=session.node.attachment.participant,
             participant_id=body.coverage_owner and body.coverage_owner.id,
             body_profile=body.profile_id,body_mesh=selected.matched_source,body_mesh_name=selected.source_name,
-            patch_mesh=selected.path,selection=selected.reason}
+            patch_mesh=selected.path,selection=selected.reason,fit_detection=selected.fit_detection}
         if not body.patch_asset then
             -- The stock body has an intact surface beneath the attachment.
             -- Layout and display name alone cannot establish that for another mesh.

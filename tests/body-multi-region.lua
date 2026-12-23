@@ -13,6 +13,8 @@ local stock_body='/Game/Characters/AvatarParts/Body/Male/Mesh/SKM_Male_Base.SKM_
 local source_path='/NaturalSkin_B5AE5C0D/Mesh/SKM_Male_Base_NS.SKM_Male_Base_NS'
 local fitted=assert(profile.patch_mesh_overrides[source_path])
 local blend='/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlend.ZoiBitsMaleSectionBlend'
+local blend_v5='/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlendV5.ZoiBitsMaleSectionBlendV5'
+local v5_class='/NaturalSkin_B5AE5C0D/Anim/ABP_ZBGenital.ABP_ZBGenital_C'
 local skin='/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlendSkin.ZoiBitsMaleSectionBlendSkin'
 local base_color='BaseColor MAIN'
 local custom=V.copy(profile);custom.id='example.custom_region'
@@ -524,5 +526,59 @@ assert(not s.body_region.cap and s.body_region.patch:GetMaterial(17)==source and
  'A later uniform-copy failure must release the cap material and preserve the source skin')
 Body.restore(s);original(a.Mesh)
 assets[skin]=nil
+-- v4 and v5 mount an identically named mesh. Each simulated launch has a
+-- fresh class cache. Neither stock nor unrelated profiles should probe it.
+do
+ local marker=asset('ABP_ZBGenital_C')
+ local probes=0
+ UE.UClass={Load=function(path)
+  probes=probes+1
+  return assets[path]
+ end}
+ local function reload()
+  package.loaded['SceneZOI.BodyRegion']=nil
+  Body=require('SceneZOI.BodyRegion')
+  probes=0
+ end
+ assets[blend_v5],assets[skin]={},atlas
+ reload()
+ assert(Body.load(profile.id,zoibits)==assets[blend])
+ assert(Body.load(profile.id,zoibits)==assets[blend]and probes==1 and not loads[blend_v5],
+  'Older installations probe once and retain their fit even with both patches packaged')
+ for _,method in ipairs({'mesh_post_process','mounted_class'})do
+  reload()
+  zoibits.PostProcessAnimBlueprint=method=='mesh_post_process' and marker or nil
+  assets[v5_class]=method=='mounted_class' and marker or nil
+  assert(Body.load(profile.id,native)==assets[stock])
+  assert(Body.load(profile.id,asset('SKM_Male_Base_NS'))==assets[stock])
+  assert(Body.load(custom.id,zoibits)==assets[fitted] and probes==0)
+  local old_wide,old_single,old_stock=loads[blend],loads[fitted],loads[stock]
+  a,s=fixture(zoibits)
+  source=skin_material(true)
+  a.Mesh.materials[17]=source;a.cap_expected_parent=source.Parent
+  prepare(a,s)
+  local selected=events[#events]
+  assert(selected.name=='body_patch_selected' and selected.fields.fit_detection==method
+   and selected.fields.selection=='body_mesh_section_blend_v5' and selected.fields.patch_mesh==blend_v5)
+  ready(s)
+  assert(s.body_region.patch.asset==assets[blend_v5] and s.body_region.cap.textures[base_color]==atlas)
+  replaced(a,s,expanded,nil,s.body_region.cap)
+  Body.restore(s);original(a.Mesh)
+
+  -- Never hide native sections or try a differently shaped patch if the
+  -- selected v5 resource fails to load. Report the exact missing asset.
+  load_errors[blend_v5]=true
+  a,s=fixture(zoibits)
+  local count,attempts=created,loads[blend_v5]
+  for _=1,3 do assert(not Body.prepare(s,a))end
+  local ok,why=Body.prepare(s,a)
+  assert(not ok and why=='coverage_unavailable' and not s.body_region and count==created)
+  assert(events[#events].name=='body_patch_unavailable' and events[#events].fields.patch_mesh==blend_v5)
+  original(a.Mesh)
+  assert(loads[blend_v5]==attempts+1 and loads[blend]==old_wide and loads[fitted]==old_single and loads[stock]==old_stock)
+  assert(probes==(method=='mounted_class' and 1 or 0),'Resolve the v5 marker at most once per runtime')
+  load_errors[blend_v5]=nil
+ end
+end
 assert(created==destroyed,'Multi-region coverage leaked a patch component')
 print('Multi-region coverage passed: optional fit/atlas, exact framework/body routing, stock/custom fallback, per-section clothing/LODs, owned material copies, layered ownership, rebuilds and retryable cleanup.')

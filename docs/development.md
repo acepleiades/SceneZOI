@@ -18,8 +18,8 @@ python tools/test.py --modkit-root $modkitRoot
 The default build stages 17 framework declarations covering one scene pack with seven
 neutral nodes, ten furniture profiles, two metadata dictionaries, one facial
 pose, a shared scene task, one localization dictionary and a neutral body-coverage
-profile. The framework inventory owns eight animation assets, three neutral
-coverage meshes and the wider ZoiBits fit's skin atlas. Default checks are
+profile. The framework inventory owns eight animation assets, four neutral
+coverage meshes and the skin atlas shared by both wide ZoiBits fits. Default checks are
 framework-only; `--content-root` is an optional test hook for a compatible author
 checkout that is already available. HZoi's private checkout is not required.
 The public [HZoi-Reference guide](content-examples.md) explains its separate

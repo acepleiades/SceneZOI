@@ -12,7 +12,7 @@ For a compatible male body layout, set this field in your attachment declaration
 
 The [shared profile](../packs/scenezoi/profiles/male_crotch.json) supplies the
 appropriate neutral patch. SceneZOI uses the stock fit for the stock body,
-Supponpon and unlisted meshes, and the wider fit for the ZoiBits male body.
+Supponpon and unlisted meshes. It selects one of two wider fits for ZoiBits Male.
 Clothing and body rebuilds cause selection to run again.
 You do not need to register a second copy of this profile or package these meshes.
 
@@ -20,23 +20,30 @@ You do not need to register a second copy of this profile or package these meshe
 | --- | --- |
 | `/SceneZOI_93C44199/Compatibility/StockCoveragePatch.StockCoveragePatch` | The stock male body and stock-compatible cutouts, including Supponpon. |
 | `/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlend.ZoiBitsMaleSectionBlend` | The wider fit tested with ZoiBits Male v4. |
-| `/SceneZOI_93C44199/Compatibility/ZoiBitsMaleCoveragePatch.ZoiBitsMaleCoveragePatch` | The single-region ZoiBits fallback. |
+| `/SceneZOI_93C44199/Compatibility/ZoiBitsMaleSectionBlendV5.ZoiBitsMaleSectionBlendV5` | The new waist and thigh edges fitted to ZoiBits Male v5.2. |
+| `/SceneZOI_93C44199/Compatibility/ZoiBitsMaleCoveragePatch.ZoiBitsMaleCoveragePatch` | The single-region fallback for the earlier layout. |
 
-ZoiBits Male v3 and v4 share
-`/NaturalSkin_B5AE5C0D/Mesh/SKM_Male_Base_NS.SKM_Male_Base_NS`. Updates retaining
-that path select the fitted patch too. The current fit was checked against v4;
-a future change to its geometry or skinning can still require refitting.
+ZoiBits Male v3, v4 and v5.2 share
+`/NaturalSkin_B5AE5C0D/Mesh/SKM_Male_Base_NS.SKM_Male_Base_NS`.
+After matching the actual body asset, SceneZOI checks for the
+`ABP_ZBGenital_C` post-process class introduced with the newer layout.
+It checks the mesh first, then tries the mounted class if necessary.
+The runtime remembers the result until reload. Earlier bodies keep their
+original fit. A future body update that changes the seam again may need
+another fit even if the class and mesh names stay the same.
 
-SceneZOI ships the wider fit and its skin atlas for that exact ZoiBits body.
-The wider fit replaces sections 16, 17, 18 and 24 at the first three detail
+Both wide fits share the same skin atlas and smooth center.
+Each replaces sections 16, 17, 18 and 24 at the first three detail
 levels. At the farthest level, only section 17 is replaced. Each section keeps
 its own clothing coverage, and the three surrounding sections use the Zoi's
 existing skin materials. The baked skin atlas blends the center into the
 surrounding skin. If the atlas cannot load, the wider mesh uses the Zoi's
 current skin material for the center as well.
 
-If the wider mesh cannot load, the shared profile tries the fitted patch for
-that same body. When the stock patch is missing and SceneZOI verifies the stock
+If the earlier wide mesh cannot load, SceneZOI tries its single-region
+fallback. The v5.2 edges do not match either earlier patch. If the new mesh
+is missing, SceneZOI keeps the body visible and skips the attachment.
+When the stock patch is missing and SceneZOI verifies the stock
 male body, it mounts the attachment over the original surface and keeps the
 normal clothing coverage. This includes Supponpon when it uses the stock body.
 If a compatible patch is missing for another body, SceneZOI keeps the original
