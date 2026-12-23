@@ -240,12 +240,18 @@ pack's dictionary into a standalone build. For tags in a standalone
 build, use the shared core vocabulary. Add missing tags to SceneZOI before
 using them in your pack.
 
-SceneZOI curates 94 actions using anatomical canonical names, full-word aliases
+SceneZOI curates 95 actions using anatomical canonical names, full-word aliases
 and the author's reviewed content ratings. Tail-specific vocabulary is excluded.
 These definitions describe activity; they do not add assets or gameplay effects.
 `blowjob` resolves to `fellatio`;
 `rimjob` resolves to `anilingus`; `hugging`, `embrace` and `embracing` resolve to
 `hug`. Unused action ratings remain reviewable defaults.
+
+Use `penis_to_penis_rubbing` (alias `frot`) for mutual penis-to-penis
+contact. Set `actor` and `target` to the two distinct participants.
+One entry describes the shared action. SceneZOI classifies it as
+`EXPLICIT` and `non_penetrative`. For vulva-to-penis contact use
+`grinding_penis`. For vulva-to-vulva contact use `tribadism`.
 
 ## JSON naming and alias format
 

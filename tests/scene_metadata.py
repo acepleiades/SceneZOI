@@ -84,13 +84,27 @@ class MetadataTests(unittest.TestCase):
           'scenezoi.standing_idle':[fm,('holding_waist','female','male'),mf]}
    self.assertEqual([(a['type'],a['actor'],a['target']) for a in v['actions'] if a['type'].startswith('holding_')],grips.get(v['id'],[mf,fm]))
  def test_curated_vocabulary(self):
-  self.assertEqual(len(self.registry['actions']),94)
+  self.assertEqual(len(self.registry['actions']),95)
   self.assertFalse(any('tail' in n for n in self.registry['actions']))
   self.assertEqual(self.registry['actions']['kissing_foot']['content_rating'],'SUGGESTIVE')
   self.assertEqual(self.registry['actions']['vampire_biting']['content_rating'],'GENERAL')
   self.assertEqual(self.registry['action_names']['finish_on_face'],'ejaculation_on_face')
   for key in ['analfingering','analsex','hj','smothering','specate','sex']:
    self.assertNotIn(key,self.registry['action_names'])
+ def test_mutual_penile_contact(self):
+  key='penis_to_penis_rubbing'
+  action=self.registry['actions'][key]
+  self.assertEqual(action['aliases'],['frot'])
+  self.assertNotIn('frottage',self.registry['action_names'])
+  self.assertEqual(action['sexual_activity'],'non_penetrative')
+  self.assertEqual(action['actor_requirements'],['penis'])
+  self.assertEqual(action['target_requirements'],['penis'])
+  self.assertEqual(self.registry['actions']['grinding_penis']['actor_requirements'],['vulva'])
+  for name in (key,'frot'):
+   self.scene['actions']=[{'type':name,'actor':'a','target':'b'}]
+   scene=validate_scene(self.scene,self.registry)
+   self.assertEqual(scene['content_rating'],'EXPLICIT')
+   self.assertEqual(scene['actions'],[{'type':key,'actor':'a','target':'b','performer':'a'}])
  def test_region_holds(self):
   regions='ankle arm back belly buttocks chest crotch elbow foot forearm hand head knee neck pelvis shin shoulder thigh toe waist wrist'.split()
   holds={k for k in self.registry['action_names'] if k.startswith(('holding_','hold_'))}

@@ -16,6 +16,23 @@ local function node(id,actions)
  return {id=id,label=id,kind='loop',navigation={},participants={first={body='female'},second={body='female'},third={body='male'}},tags={'doting'},participant_tags={first={'kneel'},second={'standing'}},actions=actions}
 end
 do
+ local id='penis_to_penis_rubbing'
+ local def=registry.actions[id]
+ assert(def.sexual_activity=='non_penetrative' and def.content_rating=='EXPLICIT')
+ assert(def.actor_requirements[1]=='penis' and def.target_requirements[1]=='penis')
+ assert(registry.action_names.frot==id and not registry.action_names.frottage)
+ for _,name in ipairs({id,'frot'})do
+  local source={id='mutual',label='Mutual',kind='loop',participants={a={body='male'},b={body='male'}},
+   actions={{type=name,actor='a',target='b'}}}
+  local scene=Meta.resolve_scene(registry,source)
+  assert(scene.content_rating=='EXPLICIT' and scene.actions[1].type==id)
+  for _,query in ipairs({id,'frot'})do
+   assert(Search.matches(scene,Search.criteria(registry,{required_actions={query}})))
+  end
+  assert(not Search.matches(scene,Search.criteria(registry,{required_actions={'grinding_penis'}})))
+ end
+end
+do
  local scene=node('mixed',{{type='hug',actor='first',target='third'},{type='extra.pose',actor='third'}})
  scene.tags={'doting','extra.pose'}
  scene.participant_tags.third={'standing','Extra.Pose','extra.gesture'}
