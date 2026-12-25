@@ -1,6 +1,20 @@
 -- Scenes run beside each other with their own roster, panel binding, lifetime and failure.
 package.path='modkit/SceneZOI_93C44199/workspace/lua/B1/?.lua;tests/?.lua;'..package.path
 local F=require('support.runtime-fixture').new()
+-- Exercise real focus and cleanup with a spare thought icon in the native HUD.
+local opacity, writes = 1, 0
+local function valid() return true end
+local icon = {IsValid=valid, GetRenderOpacity=function() return opacity end,
+ SetRenderOpacity=function(_,value) opacity, writes = value, writes+1 end}
+local handler = {IsValid=valid, IsA=valid, ActiveInnerThoughtIconObjects={Num=function() return 0 end},
+ InnerThoughtIconWidgetPool={Num=function() return 1 end, ToTable=function()
+  return {{IsValid=valid, BW_WidgetSwitcher_Type=icon}}
+ end}}
+local system = inzoi.UB1System.Get()
+system.ManagerMap={Find=function() return {UIHandlerMap={ToTable=function() return {handler} end}} end}
+inzoi.UB1System.Get=function() return system end
+inzoi.EB1ManagerType={UI='ui'}
+inzoi.UB1SpeechBubbleUIHandler={StaticClass=function() return 'speech' end}
 require('SceneZOI.Config').max_npc_sessions=2 -- The rule is under test here, not the shipped number.
 local R,P,cfg=F.Runtime,F.Protocol,F.cfg
 local J=require('SceneZOI.Json');local Sessions=require('SceneZOI.Sessions')
@@ -62,6 +76,7 @@ local function place(id,x)F.actors[id].K2_GetActorLocation=function()return {X=x
 for id,x in pairs({[3]=1000,[4]=1000,[5]=2000,[6]=2000,[7]=3000,[8]=3000,[9]=5000,[10]=5000})do place(id,x)end
 -- The player's own scene.
 local player=player_scene(1,1,2)
+assert(opacity==0 and writes==1,'Entering a controlled scene hides thoughts')
 assert(R.snapshot().id==player and F.autosave.enabled==false,'The controlled Zoi\'s scene holds the autosave suspension')
 assert(cfg.focus_session:find(player,1,true),'The panel is told which scene it shows')
 -- A background scene beside it.
@@ -85,6 +100,7 @@ playing(second,{5,6})
 R.stop('ok',family);release(family,{7,8})
 -- The panel and autosave follow the controlled Zoi.
 F.controlled=3;R.tick(.25)
+assert(opacity==0 and writes==1,'A background exit and a direct handoff must never flash thoughts')
 local focus=P.unpack(cfg.focus_session)
 assert(R.snapshot().id==npc and focus[2]==npc,'Controlling a participant shows that scene')
 heartbeat(focus[3],focus[4])
@@ -95,6 +111,7 @@ assert(F.autosave.enabled==false and require('SceneZOI.Autosave').owner()==npc,'
 panel_reaches_focused(7)
 local input_released=0;package.loaded['SceneZOI.Native'].release_input=function()input_released=input_released+1 end
 F.controlled=10;R.tick(.25)
+assert(opacity==1 and writes==2,'Only background sessions remain')
 assert(R.snapshot()==nil and cfg.focus_session:find('none',1,true),'A free Zoi shows no scene')
 for _=1,4 do R.tick(.25)end
 assert(input_released==1,'Leaving every scene gives the input back')
@@ -112,7 +129,9 @@ assert(R.snapshot().id==other and R.snapshot(player).phase=='playing','A second 
 F.controlled=1;heartbeat('ui',1);R.tick(.25);assert(R.snapshot().id==player)
 assert(R.snapshot(other).phase=='playing','Switching back leaves the second scene playing')
 R.stop('ok',other);release(other,{9,10})
+assert(opacity==0,'Ending another scene must not release the focused HUD')
 R.stop('ok',player);release(player,{1,2})
+assert(opacity==1,'Exiting the controlled session restores thoughts immediately')
 assert(Sessions.holder('1')==nil,'Its roster is free again')
 -- An owner lease has to be renewed.
 local leased=background(7,8,true,{lifetime={lease_seconds=4}})
@@ -180,7 +199,10 @@ R.unregister(F.actors[9])
 assert(R.snapshot(streamed).phase=='exiting'and R.snapshot(npc).phase=='playing'and R.snapshot(near).phase~='exiting','Only that scene is affected')
 F.reply(streamed,10,'released');R.flush_notifications();assert(ended[streamed].code=='participant_unloaded')
 -- A save ends every scene; those with a panel and those without.
+F.controlled=3;R.tick(.25)
+assert(opacity==0 and R.snapshot().id==npc)
 cfg.save_request='save.1';R.tick(.25)
+assert(opacity==1,'Saving restores thoughts without waiting for release replies')
 assert(R.snapshot(near).phase=='exiting'and R.snapshot(npc).phase=='exiting')
 release(near,{5,6});release(npc,{3,4});assert(ended[npc].code=='saving')
 assert(not R.any_active())

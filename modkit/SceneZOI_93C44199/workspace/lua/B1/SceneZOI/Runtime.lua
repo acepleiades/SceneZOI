@@ -34,6 +34,7 @@ local ShowerWater=require('SceneZOI.ShowerWater')
 local Controller=require('SceneZOI.Controller')
 local FirstPerson=require('SceneZOI.FirstPerson')
 local HoverOutline=require('SceneZOI.HoverOutline')
+local ThoughtIcons=require('SceneZOI.ThoughtIcons')
 local Save=require('SceneZOI.SaveBridge')
 local Autosave=require('SceneZOI.Autosave')
 local Addons=require('SceneZOI.AddonAPI')
@@ -349,6 +350,7 @@ end
 local function stop_session(old, code)
     if old.water then ShowerWater.stop(old) end
     HoverOutline.leave(old)
+    ThoughtIcons.leave(old)
     FirstPerson.leave(old)
     require("SceneZOI.Speech").cancel(old,nil,"session_ending")
     if old.stopping then request_release(old); return end
@@ -376,6 +378,7 @@ function M.stop(code, token)
     end
     if code=='mod_unloaded'then HoverOutline.leave();Autosave.restore()end
     if code=='mod_unloaded'or code=='saving'then
+        ThoughtIcons.leave()
         for _,current in ipairs(Sessions.list())do stop_session(current,code)end
         if code=='mod_unloaded'then SceneVisuals.restore()end
         return
@@ -1448,6 +1451,7 @@ local function update_focus(dt)
     if target and target.stopping and (target.stop_origin.addon_id and not target.addon_stop_observed or
         target.stop_reason == "participant_unloaded" and target ~= old) then target = nil end
     HoverOutline.focus(target, target and (M.actors[id] or Controller.focus_actor(M.actors)), dt)
+    ThoughtIcons.focus(target)
     local previous_notice = shown_end_notice
     if target or shown_end_notice and not shown_end_notice.members[id] then shown_end_notice = nil end
     if target == old then

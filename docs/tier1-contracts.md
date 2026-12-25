@@ -287,7 +287,7 @@ chosen by the player. [Camera tests](../tests/first-person.lua)
 
 SceneVisuals owns temporary hidden flags only on the fixed scene roster's selected-marker components. Outside-roster markers remain under ordinary game control. It does not deactivate native effects, replace assets or change global cheats/settings. New/replaced objects are covered; initial flags are preserved. Exit/error/mod unload restore independently, with failed cleanup retried while idle and positive invalidity retiring released objects. Optional presentation errors cannot abort gameplay/participant cleanup. Another owner changing a value after our final write wins over snapshot restoration. Retain `tests/scene-visuals.lua`; native rendered acceptance is separate.
 
-Speech bubbles and thought icons remain under the game's control, including for scene participants. The current Lua exports do not provide per-Zoi visibility control for every native bubble category. SceneZOI leaves their creation, visibility and lifetime to the game.
+While the controlled Zoi belongs to a session, SceneZOI temporarily hides native thought icons for everyone, including bystanders. The game exposes a separate pool of thought widgets without the thinking Zoi's ID. A portrait can show another Zoi. The existing focus check covers both active and pooled icons and leaves speech widgets and native icon lifetimes alone. Switching to a Zoi outside a session, exiting, saving or unloading restores the previous opacity. Background sessions alone have no effect. See `tests/thought-icons.lua`.
 
 ## Actor registration
 
