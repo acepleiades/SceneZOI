@@ -5,6 +5,11 @@ SceneZOI as one exchange. The framework shows its native speech bubbles in
 order and leaves a short gap when the speaker changes. The add-on chooses the
 words, speakers and gameplay consequences. No extra panel is needed.
 
+In SceneZOI 1.16.0 and later, each running session has an independent queue. Pass its session ID even
+when the player controls someone else. Changing control leaves speech,
+task holds and handoffs intact. Keep handoffs bounded so a decision can
+time out safely if the player never opens that session's panel.
+
 ## A passing remark
 
 Use the [B2 SDK](../sdk/README.md) to check that the active host reports
@@ -15,7 +20,7 @@ registration if the exchange should hold scene tasks. Keep ticking the SDK to
 renew the integration. Subscribe to `speech_changed` if you want notifications.
 
 Suppose your add-on defines a native SpeechBubble row named `MyMod_NiceView`.
-After a focused scene enters playback, use its current snapshot and a real
+After a scene enters playback, use its current snapshot and a real
 participant ID. Each SDK transport request needs its own request ID.
 
 ```lua
@@ -87,7 +92,7 @@ when the player actually answers.
 | 100 | A decision the player needs to understand | Goes ahead of waiting reactions. An already speaking non-ambient exchange finishes its turn. |
 
 Priority accepts integers from 0 to 1000. Ties use submission order. One
-exchange is active per focused session. Each line starts its reading clock
+exchange is active per session. Each line starts its reading clock
 after the simulation receives the native show command. The 0.325-second gap and
 reading time use unpaused real seconds. Every exchange supports 1–12 lines.
 `expires_in` applies only while waiting (0.5–90 seconds, default 6 for ambient
@@ -101,15 +106,16 @@ gets a queue-full response.
   existing ticket. Use a new key for an intentional second exchange. The host
   retains the most recent 64 terminal tickets per session.
 - The submitting client can use `get_speech`, `cancel_speech` and
-  `finish_speech` with `{session_id, key}`. Subscribe or poll through the
-  same SDK client and Zoi carrier. Status includes `ticket`, `key`, `state`,
+  `finish_speech` with `{session_id, key}`. Poll through the same SDK client and Zoi carrier that submitted the ticket.
+  If that carrier has no subscription, the host can deliver speech events to
+  another subscribed carrier of the same add-on and client. Status includes `ticket`, `key`, `state`,
   `line_index` (count of lines delivered to the native renderer) and an optional
   `reason`. Native acknowledgement confirms dispatch. Verify readability in game.
 - The owner receives `speech_changed` for queued, speaking, gap, handoff and
   terminal states. Polls can also observe `starting` during native dispatch.
   `finished` means normal completion. `failed`, `cancelled` and `expired`
   release all exchange holds. Handle all three before applying a consequence.
-- Navigation, a stage change, loss of scene focus, session exit and integration
+- Navigation, a stage change, session exit and integration
   release invalidate outstanding exchanges. Saving/loading does not replay old
   tickets. An offscreen encounter can resolve its gameplay without presenting
   a conversation. Ordinary inZOI speech and add-ons calling the game directly

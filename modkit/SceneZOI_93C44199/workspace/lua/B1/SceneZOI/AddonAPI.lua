@@ -54,6 +54,17 @@ local function event_to(sub,event,targeted)
   deliver(sub.actor,'SceneZOI.API.Event',{api_version=1,instance_id=instance,addon_id=sub.addon_id,client_id=sub.client_id,event=V.copy(event)})
  end
 end
+local function targeted_subscriber(recipient,event)
+ local exact=subscribers[recipient]
+ if exact or event.name~='speech_changed'then return exact end
+ -- The session creator can queue speech through a different Zoi after
+ -- switching control. Notify one existing subscription for the same client
+ -- without moving the ticket, integration or subscription to another Zoi.
+ local addon,client=recipient:match('^([^|]+)|([^|]+)|[^|]+$')
+ for _,sub in pairs(subscribers)do
+  if sub.addon_id==addon and sub.client_id==client and (sub.names['*']or sub.names[event.name])then return sub end
+ end
+end
 -- An add-on always hears its own sessions. Others see the focused scene unless they opted in.
 function M.in_scope(sub,event)
  if event.addon_id==sub.addon_id and event.addon_client_id==sub.client_id then return true end
@@ -480,7 +491,7 @@ function M.boot()
   event.api_version=1;event.instance_id=instance;event.session_id=event.id
   revive_subscribers()
   if recipient then
-   local sub=subscribers[recipient]
+   local sub=targeted_subscriber(recipient,event)
    if sub then event_to(sub,event,true)end
    return
   end

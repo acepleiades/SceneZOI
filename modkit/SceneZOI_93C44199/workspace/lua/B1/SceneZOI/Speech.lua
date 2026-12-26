@@ -1,4 +1,4 @@
--- One turn at a time in the focused session. Each exchange owns its task layer.
+-- One exchange at a time per session. Focus only governs the panel.
 local V = require("SceneZOI.DataValidation")
 local Control = require("SceneZOI.AddonControl")
 local Tasks = require("SceneZOI.Tasks")
@@ -98,7 +98,7 @@ function M.request(s,req,owner,creator,actors)
         {"session_id","revision","key","lines"})
     if t then return status(t) end
     if not creator then Control.authorize(s,owner,"presentation",false) end
-    assert(s==Sessions.focused() and not s.stopping and not s.preparing,"session_not_ready")
+    assert(not s.stopping and not s.preparing,"session_not_ready")
     assert(args.revision==s.revision,"stale_revision")
     local priority=V.number(args.priority or 50,0,1000,true)
     local ttl=V.number(args.expires_in or (priority<=10 and 6 or 30),0.5,90)
@@ -180,7 +180,7 @@ end
 function M.tick(s,dt,scale,actors)
     local q=s.speech
     if not q or not (q.active or q.waiting[1]) then return end
-    if s~=Sessions.focused() or s.stopping or (s.preparing and not s.appearance_refresh) then return M.cancel(s,nil,"context_changed") end
+    if s.stopping or (s.preparing and not s.appearance_refresh) then return M.cancel(s,nil,"context_changed") end
     if scale<=0 then return end
     q.time=q.time+dt
     local function stale(t)

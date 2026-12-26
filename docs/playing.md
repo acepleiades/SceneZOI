@@ -81,6 +81,7 @@ If you have an idea for how scenes should fit into the game, you can
 - Use the scene panel to pick another scene, adjust playback speed, or select **Exit** to end the session. Pausing inZOI pauses playback. If an add-on started the session with **Auto-mode**, turn it off to take manual control when the add-on permits it.
 - You can switch to a free Zoi and start a second household session. Switch back to a participant to see the first session’s panel and use **Exit**. If you move far enough away for inZOI to unload a participant or the furniture in use, the session ends quietly.
 - While you control a participant, moving the cursor over a Zoi, object or piece of furniture leaves the view clear of outlines and names. Clicks still open the usual menus. Hover feedback returns when you switch to a free Zoi or exit the session.
+- While you control a participant, inZOI's thought icons disappear for everyone so they don't cover speech bubbles. Switch to a Zoi outside the session to see the icons again. Conversations in running sessions continue when you switch control.
 - Click the **eye** for [first-person view](#first-person-view). The **cog** opens [Scene Settings](settings.md) for camera sensitivity, audio, task progress and manual start.
 - [Hand Placement](settings.md#hand-placement) helps hands rest closer to different body shapes in scenes that declare supported holds. It's on by default. Open the **cog** to adjust the gap for skin and clothing or switch back to the original animation.
 
