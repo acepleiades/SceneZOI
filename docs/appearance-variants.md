@@ -97,7 +97,7 @@ for a female Zoi. Register separate variants when the bodies need different fits
 
 Use `body_age` for the rig category and `growth_steps` for a list of permitted
 life stages. When both are present the Zoi must match both. Barrier Protection
-1.2.1 declares `body: "male"` and `body_age: "Adult"` on its [attachment variant](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier/latex.json).
+1.3.0 declares `body: "male"` and `body_age: "Adult"` on its [attachment variant](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.3.0/packs/barrier/latex.json).
 A variant describes one Zoi. Keep `is_lovable` out of variant JSON.
 [Scene role requirements](group-support.md#which-zois-can-use-this-scene)
 
@@ -324,8 +324,8 @@ policy takes priority over compatible cosmetic leases when its replacement
 can be selected. If the skeleton differs, the resolver chooses the next
 compatible attachment and the policy can still report `on = true` for
 gameplay observers.
-[Variant JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier/latex.json) ·
-[Participant policy JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier/external.json)
+[Variant JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.3.0/packs/barrier/latex.json) ·
+[Participant policy JSON](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.3.0/packs/barrier/external.json)
 
 The request returns `attachment_variant_not_found` for an unregistered ID
 and `attachment_variant_incompatible` for other selection failures, such as the

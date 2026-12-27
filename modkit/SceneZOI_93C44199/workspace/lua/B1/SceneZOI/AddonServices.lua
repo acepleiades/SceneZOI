@@ -4,11 +4,13 @@ local J=require('SceneZOI.Json')
 local Control=require('SceneZOI.AddonControl')
 local Effects=require('SceneZOI.AddonEffects')
 local Panel=require('SceneZOI.AddonPanel')
+local AutoRules=require('SceneZOI.ParticipantAutoRules')
 local M={}
 local Tasks=require('SceneZOI.Tasks')
 local function runtime()return require('SceneZOI.Runtime')end
 local operations={register_integration=true,renew_integration=true,release_integration=true,request_stop=true,
  set_panel_action=true,clear_panel_action=true,set_participant_policy=true,
+ set_participant_auto_rule=true,remove_participant_auto_rule=true,
  get_session_result=true,get_navigation=true,get_task_state=true,set_speed=true,set_speed_multiplier=true,
  modify_task_progress=true,set_task_progress=true,set_task_controls=true,set_voice_mute=true,
  set_expression_override=true,clear_expression_override=true,set_outfit_item=true,get_outfit_state=true,
@@ -30,6 +32,30 @@ function M.execute(actor,req)
  if op=='get_appearance_variants'then
   V.fields(args,{'body'});if args.body~=nil then assert(args.body=='male'or args.body=='female','Unsupported appearance body')end
   return true,V.copy(require('SceneZOI.Catalog').variants(args.body))
+ end
+ if op=='set_participant_auto_rule' or op=='remove_participant_auto_rule' then
+  Control.authorize(nil,key,'participant_auto_rules')
+  local policy=(require('SceneZOI.Catalog').get_snapshot().participant_policies or {})[V.id(args.policy_id)]
+  local changed
+  if op=='set_participant_auto_rule' then
+   if args.session_id~=nil then
+    local session=runtime().api_session(args.session_id)
+    assert(not session.stopping,'session_not_ready')
+    for _,field in ipairs({'wearer_id','partner_id','participant_id'}) do
+     if args[field]~=nil then
+      local member=false
+      for _,person in ipairs(session.participants)do if person.id==args[field]then member=true;break end end
+      assert(member,'participant_not_found')
+     end
+    end
+   end
+   changed=AutoRules.set(key,req.addon_id,policy,args)
+  else
+   changed=AutoRules.remove(key,policy,args)
+  end
+  -- A replacement may also affect the previous scope of this rule.
+  if changed then runtime().auto_rules_changed(args.policy_id) end
+  return true,{applied=true,changed=changed,rule_id=args.rule_id}
  end
  local s=runtime().api_session(args.session_id)
  local function authorize(cap)assert(not s.stopping,'session_not_ready');Control.authorize(s,key,cap,runtime().is_addon_owner(req.addon_id,req.client_id,s.token))end
@@ -127,7 +153,9 @@ function M.execute(actor,req)
   return true,{participants=people,phase=s.preparing and 'preparing'or 'ready'}
  end
  if op=='release_overrides'then
-  fields({});Effects.release(s,key);Control.release_layer(s,key);return true,{released=true}
+  fields({});Effects.release(s,key);Control.release_layer(s,key)
+  if AutoRules.end_session(s.token,key) then s.auto_rules_dirty=true end
+  return true,{released=true}
  end
  if op=='set_speed'then fields({'speed_index'},{'speed_index'});authorize('speed');ready();runtime().api_speed(s,args.speed_index);return true,{speed_index=s.clock.index}end
  if op=='set_speed_multiplier'then fields({'multiplier'},{'multiplier'});authorize('speed');ready();V.number(args.multiplier,.1,2);Control.layer(s,key).speed_multiplier=args.multiplier;return true,{multiplier=args.multiplier}end

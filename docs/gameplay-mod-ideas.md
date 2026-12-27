@@ -140,6 +140,15 @@ scene playing with the original mesh.
 [Barrier Protection integration guide](https://github.com/acepleiades/SceneZOI-Barrier-Protection#integration) ·
 [Participant action policies](addons.md#participant-action-policies)
 
+A gameplay mod that models infertility can include
+`flags = {"scenezoi.pregnancy.infertile"}` and `actions = {"vaginal_sex"}`
+in an [AUTO rule](addons.md#customize-auto) for the affected Zoi or pair.
+Pregnancy checks the flag even if a manual choice or a higher priority rule
+determines the condom state. For that pair it skips the protection discussion,
+conception roll and new First Aid Kit window. Previous exposures and native
+family planning remain unchanged.
+[Pregnancy’s AUTO integration](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/main/docs/development.md#automatic-protection-rules)
+
 If you're making a barrier with its own body-region replacement, declare its
 participant policy and bind a Scene Mode action to it. SceneZOI resolves the
 automatic setting before the scene plays and publishes the committed state
@@ -210,6 +219,12 @@ prepares the swap. When the committed value changes, keep the earlier
 interval and start a new one. The final `played_scenes` list helps check
 whether an action played.
 [Playback and history fields](addon-controls.md#observation-and-outcomes)
+
+By default, Barrier Protection’s AUTO setting enables protection only for
+vaginal sex. An STI mod can register [AUTO rules](addons.md#customize-auto)
+to cover supported oral and anal actions as well. See the
+[examples for gameplay mods](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/main/docs/auto-rules.md)
+for interaction with temporary effects and infertility.
 
 If your add-on needs another barrier type, support for another action, or
 more detail about what a barrier covers, open an issue or contribute a pull

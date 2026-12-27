@@ -2,6 +2,7 @@
 -- attachment selection so every playing event sees the same protection state.
 local V = require("SceneZOI.DataValidation")
 local Protocol = require("SceneZOI.Protocol")
+local AutoRules = require("SceneZOI.ParticipantAutoRules")
 local M = {}
 local prefix = "participant_policy:"
 
@@ -17,7 +18,8 @@ function M.compile(source, metadata)
     for _, document in ipairs(source.by_kind.participant_policy or {}) do
         local rule = document.data
         local ok, err = pcall(function()
-            V.fields(rule, {"schema_version","id","addon_id","body","rating","actions","variant_id","delegates","player_scope"},
+            V.fields(rule, {"schema_version","id","addon_id","body","rating","actions","variant_id","delegates","player_scope",
+                "auto_on","auto_rules"},
                 {"schema_version","id","addon_id","body","rating","actions","variant_id"})
             assert(rule.schema_version == 1, "Unsupported participant policy schema")
             V.id(rule.id); V.id(rule.addon_id); V.id(rule.variant_id)
@@ -29,6 +31,7 @@ function M.compile(source, metadata)
                 assert(metadata.actions[action], "Unregistered policy action: " .. action)
                 assert(side=="actor" or side=="target", "Expected actor or target")
             end
+            AutoRules.validate(rule)
             if rule.delegates ~= nil then
                 local delegates = {}
                 for _,addon_id in ipairs(V.array(rule.delegates,16)) do
@@ -80,7 +83,7 @@ local function record(session, id, participant, row, revision, change, player_ch
         revision=revision, on=row.on, auto=row.auto, scope=V.copy(row.scope),
         change=change, player_change=player_change, pair_scopes=V.copy(row.pair_scopes),
         action_scopes=V.copy(row.action_scopes),
-        pair_defaults=V.copy(row.pair_defaults),
+        pair_defaults=V.copy(row.pair_defaults), auto_by_partner=V.copy(row.auto_by_partner),
     }
 end
 
@@ -197,7 +200,7 @@ local function scoped_mode(node, person, people, rule, choice)
     return matches and not competing and choice.mode or nil, matches
 end
 
-local function pair_scoped_mode(node, person, ids, rule, agreements, defaults, action_scopes, lead_in_partner)
+local function pair_scoped_mode(node, person, ids, rule, agreements, defaults, action_scopes, lead_in_partner, predictions)
     if lead_in_partner then
         local action = action_scopes and action_scopes[lead_in_partner]
         if action then return action.mode, nil, nil, {[lead_in_partner]=true} end
@@ -214,7 +217,11 @@ local function pair_scoped_mode(node, person, ids, rule, agreements, defaults, a
             if not other or other == person.id then return end
             local action_choice = action_scopes and not player_pair_action(rule, action.type) and action_scopes[other]
             local agreement = agreements and agreements[other]
-            local choice = action_choice or agreement or defaults and defaults[other]
+            local decision = predictions and predictions[other] and predictions[other][action.type]
+            -- Legacy defaults still apply below a registered rule. Explicit pair
+            -- decisions always keep their existing scope and precedence.
+            local choice = action_choice or agreement or
+                (not (decision and decision.rule_id) and defaults and defaults[other])
             if not choice or (mode and choice.mode ~= mode) then return end
             mode = choice.mode
             if action_choice then
@@ -232,6 +239,52 @@ local function pair_scoped_mode(node, person, ids, rule, agreements, defaults, a
     return mode, active_choices, active_defaults, active_actions
 end
 
+-- Resolve for each directed contact independently. A wearer has one mesh,
+-- so an AUTO requirement for one contact cannot be lost to a second contact.
+local function automatic(node, person, participants, ids, rule, token)
+    local predictions
+    if rule.auto_rules then
+        -- A global rule in a group shouldn't duplicate the same prediction
+        -- for every hypothetical pairing in every event. Keep active contacts
+        -- and any flagged facts needed by observers before the next action.
+        local active = {}
+        if #participants > 2 then
+            for _,action in ipairs(node.actions or {}) do
+                local side = rule.actions[action.type]
+                if side and action[side] == person.role then
+                    local partner = ids[action[side == "actor" and "target" or "actor"]]
+                    if partner then active[partner] = true end
+                end
+            end
+        end
+        for _, other in ipairs(participants) do
+            if person.id ~= other.id then
+                for action in pairs(rule.actions) do
+                    local decision = AutoRules.resolve(rule, token, person.id, other.id, action)
+                    if #participants == 2 or decision.flags or (active[other.id] and decision.rule_id) then
+                        predictions = predictions or {}
+                        predictions[other.id] = predictions[other.id] or {}
+                        predictions[other.id][action] = decision
+                    end
+                end
+            end
+        end
+    end
+    if node.content_rating == rule.rating then
+        for _,action in ipairs(node.actions or {}) do
+            local side = rule.actions[action.type]
+            if side and action[side] == person.role then
+                if not rule.auto_rules and not rule.auto_on then return true end
+                local other = ids[action[side == "actor" and "target" or "actor"]]
+                local decision = predictions and predictions[other] and predictions[other][action.type]
+                decision = decision or AutoRules.resolve(rule, token, person.id, other, action.type)
+                if decision.on then return true, predictions end
+            end
+        end
+    end
+    return false, predictions
+end
+
 function M.resolve(node, participants, definitions, candidates, session, modes)
     node._participant_policy_state = {}
     if not next(definitions or {}) then return candidates end
@@ -244,16 +297,11 @@ function M.resolve(node, participants, definitions, candidates, session, modes)
     for _,id in ipairs(sorted(definitions)) do
         local rule = definitions[id]
         local visible = seen[id] == true or node.content_rating == rule.rating
-        local desired, rows = {}, {}
-        if node.content_rating == rule.rating then
-            for _,action in ipairs(node.actions or {}) do
-                local side = rule.actions[action.type]
-                if side and action[side] then desired[action[side]] = true end
-            end
-        end
+        local rows = {}
         for _,person in ipairs(participants or {}) do
             local body = person.traits and person.traits.body or person.body or node.participants[person.role].body
             if body == rule.body then
+                local desired, predictions = automatic(node, person, participants, ids, rule, session and session.token)
                 local contact
                 if rule.player_scope then
                     local other = #participants == 2 and (participants[1] == person and participants[2] or participants[1])
@@ -276,17 +324,17 @@ function M.resolve(node, participants, definitions, candidates, session, modes)
                     if not mode and not explicit_match and (pair_scopes or pair_defaults or action_scopes) then
                         mode, active_pair_scopes, active_pair_defaults, active_action_scopes =
                             pair_scoped_mode(node, person, ids, rule, pair_scopes, pair_defaults, action_scopes,
-                                contact and contact.lead_in and contact.other_id)
+                                contact and contact.lead_in and contact.other_id, predictions)
                     end
                 end
-                local on = mode == "on" or not mode and desired[person.role] == true
+                local on = mode == "on" or not mode and desired
                 local auto = not mode or active_pair_defaults ~= nil
                     and active_pair_scopes == nil and active_action_scopes == nil
                 rows[person.id] = {on=on,auto=auto,name=person.task_name,scope=scope,
                     pair_scopes=pair_scopes,active_pair_scopes=active_pair_scopes,
                     pair_defaults=pair_defaults,active_pair_defaults=active_pair_defaults,
                     action_scopes=action_scopes,active_action_scopes=active_action_scopes,
-                    player_contact=contact}
+                    player_contact=contact,auto_by_partner=predictions}
                 local failed = (failures[node.id] or {})[failure_key(id, person.id)]
                 if on and not failed then
                     local slots = candidates[person.id] or {}
@@ -302,13 +350,15 @@ function M.resolve(node, participants, definitions, candidates, session, modes)
             end
         end
         if next(rows) then
-            node._participant_policy_state[id] = {visible=visible,participants=rows,delegates=V.copy(rule.delegates)}
+            node._participant_policy_state[id] = {visible=visible,participants=rows,delegates=V.copy(rule.delegates),
+                auto_rules=rule.auto_rules}
         end
     end
     return candidates
 end
 
 function M.enter(session)
+    local changed = false
     for id,state in pairs(session.node._participant_policy_state or {}) do
         if state.visible then
             session.participant_policy_seen = session.participant_policy_seen or {}
@@ -319,11 +369,18 @@ function M.enter(session)
             if not previous then
                 record(session, id, participant, row, 0)
             elseif row.on ~= previous.on or row.auto ~= previous.auto then
+                changed = true
                 local sameScope = row.scope and V.equal(row.scope,previous.scope)
                 M.commit(session, id, participant, sameScope and previous.change or nil)
+            elseif not V.equal(row.auto_by_partner, previous.auto_by_partner) then
+                changed = true
+                -- A lead-in prediction or exemption changed. Invalidate pending
+                -- requests without inventing a new click or losing an agreement.
+                record(session, id, participant, row, previous.revision + 1, previous.change)
             end
         end
     end
+    return changed
 end
 
 function M.snapshot(session)

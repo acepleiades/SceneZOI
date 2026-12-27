@@ -44,7 +44,8 @@ class FrameworkCatalogTests(unittest.TestCase):
    star = {'schema_version':1,'id':'dance_badge.star','path':'M24 0L36 36H12Z'}
    modes = {'on':'by_action','off':'pair','pair_actions':['dance']}
    policy = {'schema_version':1,'id':'dance_badge.rule','addon_id':'dance_badge','body':'male','rating':'GENERAL',
-             'actions':{'dance':'actor','hug':'actor'},'variant_id':'dance_badge.prop','player_scope':modes}
+             'actions':{'dance':'actor','hug':'actor'},'variant_id':'dance_badge.prop','player_scope':modes,
+             'auto_on':['dance'],'auto_rules':True}
    icon_file, policy_file = base / 'star.json', base / 'policy.json'
    icon_file.write_text(json.dumps(star))
    policy_file.write_text(json.dumps(policy))
@@ -53,6 +54,13 @@ class FrameworkCatalogTests(unittest.TestCase):
    before = target.read_bytes()
    rows = [json.loads(row['Value']['Text']) for row in json.loads(before)['PatchList']]
    self.assertIn(star, [row['data'] for row in rows if row['kind']=='panel_icon'])
+   self.assertIn(policy, [row['data'] for row in rows if row['kind']=='participant_policy'])
+   for invalid in [dict(policy,auto_on='dance'), dict(policy,auto_on=['hug','hug']),
+                   dict(policy,auto_on=['undefined']), dict(policy,auto_rules=1)]:
+    invalid.pop('player_scope')
+    policy_file.write_text(json.dumps(invalid))
+    with self.assertRaises(ValueError): build([pack],project)
+   policy_file.write_text(json.dumps(policy))
    for invalid in [dict(star,id='other.star'),dict(star,path='<svg/>'),dict(star,rotation=181)]:
     icon_file.write_text(json.dumps(invalid))
     with self.assertRaises(ValueError): build([pack],project)

@@ -50,9 +50,16 @@ Pregnancy shows how another add-on can read that state and act on it. Check
 dial or an adaptive group layout. With `features.participant_policy_toggle_scopes`,
 the policy declares how each of its ON and OFF choices follows the pair.
 [Panel declaration and SDK example](../docs/addon-controls.md#supply-your-own-icon-dial-and-group-layout) ·
-[Policy declaration](../docs/addons.md#participant-action-policies)
+[Policy declaration](../docs/addons.md#participant-action-policies) ·
 [Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection) ·
 [Pregnancy source tour](../examples/addon/README.md#scenezoi-pregnancy)
+
+With `features.participant_auto_rules == 1`, register `participant_auto_rules`
+or use your existing `attachments` registration. Call
+`set_participant_auto_rule` and `remove_participant_auto_rule` through
+`client:request` to [customize AUTO](../docs/addons.md#customize-auto) on a
+policy that opts in. The SDK renews the registration through `client:tick`.
+Recreate active rules after reconnecting.
 
 The SDK uses the [SceneZOI license](../LICENSE).
 

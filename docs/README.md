@@ -63,6 +63,7 @@ want to make.
 - [How would you make a pregnancy, STI, prostitution, succubus or vampire mod?](gameplay-mod-ideas.md) Find which scene facts and native systems your idea can use.
 - [Add a conversation to a scene](session-speech.md). Queue ambient remarks, witness reactions or a decision with several speakers.
 - [Add a button or toggle beside Scene Mode](addon-controls.md#scene-mode-panel-actions). It follows the full layout, including open task meters, customization and settings.
+- [Customize AUTO](addons.md#customize-auto). Set a default for each action, add temporary rules for a Zoi or pair, and read the result when several mods contribute rules.
 - [Use one male genital attachment across packs](gameplay-mod-ideas.md#how-would-you-create-a-universal-male-genital-override-mod-for-scenezoi). Keep the same model when a Zoi moves between animation packs.
 - [Follow a working gameplay add-on](../examples/addon/README.md). Start with [HZoi Gameplay](../examples/addon/README.md#hzoi-gameplay) for native invitations and staged encounters, [Barrier Protection](../examples/addon/README.md#scenezoi-barrier-protection) for dock controls and attachment swaps, or [Pregnancy](../examples/addon/README.md#scenezoi-pregnancy) for conversations, directed completion events and save-backed consequences.
 - [Choose each Zoi's body and attachments](appearance-variants.md#choose-appearance-through-the-api). Pass individual choices through the API, keep compatible fallbacks and restore the native body on Exit.

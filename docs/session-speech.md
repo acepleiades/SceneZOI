@@ -131,7 +131,7 @@ gets a queue-full response.
 - **SceneZOI Pregnancy** queues protection decisions at priority 100, holds
   the pair's Excitement tasks and uses handoff for a confirmed change that
   needs to settle before progress resumes.
-  [Speech producer](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.3/workspace/lua/B2/SceneZOIPregnancy/SessionSpeech.lua) ·
-  [Protection decisions](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.0.3/workspace/lua/B2/SceneZOIPregnancy/StagedProtection.lua)
+  [Speech producer](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.1.0/workspace/lua/B2/SceneZOIPregnancy/SessionSpeech.lua) ·
+  [Protection decisions](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/v1.1.0/workspace/lua/B2/SceneZOIPregnancy/StagedProtection.lua)
 
 For other integration operations, see [live controls](addon-controls.md).

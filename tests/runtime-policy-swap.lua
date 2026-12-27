@@ -3,7 +3,8 @@ local F = require('support.runtime-fixture').new()
 local Runtime, Events = F.Runtime, F.Events
 local Control = require('SceneZOI.AddonControl')
 local leased = assert(loadfile('modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/AddonControl.lua'))()
-for _,name in ipairs({'attachment_candidates','layer','register','tick','key','authorize'}) do Control[name] = leased[name] end
+for _,name in ipairs({'attachment_candidates','layer','register','tick','key','authorize','release',
+    'release_layer','validate_capabilities','renew'}) do Control[name] = leased[name] end
 local Catalog = require('SceneZOI.Catalog')
 local Playback = require('SceneZOI.Playback')
 local Session = require('SceneZOI.Session')
@@ -184,7 +185,7 @@ local contact = 'second'
 Catalog.resolve_appearance = function(target, participants, _, candidates, session, modes)
     target.content_rating, target.actions = 'EXPLICIT', {{type='hug',actor='first',target=contact}}
     Policies.resolve(target, participants, definitions, candidates, session, modes)
-    local mesh = target._participant_policy_state[policy].participants['1'].on
+    local mesh = target._participant_policy_state[policy].participants[participants[1].id].on
         and 'test.covered.first' or 'test.base.first'
     target.attachments, target._attachment_slots = {[mesh]={participant='first',mesh=mesh}}, {first={body_region=mesh}}
 end
@@ -265,3 +266,141 @@ assert(previewed and not previewed.on and previewed.active_pair_scopes['3']
 assert(row().on and not row().pair_scopes['3'] and not row().player_change,
     'Warming does not change the policy or report a player click')
 print('Alternate mesh prewarm passed: scoped preview and unchanged committed decisions.')
+
+-- Use the actual public native-message API with an animation already playing.
+-- A recommendation must not grant the ability to pin a choice.
+local function operation(addon, id, op, args)
+    reply = nil
+    API.receive(actor, Json.encode({api_version=1,addon_id=addon,client_id='test.client',
+        request_id=id,operation=op,arguments=args}))
+    return assert(reply)
+end
+local function register(addon, id)
+    assert(operation(addon,id,'register_integration',{capabilities={'participant_auto_rules'}}).ok)
+end
+local function update(addon, id, fields)
+    fields.policy_id,fields.rule_id = policy,'coverage'
+    return operation(addon,id,'set_participant_auto_rule',fields)
+end
+local function remove(addon, id)
+    return operation(addon,id,'remove_participant_auto_rule',{policy_id=policy,rule_id='coverage'})
+end
+local function reconcile()
+    assert(current.auto_rules_dirty)
+    Runtime.reconcile_auto_rules(current,.02)
+    assert(not current.auto_rules_dirty, current.auto_rules_retry)
+end
+local effect, event = 'test.effect', 'test.event'
+local function off_for(id)
+    return {session_id=current.token,mode='off',priority=200,wearer_id='1',partner_id=id}
+end
+assert(update(effect,'unauthorized',off_for('3')).code=='capability_not_granted')
+register(effect,'registered')
+assert(request(effect,'forbidden_pin',arguments('off')).code=='capability_not_granted')
+assert(update(effect,'opt_in_required',off_for('3')).code=='participant_policy_unavailable')
+rule.auto_rules,rule.auto_on = true,{'hug'}
+next_contact('third')
+assert(update(effect,'bad_pair',off_for('4')).code=='participant_not_found')
+assert(update(effect,'bad_session',{session_id='expired',mode='off',priority=2}).code=='session_not_found')
+assert(update(effect,'bad_type',{actions={'unknown'},mode='off',priority=2}).code=='invalid_request')
+assert(not current.auto_rules_dirty)
+local base_revision = row().policy_revision
+local before_commits = #commits
+host.mesh_swap_item = function() end
+plan.ready = false
+assert(update(effect,'apply',off_for('3')).result.changed)
+reconcile()
+assert(current.participant_policy_swap and row().on and row().policy_revision==base_revision)
+local pending = current.participant_policy_swap
+Runtime.auto_rules_changed(policy)
+reconcile()
+assert(current.participant_policy_swap==pending, 'A refresh with unchanged rules must keep the standby')
+assert(not update(effect,'idempotent',off_for('3')).result.changed and not current.auto_rules_dirty)
+assert(remove(effect,'ended_before_ready').result.changed)
+reconcile()
+Runtime.tick_policy_mesh_swaps(current,3.7)
+assert(row().on and not current.participant_policy_swap and #commits==before_commits,
+    'A removed recommendation must never commit its warming mesh')
+
+register(event,'event_registered')
+assert(update(event,'global',{mode='on',priority=100}).result.changed)
+assert(update(effect,'apply_again',off_for('3')).result.changed)
+plan.ready = false
+reconcile()
+Runtime.tick_policy_mesh_swaps(current,3.75)
+local active = row()
+assert(not active.on and active.auto and not active.change and not active.player_change)
+assert(active.auto_by_partner['3'].hug.addon_id==effect and not active.auto_by_partner['2'])
+assert(current.revision and current.clock.elapsed==2 and #commits==before_commits+1)
+local snapshot_revision = active.policy_revision
+assert(update(effect,'flag',{mode='off',priority=200,participant_id='3',flags={'test.exempt'}}).result.changed)
+reconcile()
+assert(not row().on and row().auto_by_partner['3'].hug.flags['test.exempt'])
+assert(row().policy_revision==snapshot_revision+1 and #commits==before_commits+1,
+    'A fact-only change updates live observers without touching the mesh')
+
+assert(Runtime.api_set_participant_policy(current,policy,wearer,'on','test').accepted)
+assert(row().on and not row().auto and row().auto_by_partner['3'].hug.flags['test.exempt'])
+assert(update(effect,'moved',off_for('2')).result.changed)
+reconcile()
+assert(row().on and not row().auto and row().auto_by_partner['3'].hug.addon_id==event)
+assert(Runtime.api_set_participant_policy(current,policy,wearer,'auto','test').accepted)
+next_contact('second')
+assert(row().auto and not row().on and not row().player_change)
+assert(operation(effect,'clear_session','release_overrides',{session_id=current.token}).ok)
+reconcile()
+Runtime.tick_policy_mesh_swaps(current,3.8)
+assert(row().on and row().auto and row().auto_by_partner['2'].hug.addon_id==event)
+
+assert(update(effect,'transient',{mode='off',priority=200,participant_id='1'}).result.changed)
+reconcile()
+Runtime.tick_policy_mesh_swaps(current,3.85)
+assert(not row().on)
+Control.tick(8,{current})
+assert(operation(event,'renew','renew_integration',{}).ok)
+Control.tick(4,{current})
+reconcile()
+Runtime.tick_policy_mesh_swaps(current,3.9)
+assert(row().on and row().auto_by_partner['2'].hug.addon_id==event)
+assert(operation(event,'release','release_integration',{}).ok)
+reconcile()
+assert(row().on and not row().auto_by_partner and row().auto)
+assert(update(effect,'expired_lease',off_for('2')).code=='capability_not_granted')
+print('AUTO rules passed: native requests, interrupted swaps, live changes, manual pins, scoped release and expiry.')
+
+-- Move one live rule between concurrent sessions. The old wearer must
+-- recover even when both of them are off screen and the new one is loading.
+local other = Session.new({token='other.session',node=scene(false),duration=4,subsystems=host,
+    participant_ids={'4','5'},participants={{role='first',body='male'},{role='second',body='female'}}})
+other.started,other.preparing=true,false
+Sessions.add(other)
+Catalog.resolve_appearance(other.node,other.participants,nil,{},other)
+Policies.enter(other)
+local function other_on() return Session.snapshot(other).participant_policies[policy].participants['4'].on end
+local function apply_all()
+    for _, session in ipairs({current,other}) do
+        if session.auto_rules_dirty then Runtime.reconcile_auto_rules(session,.02) end
+        if not session.preparing then Runtime.tick_policy_mesh_swaps(session,1.5) end
+    end
+end
+register(effect,'reconnect')
+assert(update(effect,'one_session',off_for('2')).ok)
+apply_all()
+assert(not row().on and other_on())
+other.preparing=true
+assert(update(effect,'move_session',{session_id=other.token,participant_id='5',mode='off',priority=200}).ok)
+apply_all()
+assert(row().on and other_on() and other.auto_rules_dirty)
+other.preparing=false
+apply_all()
+assert(row().on and not other_on())
+register(effect,'replaced_registration')
+apply_all()
+assert(row().on and other_on())
+assert(update(effect,'both_sessions',{mode='off',priority=200}).ok)
+apply_all()
+assert(not row().on and not other_on())
+assert(remove(effect,'both_sessions_end').ok)
+apply_all()
+assert(row().on and other_on())
+print('Concurrent AUTO rules passed: changing scope, deferred changes, registration replacement and global removal.')

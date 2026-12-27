@@ -14,7 +14,7 @@ SceneZOI is a free, open-source animation framework for **inZOI**. It keeps Zois
 
 **[Download SceneZOI](https://acepleiades.github.io/SceneZOI/)** · [Older releases](https://github.com/acepleiades/SceneZOI/releases) · [Report a problem](https://github.com/acepleiades/SceneZOI/issues/new/choose)
 
-1. Download the packaged Windows ZIP from the release assets. The GitHub source archives are for development. Close inZOI and extract it into `Documents\inZOI\Mods`.
+1. Download the latest packaged Windows ZIP from the release assets. The GitHub source archives are for development. Close inZOI and extract it into `Documents\inZOI\Mods`.
 2. Open `SceneZOI_93C44199` and check that `mod_manifest.json` is directly inside. When updating, replace the old mod folder.
 3. Enable **SceneZOI** in the game's mod menu, then load your save.
 
@@ -40,7 +40,7 @@ The player guide covers [optional gameplay add-ons](docs/playing.md#optional-gam
 - **Expression sets.** Give Zois different facial reactions in the same scene. You can use the game's facial animation clips. [Make an expression set](docs/expressions.md#authoring-your-own-sets)
 - **Sound effects.** Import contact, prop or ambient effects and make them play where the action happens. [Add sound effects](docs/sfx.md#import-and-register-sounds)
 - **Bodies and skeletal attachments.** Offer alternative bodies, male genitals, tongues or props. Choose a mesh for each Zoi and keep it through clothing changes without making it their permanent saved body. [Body and attachment choices](docs/appearance-variants.md)
-- **Gameplay mods.** Find compatible scenes, start one for the player or NPCs, and react to what happens in it. Add controls beside Scene Mode or temporarily swap compatible attachments in sessions from other mods. [Make your first gameplay add-on](docs/first-gameplay-addon.md) · [Authoring guide](docs/addon-authoring.md) · [API reference](docs/addons.md)
+- **Gameplay mods.** Find compatible scenes, start one for the player or NPCs, and react to what happens in it. Add controls beside Scene Mode, temporarily swap compatible attachments or [customize AUTO for a Zoi, pair or session](docs/addons.md#customize-auto). [Make your first gameplay add-on](docs/first-gameplay-addon.md) · [Authoring guide](docs/addon-authoring.md) · [API reference](docs/addons.md)
 
 The [released add-on examples](examples/addon/README.md) show three ways to
 build on the framework. HZoi Gameplay starts staged encounters. Barrier

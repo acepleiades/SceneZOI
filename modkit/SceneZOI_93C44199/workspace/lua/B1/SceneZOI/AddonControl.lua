@@ -1,9 +1,11 @@
 -- Coordination between trusted installed add-ons. Never grants navigation ownership.
 local V=require('SceneZOI.DataValidation')
 local J=require('SceneZOI.Json')
+local AutoRules=require('SceneZOI.ParticipantAutoRules')
 local M={}
 local registrations,results,result_order,serial={},{},{},0
-local capabilities={interrupt=true,speed=true,tasks=true,presentation=true,outfits=true,attachments=true,panel=true}
+local capabilities={interrupt=true,speed=true,tasks=true,presentation=true,outfits=true,attachments=true,panel=true,
+ participant_auto_rules=true}
 function M.key(addon,client,entity)return addon..'|'..client..'|'..entity end
 function M.validate_capabilities(names)
  V.array(names,8);local granted={}
@@ -19,6 +21,7 @@ end
 function M.renew(key)local r=assert(registrations[key],'integration_not_registered');r.age=0;return {lease_seconds=12}end
 function M.authorize(current,key,capability,creator)
  local r=registrations[key]
+ if capability=='participant_auto_rules'and r and r.capabilities.attachments then return true end
  assert(creator or(r and r.capabilities[capability]),'capability_not_granted')
  -- Creators also register for expiring modifiers; abandoned clients must release them.
  if capability~='interrupt'then assert(r and r.capabilities[capability],'capability_not_granted')end
@@ -49,7 +52,11 @@ function M.tick(dt,sessions,release)
  table.sort(expired)
  for _,key in ipairs(expired)do
   registrations[key]=nil
-  for _,s in ipairs(sessions)do M.release(s,key)end
+  local changed=AutoRules.release(key)
+  for _,s in ipairs(sessions)do
+   M.release(s,key)
+   if changed then s.auto_rules_dirty=true end
+  end
   if release then release(key)end
  end
 end

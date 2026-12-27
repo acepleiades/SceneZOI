@@ -321,7 +321,16 @@ def build(pack_paths, project, expression_paths=None, expression_project=None, p
             check(type(rotation) in (int, float) and -180 <= rotation <= 180, 'Invalid panel icon rotation')
             check(data['id'] not in icons or icons[data['id']] == data, 'Conflicting panel icon')
             icons[data['id']] = data
-        elif kind == 'participant_policy' and 'player_scope' in data:
+        elif kind == 'participant_policy':
+            if 'auto_rules' in data:
+                check(type(data['auto_rules']) is bool, 'Invalid automatic rule opt-in')
+            if 'auto_on' in data:
+                actions = data['auto_on']
+                check(isinstance(actions, list) and len(actions) <= 32 and
+                      all(isinstance(a, str) and a in data['actions'] for a in actions) and
+                      len(set(actions)) == len(actions), 'Invalid automatic policy actions')
+            if 'player_scope' not in data:
+                continue
             scope = data['player_scope']
             fields(scope, ['pair_actions', 'on', 'off'], ['pair_actions', 'on', 'off'])
             actions = scope['pair_actions']

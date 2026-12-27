@@ -66,7 +66,7 @@ manifests. Each `data_files` entry has a `kind` and relative JSON `file`.
 Barrier Protection uses `data_files` to register its `participant_policy`,
 `attachment_variant` and `panel_icon`. Its Lua binds the controls to the policy
 and selects the icon by ID in sessions started by any add-on. [Icon format and example](addon-controls.md#supply-your-own-icon-dial-and-group-layout)
-[Barrier Protection pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/packs/barrier.json) ·
+[Barrier Protection pack manifest](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.3.0/packs/barrier.json) ·
 [Participant action policies](addons.md#participant-action-policies)
 
 From the SceneZOI checkout, stage the framework or an independent author's pack:

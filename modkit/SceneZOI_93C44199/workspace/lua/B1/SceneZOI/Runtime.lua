@@ -47,6 +47,7 @@ local Sessions=require('SceneZOI.Sessions')
 local Plan = require("SceneZOI.Plan")
 local AddonPanel = require("SceneZOI.AddonPanel")
 local ParticipantPolicies = require("SceneZOI.ParticipantPolicies")
+local AutoRules = require("SceneZOI.ParticipantAutoRules")
 -- Session tokens (client.sequence.serial) key the save journal's recovery records, which outlive this Lua state.
 -- The serial starts at a number of this launch's own (time and chance), not at 0: a new session can never reuse the
 -- token of a record deferred from an earlier launch. The token keeps its shape (the last field is digits).
@@ -238,6 +239,7 @@ local function finish_stop(old, code)
     old.final_focus = had_panel or old.focus_at_stop == true
     local confirmed = retain_unconfirmed(old)
     Sessions.remove(old)
+    AutoRules.end_session(old.token)
     if had_panel and Catalog.publish then pcall(Catalog.publish)end
     reconcile_autosave()
     code = code or "ok"
@@ -1113,6 +1115,7 @@ local function cancel_policy_swap(current)
     local swap = current.participant_policy_swap
     if not swap then return end
     current.subsystems:cancel_mesh_swap(swap.plan)
+    if swap.automatic then current.auto_rules_dirty = true end
     current.participant_policy_swap = nil
 end
 
@@ -1172,6 +1175,7 @@ local function finish_appearance(current)
             policy.default_changed)
         current.participant_policy_refresh = nil
     end
+    ParticipantPolicies.enter(current)
     notify(current, 'appearance_changed')
     publish_node(current)
     publish_phase(current, 'playing', 'ok')
@@ -1724,6 +1728,7 @@ local function advance(current, dt, frame)
         else current.preparation_stage = not bodies_ready and "temporary_body" or not clothing_ready and "clothing_coverage" or "appearance" end
     end
     M.reconcile_attachment_variants(current,dt)
+    if current.auto_rules_dirty then M.reconcile_auto_rules(current,dt) end
     Effects.tick(current,dt,function(p,item,enabled)
         begin_outfit(current,{participant=p,item=item,piece=p.outfit_items[item],enabled=enabled and '1'or '0',acknowledged=false})
     end)
@@ -1894,6 +1899,7 @@ function M.api_session(id)
     return assert(type(id)=='string'and Sessions.get(id),'session_not_found')
 end
 function M.release_integration(key)
+    if AutoRules.release(key) then M.auto_rules_changed() end
     Control.release(Sessions.focused(),key)
     for _,current in ipairs(Sessions.list())do
         require("SceneZOI.Speech").cancel(current,key,"integration_released")
@@ -1993,6 +1999,11 @@ end
 
 local function fail_policy_swap(current, swap, detail)
     cancel_policy_swap(current)
+    if swap.automatic then
+        -- Retry through the normal attachment path, with its existing
+        -- preparation failure handling, rather than looping a failed standby.
+        current.auto_rules_fallback = true
+    end
     Diagnostics.record('attachment_mesh_swap_failed', {session_id=current.token, scene_id=current.node.id,
         participant_id=swap.participant.id, detail=Diagnostics.detail(tostring(detail))})
 end
@@ -2001,9 +2012,12 @@ local function commit_policy_swap(current, swap, position)
     local ok, err = pcall(current.subsystems.commit_mesh_swap, current.subsystems, swap.plan, position)
     if not ok then fail_policy_swap(current, swap, err); return false end
     current.node, current.participant_policy_swap = swap.target, nil
-    current.participant_policy_modes = swap.modes
-    ParticipantPolicies.commit(current, swap.id, swap.participant.id, swap.change, swap.player_change,
-        swap.default_changed)
+    if not swap.automatic then
+        current.participant_policy_modes = swap.modes
+        ParticipantPolicies.commit(current, swap.id, swap.participant.id, swap.change, swap.player_change,
+            swap.default_changed)
+    end
+    ParticipantPolicies.enter(current)
     Playback.refresh_subsystem_tracks(current)
     require('SceneZOI.VariantSelection').report(current)
     Diagnostics.record('attachment_mesh_swapped', {session_id=current.token, scene_id=current.node.id,
@@ -2011,6 +2025,86 @@ local function commit_policy_swap(current, swap, position)
         elapsed_ms=math.floor((host_diagnostic_seconds-swap.started)*1000+.5), animation_position=position})
     notify(current, 'appearance_changed')
     return true
+end
+
+-- Mutations are rare. Coalesce them until the next safe playback update,
+-- including changes to background sessions or to a rule's previous scope.
+function M.auto_rules_changed(policy_id)
+    for _, current in ipairs(Sessions.view()) do
+        local state = current.node._participant_policy_state or {}
+        if not current.stopping and (not policy_id or state[policy_id]) then
+            current.auto_rules_dirty = true
+            current.auto_rules_retry = nil
+        end
+    end
+end
+
+local function apply_auto_rules(current)
+    local node = current.node
+    local preview = {id=node.id, actions=node.actions, participants=node.participants, content_rating=node.content_rating}
+    ParticipantPolicies.resolve(preview, current.participants, Catalog.get_snapshot().participant_policies or {}, nil, current)
+    local pending = current.participant_policy_swap
+    if pending then
+        -- A rule for another session must not restart this wearer's warm-up.
+        if V.equal(preview._participant_policy_state, pending.target._participant_policy_state) then return end
+        cancel_policy_swap(current)
+    end
+    local changed, wearer
+    for id, policy in pairs(preview._participant_policy_state) do
+        local previous = node._participant_policy_state[id]
+        for _, person in ipairs(current.participants) do
+            local row = policy.participants[person.id]
+            local old = previous and previous.participants[person.id]
+            if row and old then
+                if row.on ~= old.on then wearer = person end
+                if row.on ~= old.on or not V.equal(row.auto_by_partner, old.auto_by_partner) then changed = true end
+            end
+        end
+    end
+    if not changed then
+        -- Another appearance operation may already have resolved these
+        -- rules on the live node without needing to swap its mesh.
+        if ParticipantPolicies.enter(current) then notify(current, 'appearance_changed') end
+        return
+    end
+    if not wearer then
+        -- No mesh changed. Keep the existing selection and any native failures.
+        node._participant_policy_state = preview._participant_policy_state
+    else
+        local target = resolve_appearance(current, current.appearance_selections)
+        if not same_attachment_variants(current, target) and not current.auto_rules_fallback then
+            -- The planner verifies that only this wearer's mesh would change.
+            local plan = current.subsystems:plan_mesh_swap(target, wearer)
+            if plan then
+                current.participant_policy_swap = {automatic=true, plan=plan, target=target, participant=wearer,
+                    started=host_diagnostic_seconds, prewarmed=plan.ready == true}
+                return
+            end
+        end
+        refresh_attachment_variants(current, target)
+        if current.preparing then return end
+    end
+    ParticipantPolicies.enter(current)
+    notify(current, 'appearance_changed')
+end
+
+function M.reconcile_auto_rules(current, dt)
+    if current.preparing or current.stopping or not current.started then return end
+    if current.participant_policy_swap and not current.participant_policy_swap.automatic then return end
+    if current.auto_rules_retry then
+        current.auto_rules_retry = current.auto_rules_retry - dt
+        if current.auto_rules_retry > 0 then return end
+    end
+    local ok, err = pcall(apply_auto_rules, current)
+    if ok then
+        current.auto_rules_dirty, current.auto_rules_retry, current.auto_rules_fallback = nil, nil, nil
+    else
+        if not current.auto_rules_retry then
+            Diagnostics.record('participant_auto_rule_refresh_pending', {session_id=current.token,
+                scene_id=current.node.id,detail=Diagnostics.detail(tostring(err))})
+        end
+        current.auto_rules_retry, current.auto_rules_fallback = Config.heartbeat_interval, true
+    end
 end
 
 local function prewarm_policy_mesh(current)
@@ -2066,6 +2160,10 @@ function M.api_set_participant_policy(current, policy_id, participant, mode, add
     local args = request and request.arguments
     if policy.addon_id ~= addon_id then
         assert(request and ParticipantPolicies.can_delegate(policy, addon_id), 'participant_policy_unavailable')
+        -- Wait for a live automatic change to commit before accepting an
+        -- agreement based on the previous state or an outdated exemption.
+        assert(not (current.participant_policy_swap and current.participant_policy_swap.automatic),
+            'session_not_ready')
         assert(mode == 'on' or mode == 'off', 'Invalid delegated participant policy mode')
         if args.scope ~= nil then scope = ParticipantPolicies.scope(current, policy, participant.id, args.scope) end
         ParticipantPolicies.check_expected(current, policy_id, participant.id, args, scope)
@@ -2078,7 +2176,7 @@ function M.api_set_participant_policy(current, policy_id, participant, mode, add
     end
     local swap = current.participant_policy_swap
     if swap then
-        assert(swap.id == policy_id and swap.participant.id == participant.id
+        assert(swap.automatic or swap.id == policy_id and swap.participant.id == participant.id
             and (policy.addon_id == addon_id and (swap.change or swap.default_changed)
                 or swap.default_changed and not default_changed), 'session_not_ready')
         cancel_policy_swap(current)
@@ -2110,6 +2208,7 @@ function M.api_set_participant_policy(current, policy_id, participant, mode, add
         if change or default_changed then result.phase = 'pending' end
     else
         ParticipantPolicies.commit(current, policy_id, participant.id, change, player_change, default_changed)
+        ParticipantPolicies.enter(current)
     end
     return result
 end

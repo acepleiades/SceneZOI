@@ -92,8 +92,10 @@ or settings. These controls hide and return with the panel.
 For example, SceneZOI Barrier Protection adds a switch and an **AUTO** dial in
 the bottom-right dock during explicit scenes. If there are multiple eligible
 wearers, scroll the dock to find each Zoi's controls. The controls hide in
-other scenes and pair choices carry over within the session.
-[Barrier Protection download and requirements](https://github.com/acepleiades/SceneZOI-Barrier-Protection/releases/latest)
+other scenes and pair choices carry over within the session. Choose
+**AUTO** to return to the current rules for that pair. Compatible gameplay
+mods can change those rules during a scene.
+[Barrier Protection download and requirements](https://acepleiades.github.io/SceneZOI-Barrier-Protection/)
 
 The icon to the left of each rated scene choice shows its content rating. A
 couple means GENERAL, two hearts mean SUGGESTIVE, and a heart with flames means
@@ -180,18 +182,24 @@ Use only the player pack in your game.
 
 ## Optional gameplay add-ons
 
-- **HZoi Gameplay** lets players and NPCs start staged encounters through
-  gameplay interactions. [Download and install](https://acepleiades.github.io/HZoi-Gameplay/)
-- **SceneZOI Barrier Protection** adds automatic and manual condom controls.
-  It requires the HZoi player pack for its attachment assets.
-  [Download and requirements](https://acepleiades.github.io/SceneZOI-Barrier-Protection/)
-- **SceneZOI Pregnancy** adds protection conversations, a chance of pregnancy
-  from eligible encounters, and emergency contraception through First Aid Kits.
-  It requires Barrier Protection and HZoi. You can use the manual picker
-  without HZoi Gameplay. When adding Pregnancy to a save,
-  save once after the household loads to activate the journal.
-  [When conversations and First Aid Kits are available](https://github.com/acepleiades/SceneZOI-Pregnancy#who-qualifies) ·
-  [Download and requirements](https://acepleiades.github.io/SceneZOI-Pregnancy/)
+Use the latest versions of [SceneZOI](https://acepleiades.github.io/SceneZOI/),
+your chosen add-ons and the packs they require.
+
+- **[HZoi Gameplay](https://acepleiades.github.io/HZoi-Gameplay/)** lets players
+  and NPCs start staged encounters through gameplay interactions. It requires a
+  compatible content pack such as [HZoi](#optional-hzoi-pack).
+- **[SceneZOI Barrier Protection](https://acepleiades.github.io/SceneZOI-Barrier-Protection/)**
+  adds a condom switch. By default, AUTO turns protection on only for vaginal
+  sex. It requires the [HZoi player pack](#optional-hzoi-pack).
+- **[SceneZOI Pregnancy](https://acepleiades.github.io/SceneZOI-Pregnancy/)**
+  adds protection conversations, a chance of pregnancy from eligible encounters
+  and emergency contraception through First Aid Kits. It requires
+  [Barrier Protection](https://acepleiades.github.io/SceneZOI-Barrier-Protection/)
+  and [HZoi](#optional-hzoi-pack). When a Zoi learns she’s pregnant, Pregnancy
+  can suggest leaving protection off for vaginal sex in AUTO.
+  You can use the manual picker without HZoi Gameplay. When adding Pregnancy
+  to a save, save once after the household loads to activate the journal.
+  [When conversations and First Aid Kits are available](https://github.com/acepleiades/SceneZOI-Pregnancy#who-qualifies)
 
 ## Report a problem
 

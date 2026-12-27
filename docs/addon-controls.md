@@ -4,7 +4,7 @@ These controls extend the version-1 native-message contract. Negotiate `get_vers
 `furniture_discovery`, `exact_furniture_search`, `furniture_pairs`, `session_results`, `integration_leases`, `live_controls`,
 `presentation_overrides`, `facial_poses`, `head_attachments`, `appearance_variants`,
 `attachment_variant_overrides`, `panel_actions`, `panel_action_layouts`,
-`panel_policy_actions`, `participant_policies`, `addon_data`, and `events: 2`.
+`panel_policy_actions`, `participant_policies`, `participant_auto_rules`, `addon_data`, and `events: 2`.
 For background starts and automatic navigation, see the
 [session and plan API](addons.md#concurrent-and-background-sessions).
 
@@ -118,20 +118,29 @@ and explicitly register again. Do not blindly retry an uncertain gameplay reward
 
 Before writing modifiers, call `register_integration {capabilities:[...]}`.
 Recognized capabilities are `interrupt`, `speed`, `tasks`, `presentation`,
-`outfits`, `attachments`, and `panel`. Reading/subscribing grants none. Registration binds the
-add-on/client/entity and expires after **12 host real seconds** without renewal;
-`renew_integration {}` refreshes it. The supplied SDK renews every two real seconds.
+`outfits`, `attachments`, `panel` and `participant_auto_rules`. Use
+[`participant_auto_rules`](addons.md#customize-auto) to contribute automatic
+settings to policies that opt in. This capability grants only
+`set_participant_auto_rule` and `remove_participant_auto_rule`. An existing
+`attachments` registration also permits both operations. Reading or
+subscribing grants no capabilities.
+
+Registration binds the add-on, client and entity. It expires after **12
+seconds of real time** without renewal. Use `renew_integration {}` to refresh
+it. The supplied SDK renews every two real seconds.
 Tick the SDK with real elapsed time even while gameplay is paused. If a long
 load causes renewal to return `integration_not_registered`, register again and
 re-establish the controls you still need from the current session snapshot.
 
 `release_integration {}` unregisters and releases that caller's modifiers/effects.
 Re-registering replaces its capabilities and releases its previous effects.
-`release_overrides {session_id}` releases effects/modifiers for that session while
-retaining registration. Expiry/unload releases them too; unloading a foreign mod
-is detected by lease expiry. Registrations are limited to 64, session attachments
-to 32. This is cooperation between trusted executable mods, not an anti-cheat or
-security boundary. No per-command popup is introduced.
+`release_overrides {session_id}` releases effects and modifiers for that
+session while retaining registration. This includes AUTO rules with that
+`session_id`. Rules that cover multiple sessions stay active. Lease expiry
+clears all of the integration’s rules and effects, including after unload.
+The host supports up to 64 registrations in total and 32 attachments per
+session. These controls coordinate trusted executable mods. They provide
+no anti-cheat protection, security boundary or per-command prompt.
 
 `request_stop {session_id, reason, display_reason?}` needs `interrupt` (or creator
 identity). Use it to end a session after a gameplay event, such as a spectator
@@ -156,7 +165,9 @@ in `stop_origin` with ordinary ending and ended events.
 
 Successful integration control/release operations emit `addon_control_changed`
 while a session remains active, with copied
-`integration {addon_id,client_id,operation}`. Interruption outcomes use the ordinary
+`integration {addon_id,client_id,operation}`. Setting or removing an AUTO
+rule can affect multiple sessions. Listen for `appearance_changed` on each
+affected session instead. Interruption outcomes use the ordinary
 ending/ended events. Speed changes retain
 their ordinary speed event; task completions come exclusively from the task engine.
 
@@ -267,7 +278,8 @@ Pass `policy_control = {policy_id, participant_id, toggle}` with the other
 `show_state = true`. SceneZOI displays the checked state from the bound policy.
 Use `toggle = "enabled"` to flip the current value and pin it in manual mode.
 With `toggle = "auto"`, turning Auto off pins the current value, and turning
-it back on recomputes the value from the current scene.
+it back on recomputes the value from the current scene and any applicable
+[AUTO rules](addons.md#customize-auto).
 
 SceneZOI handles the bound click and publishes the committed policy state.
 The button can show immediate feedback while it waits for confirmation and
@@ -281,7 +293,7 @@ with a shared group ID. It registers them when the policy's `visible` field
 becomes true. It passes `content_rating = "EXPLICIT"` for each
 control, so the dock shows them only during explicit scenes. The policy can
 retain pair choices while the controls are hidden.
-[Barrier Protection button code](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.2.1/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L56)
+[Barrier Protection button code](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/v1.3.0/workspace/lua/B2/Components/SceneZOIBarrierProtection.lua#L21-L43)
 
 ### Supply your own icon, dial and group layout
 

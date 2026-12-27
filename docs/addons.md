@@ -863,8 +863,11 @@ A schema 1 declaration contains `id` (namespaced to the pack),
 `rating` (a SceneZOI content rating), `actions` (a map of canonical action IDs
 to `actor` or `target`), and `variant_id` (a registered body-region attachment
 variant). Use the directed action roles to choose who wears the attachment.
-Each matched participant starts in Auto, with the switch on when they occupy
-the selected side of a listed action in a scene of that rating.
+Each matched participant starts in AUTO. By default, occupying the selected
+side of a listed action in a scene of that rating switches the policy on.
+Use [automatic rules](#customize-auto) to narrow the default or let gameplay
+mods change it.
+
 The policy's `visible` field becomes true at the first matching rating and
 stays true through that session. A bound panel action can also declare
 `content_rating` to show only in scenes of that rating. A selected variant
@@ -949,6 +952,163 @@ the participant can still have `on = true`, with
 attachment. `"selected"` means the policy's variant won selection. Clothing
 and native component readiness still determine whether it renders.
 
+#### Customize AUTO
+
+A pack can choose which actions switch a policy on automatically. A gameplay
+mod can then change AUTO for a particular Zoi, pair or session if the policy
+allows it. A player’s manual choice keeps its usual scope.
+
+**Declare the defaults.** SceneZOI 1.17.0 adds two optional fields to
+`participant_policy`. Older hosts skip declarations containing unknown fields.
+This example assumes a pack named `festival` with a registered, compatible
+`body_region` variant named `festival.badge_mesh`.
+
+```json
+{
+  "schema_version": 1,
+  "id": "festival.badge",
+  "addon_id": "festival",
+  "body": "female",
+  "rating": "GENERAL",
+  "variant_id": "festival.badge_mesh",
+  "actions": {"dance": "actor", "hug": "target"},
+  "auto_on": ["dance"],
+  "auto_rules": true
+}
+```
+
+For a matching wearer, AUTO starts ON when dancing and OFF when receiving a
+hug. Both actions still support manual controls. Set `auto_on` to any list
+of up to 32 distinct keys from `actions`. An empty list starts every action
+OFF. Omitting the field starts every supported action ON. The separate
+`auto_rules` switch accepts rules from registered clients and defaults to
+false. The policy’s rating and wearer requirements still apply.
+
+**Add a temporary rule.** Suppose a festival mod wants a guest to wear a
+badge when someone hugs them. Check that `get_version` returns
+`features.participant_auto_rules == 1`. Register the capability once on
+your [SDK client](../sdk/README.md) and wait for a successful reply. If
+you already registered `attachments`, you can skip this registration.
+Re-registering clears existing rules and other effects.
+
+```lua
+client:request(owner, nextId(), "register_integration", {
+    capabilities = {"participant_auto_rules"},
+})
+```
+
+Call these handlers when a guest arrives and leaves. Pass the current
+native owner for the same client and the guest’s decimal Zoi ID as a string.
+Here `nextId()` supplies a fresh request ID for each operation.
+
+```lua
+local function arrive(owner, zoiId)
+    client:request(owner, nextId(), "set_participant_auto_rule", {
+        policy_id = "festival.badge", rule_id = "guest." .. zoiId,
+        wearer_id = zoiId, actions = {"hug"}, mode = "on", priority = 100,
+        flags = {"festival.guest"},
+    })
+end
+
+local function leave(owner, zoiId)
+    client:request(owner, nextId(), "remove_participant_auto_rule", {
+        policy_id = "festival.badge", rule_id = "guest." .. zoiId,
+    })
+end
+```
+
+Use `participant_id` in place of `wearer_id` if either Zoi’s attendance
+should turn the badge on for the hug’s target. To limit the rule to one
+pair in one session, supply `wearer_id`, `partner_id` and `session_id`.
+
+| Set request field | Meaning |
+| --- | --- |
+| `policy_id`, `rule_id` | Required identifiers. An integration owns up to 256 rules per policy. Reusing the same rule ID on that integration replaces its entire definition. |
+| `mode`, `priority` | Required `"on"` or `"off"` and integer 1–1000. The highest matching priority wins. |
+| `actions` | Optional list of 1–32 distinct supported actions. Omit to match every supported action. |
+| `wearer_id`, `partner_id`, `participant_id` | Optional positive decimal strings. The first two refer to directed roles. The third matches either side. All supplied filters must match. |
+| `session_id` | Optional live session. Any named Zois must belong to it. Omit to cover current and future sessions. |
+| `flags` | Optional list of 1–16 distinct identifiers for cooperating add-ons. Use namespaced IDs. |
+
+Policy IDs, rule IDs, action keys and flags start with a lowercase letter
+and can contain up to 96 characters. The remaining characters can be
+lowercase letters, digits, dots, underscores or hyphens. Wearer and partner
+must be different Zois. Supplying an either-side filter for a third Zoi is
+invalid.
+
+**Resolve competing rules.** A matching rule takes precedence over a
+[pair default](#suggest-a-pairs-automatic-default) and the pack default.
+Manual choices and explicit agreements still apply within their scopes.
+SceneZOI ranks matching rules separately for each wearer, partner and action.
+
+1. Compare priority first. A higher number wins even if the rule is broader.
+2. Count one point for a session filter, one per distinct Zoi and one for
+   limiting the action list to a proper subset. More points win.
+3. If tied, prefer a rule with no either-side filter, then fewer actions,
+   then ON. Compare add-on IDs and finally rule IDs in ascending order.
+   Redundant Zoi filters count only once. A fixed wearer and a different
+   either-side Zoi count as a directed pair.
+
+For example, a priority 200 OFF rule for the whole festival beats the
+guest’s priority 100 ON rule. Removing it restores the guest’s rule.
+A wearer with multiple simultaneous AUTO contacts uses ON if any requires
+it. The existing [group agreement rules](#delegate-a-policy-change) still apply.
+
+**Read the result.** Both requests return
+`{applied=true, changed=boolean, rule_id=...}` on success. Setting an
+identical rule or removing an absent rule returns `changed=false`. Removing
+a rule takes only `policy_id` and `rule_id` and affects only your registration.
+A missing policy or one with rules disabled returns
+`participant_policy_unavailable`. A missing registration or capability
+returns `capability_not_granted`.
+
+After a rule changes, the host reevaluates affected sessions, including
+background sessions, at the next safe playback update.
+It emits `appearance_changed` when the effective state or predictions change.
+Several updates can produce one event. A pending mesh swap keeps the prior
+decision in playing events. **For gameplay outcomes, read the wearer’s
+`on` value from the event that describes the action.** An automatic update
+creates no player click or agreement.
+
+An opted-in policy reports `auto_rules=true`. Its wearer row can also
+include `auto_by_partner[partnerId][action]`, even during a lead-in or
+under a manual choice. This entry predicts the registered rule or pack
+default for that contact. It excludes manual choices, agreements and pair
+defaults. Two-Zoi sessions include every supported action. Groups include
+matching rules for current partners and flagged entries for any partner.
+Treat a missing entry as unknown.
+
+```lua
+local function badgeState(event, wearerId, partnerId)
+    local policy = (event.participant_policies or {})["festival.badge"]
+    local wearer = policy and policy.participants[wearerId]
+    if not wearer then return nil end
+    local actions = (wearer.auto_by_partner or {})[partnerId]
+    local hug = actions and actions.hug
+    if not hug then return wearer.on end
+    local guest = (hug.flags or {})["festival.guest"] == true
+    return wearer.on, hug.on, guest
+end
+```
+
+The helper returns the current state, the prediction for a hug and the
+guest flag. Missing values are `nil`. The winning rule supplies `addon_id`
+and `rule_id`. The guest flag from the ON rule stays true even while the
+higher priority OFF rule wins. SceneZOI combines flags from **all**
+matching rules. The cooperating mods define their meaning.
+A prediction change can advance the wearer’s `policy_revision` even if
+`on` stays the same. Recheck the latest revision before submitting a
+[delegated decision](#delegate-a-policy-change).
+
+**Clean up.** Session end discards rules scoped to that session.
+`release_overrides` clears only the caller’s session-specific rules for
+that session. Broader rules remain until removed or the integration ends.
+Releasing, replacing or losing a registration discards all its rules.
+Recreate applicable rules after reconnecting.
+
+[Integration lifetime](addon-controls.md#cooperation-between-independent-add-ons) ·
+[Barrier Protection examples](https://github.com/acepleiades/SceneZOI-Barrier-Protection/blob/main/docs/auto-rules.md)
+
 #### Delegate a policy change
 
 On hosts with `features.participant_policy_delegation`, a policy owner can list
@@ -980,8 +1140,9 @@ ready. Wait for the playing snapshot of the same session and node to show the
 requested `on` and `change = {addon_id, request_id}` on that wearer. Use a
 request ID unique within your integration. The receipt identifies a committed
 delegate change. An owner change clears it, including an owner reasserting the
-same value. An automatic policy change also clears it and advances the
-wearer's revision. Discard pending requests on navigation or session end.
+same value. An automatic mode change advances the wearer’s revision and can
+clear that receipt. A change to AUTO predictions alone preserves the
+agreement. Discard pending requests on navigation or session end.
 
 If `features.participant_policy_action_scope == 1`, a delegate can add
 `scope = {action = "<registered policy action>", other_id = "<participant ID>"}`.
@@ -1005,8 +1166,8 @@ receiving role.
 A second partner can have a separate choice. When the wearer has several
 simultaneous policy contacts, every contact must have an identifiable partner
 with the same stored mode. A missing binding, missing agreement, or conflicting
-mode leaves the wearer on AUTO for that node. Nodes with no policy contact also
-use AUTO.
+mode leaves the wearer on AUTO for that node. With `player_scope`, a
+matching two-Zoi lead-in can also use a stored choice for the pair.
 
 The wearer's `pair_scopes[other_id] = {mode, change = {addon_id, request_id}}`
 contains the committed decision and receipt, including while the pair is
@@ -1026,10 +1187,12 @@ Apply it during a lead-in so the next matching scene starts with the
 desired state.
 
 SceneZOI checks the manual wearer mode and explicit scope choices first.
-It uses the pair default when the wearer is on AUTO and the scene binds
-the two Zois in a policy action. If concurrent contacts disagree or any
-contact lacks a compatible choice, SceneZOI uses the policy declared by
-the pack. An owner's ON or OFF holds until AUTO is selected again.
+It uses a pair default when the wearer is on AUTO, the scene binds the two
+Zois in a policy action and no [registered AUTO rule](#customize-auto)
+matches that contact. If concurrent contacts disagree or any contact lacks a
+compatible choice, SceneZOI resolves AUTO using registered rules and pack
+defaults. An owner’s participant-wide ON or OFF holds until AUTO is selected
+again.
 
 Check `pair_defaults[other_id] = {mode, change = {addon_id, request_id}}`
 for a committed receipt. `active_pair_defaults[other_id] == true` indicates

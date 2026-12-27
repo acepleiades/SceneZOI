@@ -370,4 +370,51 @@ do
     modern.player_scope.off = "unknown"
     assert(not compile_modern(modern)[rule.id])
 end
+do
+    local Rules = require("SceneZOI.ParticipantAutoRules")
+    local scoped = V.copy(rule)
+    scoped.auto_on, scoped.auto_rules = {"vaginal_sex"}, true
+    definitions = compile(scoped)
+    session = {participants=people,token="session.one"}
+    local first = {type="vaginal_sex",actor="first",target="other"}
+    local second = {type="vaginal_sex",actor="second",target="other"}
+    local extra = {type="fellatio",actor="second",target="first"}
+    local function suggest(key, fields)
+        fields.policy_id, fields.rule_id = scoped.id, "coverage"
+        assert(Rules.set(key,key,scoped,fields))
+    end
+    suggest("effect", {priority=200,mode="off",partner_id="13",wearer_id="11",session_id=session.token})
+    local function both() return resolve("EXPLICIT",{first,second}).participants end
+    local pair = both()
+    assert(not pair["11"].on and pair["12"].on and pair["11"].auto)
+    assert(pair["11"].auto_by_partner["13"].vaginal_sex.addon_id=="effect")
+    assert(not resolve("EXPLICIT",{first,extra}).participants["11"].on)
+    suggest("event",{priority=100,mode="on"})
+    local active = resolve("EXPLICIT",{first,extra}).participants["11"]
+    assert(active.on and active.auto and active.auto_by_partner["12"].fellatio.addon_id=="event",
+        "One contact with AUTO ON must retain a shared mesh")
+    assert(not resolve("GENERAL",{first,extra}).participants["11"].on)
+    session.token = "session.two"
+    assert(both()["11"].on, "A rule for the other session leaked")
+    suggest("trait",{priority=50,mode="off",participant_id="13",flags={"test.exempt"},actions={"vaginal_sex"}})
+    assert(both()["12"].auto_by_partner["13"].vaginal_sex.flags["test.exempt"])
+    assert(Rules.release("event"))
+    assert(not both()["11"].on and not both()["12"].on)
+    Rules.reset()
+
+    -- The SDK accepts 32 participants. A global recommendation should not
+    -- overflow its inbound JSON limit by enumerating every hypothetical pair.
+    local group, actions = {}, {}
+    for i=1,32 do
+        group[i]={id=tostring(i),role="p"..i,body="male"}
+        if i%2==0 then actions[#actions+1]={type="fellatio",actor="p"..(i-1),target="p"..i} end
+    end
+    local scene={id="test.large",content_rating="EXPLICIT",actions=actions}
+    suggest("event",{priority=100,mode="on"})
+    P.resolve(scene, group, definitions)
+    local snapshot = P.snapshot({node=scene,participants=group})
+    assert(snapshot[rule.id].participants["2"].on and not snapshot[rule.id].participants["1"].on)
+    assert(#require("SceneZOI.Json").encode(snapshot) < 20000)
+    Rules.reset()
+end
 print("Participant policies passed: directed scope, independent partners and wearers, exact player receipts, ambiguity, reset and cosmetic recovery.")

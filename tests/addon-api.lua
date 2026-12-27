@@ -41,6 +41,7 @@ assert(r.result.features.session_start_origin==1 and r.result.features.scene_ide
 assert(r.result.features.participant_policy_pair_scope==1 and r.result.features.participant_policy_action_scope==1)
 assert(r.result.features.participant_policy_pair_default==1)
 assert(r.result.features.participant_policy_player_scope==1)
+assert(r.result.features.participant_auto_rules==1)
 local count=#responses;API.receive(a,raw);assert(#responses==count+1 and responses[#responses].result.instance_id==r.result.instance_id)
 r=request('version','get_session');assert(not r.ok and r.code=='request_id_reused')
 r=request('badversion','get_version',{},nil,nil,2);assert(not r.ok and r.code=='unsupported_api_version')

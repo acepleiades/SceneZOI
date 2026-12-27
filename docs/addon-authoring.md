@@ -476,6 +476,13 @@ current pair. Follow its shipped Lua and pack declarations to adapt the
 same pattern for your add-on.
 [Barrier Protection source tour](../examples/addon/README.md#scenezoi-barrier-protection)
 
+If your mod changes when a switch should come on automatically, check
+whether the policy accepts [AUTO rules](addons.md#customize-auto). You can
+limit a rule to one action, Zoi, pair or session. For example, a festival
+mod can turn on a guest’s badge during hugs and withdraw the rule when
+the guest leaves. Manual choices keep their usual scope. Check the
+wearer’s `on` value on the playing event before applying a consequence.
+
 When more than one add-on can make Zois speak, submit lines through
 SceneZOI's shared queue. Pregnancy holds the deciding pair's Excitement
 tasks during important exchanges. HZoi Gameplay queues witness reactions

@@ -315,6 +315,11 @@ Pausing or fast-forwarding inZOI affects both the body and the face.
   original mesh on screen. A missing wearer or policy means the state is
   unknown. [Read the condom state](gameplay-mod-ideas.md#read-the-condom-state) ·
   [Barrier Protection source example](../examples/addon/README.md#scenezoi-barrier-protection)
+- **AUTO rule.** A gameplay mod can suggest ON or OFF for a particular
+  action, Zoi, pair or session when a participant policy allows it. The
+  highest priority matching rule wins. All matching rules can contribute
+  flags, such as a guest’s attendance at a festival. Manual choices keep
+  their scope. [Customize AUTO](addons.md#customize-auto)
 - **Pair scope and policy delegate.** A pair-scoped choice belongs to one
   wearer and one partner for the session. In a three-Zoi scene, the same
   wearer can have a different agreement with each partner. A delegate is an
