@@ -484,6 +484,7 @@ spec=plan_spec({goals={goal_lead}});assert(Plan.pick_entry(data,spec,{row('door'
 refused({end_policy={type='addon'},stages=2,required_stages={{stage=2,match=suggestive}}},'required_stage_unavailable')
 -- Authored responses resolve before anything moves on.
 s=session({goals={goal_lead}});s.completion_effects={shakes={['1']={}}};step(s,1,frame);assert(s.node.id=='hub','A shake holds navigation')
+s.completion_effects={emissions={['1']={}}};step(s,1,frame);assert(s.node.id=='hub','A burst holds navigation')
 s.completion_effects=nil;s.voice_responses={channels={['1']={}}};step(s,1,frame);assert(s.node.id=='hub','A voice response holds navigation')
 s.voice_responses=nil;step(s,1,frame);assert(s.node.id~='hub')
 s=session({goals={goal_lead},end_policy={type='addon'}},'both');s.completion_effects={motion={}};step(s,12,1)

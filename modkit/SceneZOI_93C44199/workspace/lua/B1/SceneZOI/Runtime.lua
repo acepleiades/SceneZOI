@@ -27,6 +27,7 @@ local registered_actor_ids = {}
 local deferred_registrations = 0
 
 local CompletionEffects = require('SceneZOI.CompletionEffects')
+local AttachmentEmission = require('SceneZOI.AttachmentEmission')
 local Tasks = require('SceneZOI.Tasks')
 local TaskRoutes = require('SceneZOI.TaskRoutes')
 local Furniture=require('SceneZOI.Furniture')
@@ -1756,6 +1757,7 @@ local function advance(current, dt, frame)
                     Events.emit("task_completed", snapshot)
             require("SceneZOI.TaskActions").trigger(current.task_actions, payload)
         end) end
+        AttachmentEmission.update(current, completion_payloads)
         require('SceneZOI.VoiceResponses').trigger(current.voice_responses,completion_payloads)
         -- Resolve one route only after every participant's completion/event/action is committed.
         local completion_route = TaskRoutes.select(current,completion_routes)

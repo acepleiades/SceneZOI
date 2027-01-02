@@ -33,8 +33,10 @@ second and can complete. The female gains half a point and stops gaining at
 50%; she cannot complete from zero in this scene. For mutual completion, allow
 both roles to reach 100%.
 
-Completion resets the meter and emits `task_completed`. It does not create
-orgasm animation, voices or gameplay outcomes by itself. Add the appropriate
+Completion resets the meter and emits `task_completed`. Eligible actions
+with an exposed, compatible attachment can trigger
+[external ejaculation](completion-effects.md#external-ejaculation).
+For other visual and audio responses, add the appropriate
 [scene effects](completion-effects.md), [completion sounds](#play-a-completion-sound-in-one-scene)
 or [voice responses](voices.md#task-triggered-one-shot-voice-responses).
 Gameplay add-ons can [read and control task progress](addon-controls.md#live-controls).

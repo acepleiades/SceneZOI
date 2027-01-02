@@ -7,7 +7,7 @@ feature improves the experience. **Future** means there's a dependency to resolv
 
 | Priority | Feature | Difficulty | Proposed project |
 | --- | --- | --- | --- |
-| High | [Fluid effects and ejaculation](#fluid-effects-and-ejaculation) | High | SceneZOI Physiology |
+| High | [Fluid effects after impact](#fluid-effects-and-ejaculation) | High | SceneZOI |
 | High | [Audio-driven mouth movements](#audio-driven-mouth-movements) | Medium | SceneZOI |
 | High | [Sweat and blushing](#sweat-and-blushing) | Medium–High | SceneZOI Physiology |
 | Medium | [Dynamic Hand Placement](#dynamic-hand-placement) | High | SceneZOI |
@@ -30,16 +30,15 @@ proposal below includes a first check for inZOI.
 
 ### Fluid effects and ejaculation
 
-Start with a short burst of particles from the animated attachment. Use the
-completing Zoi, the action and the protection state captured at
-[task completion](../scene-tasks.md#completion-and-subscriptions) to decide
-whether an external effect fits. Check that one completion produces one
-sequence of bursts, including when the player switches scenes immediately.
-Test external, internal and protected finishes separately.
+SceneZOI 1.18.0 handles [external ejaculation](../completion-effects.md#external-ejaculation)
+through a generic stream renderer. A pack supplies the attachment and
+exposed actions. The framework checks the completing Zoi and the committed
+protection state. The stream follows the moving attachment and stops at
+world geometry or an estimated body surface.
 
-First verify that a packaged Niagara effect can follow the attachment, pause
-with the game and stop on Exit. Then test whether a mark can follow moving
-skin through an outfit change, fade over time and wash off in the shower.
+Future work includes breakup droplets and residue that follows the receiving
+surface. Track skin and clothing separately so taking off a marked jacket
+leaves the shirt underneath clean. Test fading and washing in the shower.
 
 - OStimGTA separates the timing of individual bursts from the decision to emit an external jet. SceneZOI Pregnancy shows where to read the committed protection state. [Burst timing and context](https://github.com/charleskleinman/OStimGTA/blob/db767797ff92375e556be7908c1d419845ebb2e2/src/physiology_engine.h#L383-L477) · [Protection snapshot](https://github.com/acepleiades/SceneZOI-Pregnancy/blob/bc7c6b748a01f882fb3a09dc842572626f100f93/workspace/lua/B2/SceneZOIPregnancy/Observer.lua#L16-L28)
 - DarkPlaces traces a particle's path between frames, then updates marks on animated triangles as the mesh moves. That technique needs stable triangle identities. Check them again when inZOI rebuilds a body or changes its level of detail. [Particle impacts](https://github.com/DarkPlacesEngine/DarkPlaces/blob/7b54385c2161305be1d9d94db14db5cd61f9bd81/cl_particles.c#L2984-L3016) · [Moving and fading marks](https://github.com/DarkPlacesEngine/DarkPlaces/blob/7b54385c2161305be1d9d94db14db5cd61f9bd81/gl_rmain.c#L9548-L9673)

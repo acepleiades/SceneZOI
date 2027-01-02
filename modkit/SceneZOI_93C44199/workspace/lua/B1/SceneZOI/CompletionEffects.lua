@@ -1,6 +1,7 @@
 -- Scene-local visual task responses. The existing task engine owns progress/events/audio.
 local Motion=require('SceneZOI.MotionResponse')
 local Bones=require('SceneZOI.BoneOscillation')
+local Emission=require('SceneZOI.AttachmentEmission')
 local M={}
 local function warning(ctx,err)
  local message=tostring(err)
@@ -105,16 +106,18 @@ function M.sample(ctx)
 end
 function M.guard(ctx)
  -- Holds freeze game_elapsed. Reapply the same correction to a rebuilt body.
- if ctx.session and ctx.session.preparing then M.sample(ctx)end
+ if ctx.session and ctx.session.preparing then Emission.hold(ctx);M.sample(ctx)end
 end
 local function release(ctx,strict)
  ctx.motion=nil
  ctx.pending_shake=nil
+ local cleared,detail=Emission.clear(ctx)
  if ctx.session and ctx.session.clock then
   local clock=ctx.session.clock
   clock:advance(0,clock.scale,clock.modifier or 1)
  end
  local errors={}
+ if not cleared then errors[#errors+1]=detail end
  for id,o in pairs(ctx.shakes or {})do
   local ok,err=pcall(Bones.restore,o);if ok then ctx.shakes[id]=nil else o.failed=true;errors[#errors+1]=tostring(err)end
  end

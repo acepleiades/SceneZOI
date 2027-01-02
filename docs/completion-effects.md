@@ -13,6 +13,67 @@ The game's pause and fast-forward controls still affect it. Voices and contact
 sounds are configured separately, so use the
 [voice engine](voices.md#task-triggered-one-shot-voice-responses) for vocal reactions.
 
+## External ejaculation
+
+Starting with SceneZOI 1.18.0, the Zoi receiving a `handjob` in a loop can emit
+two bursts when his `excitement` task completes with
+the `orgasm` event. The giving partner's completion never triggers his effect.
+The scene needs a visible, compatible phallus attachment on the completing
+male Zoi. SceneZOI supplies the response and generic stream renderer. A
+content pack supplies the attachment and the scene. HZoi's existing rig works
+without new scene fields, sounds or a separate gameplay add-on.
+
+This response is automatic. You can omit `completion_responses` if you only
+want the stream. It does not change task progress or the completion event
+that gameplay add-ons receive.
+
+SceneZOI checks the completing role against all resolved actions in the loop.
+The `performer` field does not identify the source.
+
+| Completing role | Actions that allow an external effect |
+| --- | --- |
+| Target | `handjob`, `penile_masturbation`, `penile_licking`, `breast_job`, `buttjob`, `footjob`, `thighjob`, `grinding_penis` |
+| Actor | `rubbing_penis_against_face`, `ejaculation_on_butt`, `ejaculation_on_chest`, `ejaculation_on_face`, `ejaculation_on_vulva` |
+| Either | `penis_to_penis_rubbing` (including `frot`) |
+
+Vaginal or anal penetration by the same actor, or fellatio or deep throating
+received by that Zoi, overrides any matching row. A different participant's
+action does not block him. If an animation changes from penetration to an
+external finish, give the exposed part its own loop with the correct action.
+SceneZOI does not infer withdrawal from a single frame of the animation.
+
+**Barrier Protection** is optional. When present, its committed
+`barrier_protection.external` state for this participant must be off.
+An active condom blocks the effect even if its mesh failed to load. Turning
+protection on during a burst cancels it. Removing protection later cannot
+replay a past completion.
+
+The [built-in rig profile](../modkit/SceneZOI_93C44199/workspace/lua/B1/SceneZOI/EmissionProfile.lua)
+expects the selected `scenezoi.male_crotch` attachment with a `pelvis` socket
+and reference bone, and the five joints `spline_01_x` through `spline_05_x`.
+The outlet lies at (0, −3.64, 0.06) cm in the final joint's local space.
+On the stock HZoi mesh this places the origin about 0.07 mm inside the
+surface and 0.20 mm from the center of the terminal face.
+Covered, pending and integration replacement meshes cannot act as sources.
+
+The first burst synchronizes to the next movement cycle at the authored 1×
+rate. Without `movement_timing`, the fallback is two cycles per second.
+The second burst starts **two game seconds after the first**. Each burst
+emits for 1⅓ seconds, leaving a ⅔-second gap. Five consecutive segments
+sample the moving outlet during each burst. Material already in flight can
+remain visible during the gap.
+
+The completion slowdown does not stretch this timing. Pause freezes it.
+Auto mode waits for the whole sequence, including the gap. Turning protection
+on during the initial wait or the gap cancels the remaining sequence.
+Leaving the loop, including an immediate authored completion route, cancels
+the sequence. The stream stops at world geometry or an estimated participant
+surface based on Hand Placement samples. A bed or shower can have a solid
+collision volume around the outlet. Each segment skips up to four volumes
+that already contain its starting point, then checks for the next surface.
+Loose clothing, hands and lower legs can be missed. This effect leaves no
+persistent marks.
+
 ## Add a response to your scene
 
 The JSON below is a fragment for a loop with a `male` role using `excitement`.

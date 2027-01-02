@@ -180,6 +180,23 @@ post for optional assets.
 placeholder animations and silent audio for authors. It shares HZoi's mod ID.
 Use only the player pack in your game.
 
+### External ejaculation
+
+With HZoi installed, try a handjob while standing, on a sofa, in a shower
+booth or on a single or double bed. When the male Zoi reaches orgasm with
+his penis exposed, you'll see two bursts about two seconds apart. Stay in
+the pose to see both. Changing scenes or choosing **Exit** stops the effect.
+It leaves no lasting marks.
+
+If you use [Barrier Protection](https://acepleiades.github.io/SceneZOI-Barrier-Protection/),
+a condom blocks the effect. Putting one on partway through stops it.
+Removing it afterward won't replay the orgasm. Penetration and fellatio
+also block the effect, even without a condom.
+
+Only SceneZOI needs updating if you already have the latest HZoi pack.
+HZoi Gameplay is optional. Other packs can use the same effect with a
+[compatible attachment and supported actions](completion-effects.md#external-ejaculation).
+
 ## Optional gameplay add-ons
 
 Use the latest versions of [SceneZOI](https://acepleiades.github.io/SceneZOI/),

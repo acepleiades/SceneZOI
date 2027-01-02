@@ -28,6 +28,8 @@ SceneZOI runs on its own. It includes two solo idles and paired starting scenes 
 
 **Hand Placement** adjusts supported holds to fit different body shapes and outfits. It's on by default. Open the cog to [adjust clearance or turn it off](docs/settings.md#hand-placement). If you make animations, [declare each hold in your scene](docs/authoring.md#hand-placement) so SceneZOI can adjust it.
 
+**Completion effects** can slow an animation or make a Zoi's legs shake. With a compatible adult pack, SceneZOI also shows [external ejaculation](docs/playing.md#external-ejaculation) in supported scenes. [How to set up a scene](docs/completion-effects.md)
+
 The player guide covers [optional gameplay add-ons](docs/playing.md#optional-gameplay-add-ons), [settings and play](docs/playing.md) and [reporting a problem](docs/playing.md#report-a-problem).
 
 ## Make a mod for SceneZOI

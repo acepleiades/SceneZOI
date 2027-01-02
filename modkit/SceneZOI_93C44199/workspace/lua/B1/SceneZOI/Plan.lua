@@ -661,7 +661,8 @@ end
 -- Authored responses to a completion resolve before the plan moves on or ends.
 local function settled(session)
  local effects=session.completion_effects
- if effects and(effects.motion or next(effects.shakes or {}))then return false end
+ if effects and(effects.motion or next(effects.shakes or {}) or
+  (effects.emissions and next(effects.emissions)))then return false end
  local voices=session.voice_responses
  return not(voices and next(voices.channels or {}))
 end
