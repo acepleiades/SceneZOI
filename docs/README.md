@@ -71,6 +71,7 @@ want to make.
 
 ## Work on SceneZOI
 
+- [Feature roadmap](proposals/feature-roadmap.md) lists proposed features for SceneZOI and its companion mods, with priorities, open-source examples and first experiments.
 - [Contributing](../CONTRIBUTING.md) explains how to report bugs and open a pull request.
 - [Developer setup](installation.md) gets the source checks running. [Development and packaging](development.md) covers ModKit, native testing and GitHub Pages.
 - [Architecture](architecture.md) shows where to start reading the source. [Runtime contracts](tier1-contracts.md) explains the behavior to preserve when changing it.
